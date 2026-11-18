@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tiny, dependency-free types shared by every module's Contracts. Keep it small. -->
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BingeRadar.BuildingBlocks\BingeRadar.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\BingeRadar.Modules.Discovery.Contracts\BingeRadar.Modules.Discovery.Contracts.csproj" />
+  </ItemGroup>
+</Project>

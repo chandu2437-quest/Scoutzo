@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Technical plumbing every module uses: module system, (later) outbox, persistence helpers, security. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BingeRadar.SharedKernel\BingeRadar.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>
