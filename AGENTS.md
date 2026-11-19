@@ -61,9 +61,11 @@ src/
     ├── BingeRadar.Modules.<Name>.Contracts   PUBLIC: interfaces, DTOs, integration events for other modules
     └── BingeRadar.Modules.<Name>             PRIVATE: Domain/ Application/ Infrastructure/ Endpoints/
 tests/
-└── BingeRadar.ArchitectureTests     enforces the rules below
+├── BingeRadar.ArchitectureTests     enforces the rules below
+└── BingeRadar.Api.Tests             WebApplicationFactory integration tests, one per endpoint
 scripts/
 └── new-module.sh                    creates a module from the template and registers it
+web/                                 Next.js frontend (see "Frontend" below)
 ```
 
 ### Modules
@@ -91,6 +93,22 @@ Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant
 5. A module owns its tables (its own schema). It never queries another module's tables.
 6. Cross-module communication: call an interface from the other module's Contracts (queries/commands),
    or publish/handle an `IIntegrationEvent` declared in the publisher's Contracts.
+
+### Frontend (`web/`)
+
+- Next.js 16 (App Router) with **Cache Components and Partial Prefetching on**, TypeScript strict, Tailwind v4.
+  This Next.js version differs from older training data: read `web/AGENTS.md` and the bundled docs in
+  `web/node_modules/next/dist/docs/` before changing framework-level code.
+- **API types are generated**, never hand-written: `npm run gen:api` (API running) writes `src/lib/api/schema.d.ts`
+  from `/openapi/v1.json`. Commit the generated file so builds don't need the API. If a contract changes, regenerate,
+  and let the type errors show what to fix.
+- All API calls happen **on the server** (`src/lib/api/*`, marked `server-only`), cached with `"use cache"` + `cacheLife`.
+  `BINGERADAR_API_URL` (default `http://localhost:5080`) configures the base URL; see `web/.env.example`.
+- Request-time data (`searchParams`, `params`) is read **inside `<Suspense>`**, so every route keeps a static shell
+  and `next build` never needs the API.
+- **Data rules apply to the UI too:** never show invented availability, providers or dates. Features whose
+  backend module isn't built yet render a `ComingSoon` placeholder.
+- Stub poster paths (`/stub/...`) render a generated fallback tile; real TMDB paths load from `image.tmdb.org`.
 
 ### Extensibility decisions
 
@@ -137,6 +155,12 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 dotnet build
 dotnet test
 dotnet run --project src/Host/BingeRadar.Api      # http://localhost:5080/health, /openapi/v1.json
+
+cd web
+npm install
+npm run dev        # http://localhost:3000 (needs the API running)
+npm run gen:api    # regenerate API types from the running API
+npm run lint && npm run typecheck && npm run build
 ```
 
 ## 7. Layer 2 spec: bare-bones APIs

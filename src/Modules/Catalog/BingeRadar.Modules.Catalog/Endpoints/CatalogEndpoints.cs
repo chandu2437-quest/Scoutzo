@@ -1,0 +1,110 @@
+using BingeRadar.BuildingBlocks.Http;
+using BingeRadar.Modules.Catalog.Application;
+using BingeRadar.Modules.Catalog.Contracts;
+using BingeRadar.SharedKernel;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
+
+namespace BingeRadar.Modules.Catalog.Endpoints;
+
+internal static class CatalogEndpoints
+{
+    public static IEndpointRouteBuilder MapCatalogEndpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("/api/catalog").WithTags("Catalog");
+
+        group.MapGet("/items", SearchItems)
+            .WithName("Catalog_SearchItems")
+            .WithSummary("Lists catalog items with optional filters, sorting and paging.")
+            .WithDescription("sort: popularity (default) | rating | newest | title. kind: a content kind code. " +
+                             "language: ISO 639-1 original language. genre: a term code from the genre vocabulary.");
+
+        group.MapGet("/items/{id:guid}", GetItem)
+            .WithName("Catalog_GetItem")
+            .WithSummary("Gets one catalog item with external ids, taxonomy terms and kind-specific attributes.");
+
+        group.MapGet("/kinds", GetKinds)
+            .WithName("Catalog_GetKinds")
+            .WithSummary("Lists the content kinds (movie, series, ...).");
+
+        group.MapGet("/vocabularies", GetVocabularies)
+            .WithName("Catalog_GetVocabularies")
+            .WithSummary("Lists the taxonomy vocabularies (genre, mood, pacing, ...).");
+
+        group.MapGet("/vocabularies/{code}/terms", GetTerms)
+            .WithName("Catalog_GetVocabularyTerms")
+            .WithSummary("Lists the terms of one vocabulary.");
+
+        return endpoints;
+    }
+
+    private static async Task<Results<Ok<PagedResult<CatalogItemSummary>>, ValidationProblem>> SearchItems(
+        ICatalogService catalog,
+        CancellationToken cancellationToken,
+        string? q = null,
+        string? kind = null,
+        string? language = null,
+        string? genre = null,
+        int? yearFrom = null,
+        int? yearTo = null,
+        double? minRating = null,
+        string? sort = null,
+        int page = 1,
+        int pageSize = Paging.DefaultPageSize)
+    {
+        var errors = new Dictionary<string, string[]>();
+        Paging.Validate(page, pageSize, errors);
+
+        if (yearFrom > yearTo)
+        {
+            errors["yearFrom"] = ["yearFrom must not be after yearTo."];
+        }
+
+        if (minRating is < 0 or > 10)
+        {
+            errors["minRating"] = ["minRating must be between 0 and 10."];
+        }
+
+        var sortOrder = CatalogSort.Popularity;
+        if (sort is not null &&
+            (!Enum.TryParse(sort, ignoreCase: true, out sortOrder) || !Enum.IsDefined(sortOrder)))
+        {
+            errors["sort"] = ["sort must be one of: popularity, rating, newest, title."];
+        }
+
+        if (language is not null && language.Length != 2)
+        {
+            errors["language"] = ["language must be an ISO 639-1 code, e.g. te, hi, ko, en."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        var query = new CatalogItemQuery(q, kind, language, genre, yearFrom, yearTo, minRating, sortOrder, page, pageSize);
+        return TypedResults.Ok(await catalog.SearchItemsAsync(query, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<CatalogItemDetails>, NotFound>> GetItem(
+        Guid id, ICatalogService catalog, CancellationToken cancellationToken) =>
+        await catalog.GetItemAsync(id, cancellationToken) is { } item
+            ? TypedResults.Ok(item)
+            : TypedResults.NotFound();
+
+    private static async Task<Ok<IReadOnlyList<ContentKindDto>>> GetKinds(
+        ICatalogService catalog, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await catalog.GetKindsAsync(cancellationToken));
+
+    private static async Task<Ok<IReadOnlyList<VocabularyDto>>> GetVocabularies(
+        ICatalogService catalog, CancellationToken cancellationToken) =>
+        TypedResults.Ok(await catalog.GetVocabulariesAsync(cancellationToken));
+
+    private static async Task<Results<Ok<IReadOnlyList<TaxonomyTermDto>>, NotFound>> GetTerms(
+        string code, ICatalogService catalog, CancellationToken cancellationToken) =>
+        await catalog.GetTermsAsync(code, cancellationToken) is { } terms
+            ? TypedResults.Ok(terms)
+            : TypedResults.NotFound();
+}

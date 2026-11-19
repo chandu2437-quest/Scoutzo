@@ -1,4 +1,6 @@
 using BingeRadar.BuildingBlocks.Modules;
+using BingeRadar.Modules.Catalog.Application;
+using BingeRadar.Modules.Catalog.Endpoints;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,9 +14,12 @@ public sealed class CatalogModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
+        // Layer 2: in-memory stub. Layer 3 swaps this for the database-backed implementation.
+        services.AddSingleton<ICatalogService, StubCatalogService>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapCatalogEndpoints();
     }
 }
