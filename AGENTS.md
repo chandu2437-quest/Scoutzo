@@ -1,0 +1,246 @@
+# BingeRadar: project context for AI coding assistants
+
+Read this whole file before making changes. It records the product, the decisions already made,
+the architecture rules, the current state and the spec for the next step.
+
+---
+
+## 1. Product
+
+BingeRadar is a global discovery platform for movies and series. It helps users find:
+
+- what to watch (search, recommendations, natural-language "AI" search),
+- where it is streaming **in their country** (subscription / rent / buy / free, with links),
+- what is coming to theatres or OTT (release calendars per country),
+- when a title arrived on a service and, where reliable data exists, when it leaves,
+- alerts for watchlisted titles (became available, leaving soon, released).
+
+**Initial market:** US and India. Content focus: English plus Telugu, Hindi, Tamil, Malayalam and Korean.
+Regional accuracy is the differentiator: availability in India does not imply availability in the US.
+
+**Monetization (later):** affiliate links, display ads, labeled sponsored placements, premium membership,
+newsletter sponsorships.
+
+## 2. Data rules (non-negotiable)
+
+1. **Never let an LLM invent** streaming providers, release dates or availability. These come only from licensed data feeds.
+2. Availability is always **title × provider × country × access type × time range**.
+   Never store "one OTT provider" or "one OTT date" on a title.
+3. Distinguish a **provider-published start date** from the **date we first observed** availability.
+4. Distinguish a **confirmed** leaving date from a **predicted** one.
+5. Keep **source** and **last-verified timestamp** on every availability and release record.
+6. Data sources: TMDB (metadata, posters, release dates), Watchmode or JustWatch (streaming availability), with licences to be confirmed.
+   Respect attribution and redistribution terms.
+
+## 3. Tech stack (decided)
+
+| Layer | Choice |
+|---|---|
+| Backend | ASP.NET Core 10 Web API, **modular monolith**, minimal APIs |
+| Data | SQL Server 2025 (native `VECTOR` type for semantic search), EF Core 10, **one DB schema per module** |
+| Background jobs | Hangfire first (Azure Functions later for heavy syncs) |
+| Events between modules | In-process dispatcher + **outbox table per module**; Azure Service Bus later if modules are split out |
+| Cache | Redis (later) |
+| Frontend | Next.js + TypeScript + Tailwind (web first, React Native / Expo later) |
+| LLM | Claude via the official Anthropic C# SDK (`Anthropic` NuGet), structured outputs, Batch API for bulk tagging |
+| Embeddings | Voyage AI (or Azure OpenAI embeddings), stored in SQL Server |
+| Observability | OpenTelemetry → Application Insights; log tokens/cost per LLM call |
+| Hosting | Azure App Service / Container Apps, GitHub Actions, Key Vault |
+| Tests | xUnit, architecture tests, Testcontainers (SQL Server) for integration tests |
+
+## 4. Architecture
+
+```
+src/
+├── BuildingBlocks/
+│   ├── BingeRadar.SharedKernel      tiny shared types (IIntegrationEvent, PagedResult). No dependencies.
+│   └── BingeRadar.BuildingBlocks    plumbing: IModule system; later outbox, persistence helpers, admin auth
+├── Host/
+│   └── BingeRadar.Api               wires modules together. NO business logic here.
+└── Modules/<Name>/
+    ├── BingeRadar.Modules.<Name>.Contracts   PUBLIC: interfaces, DTOs, integration events for other modules
+    └── BingeRadar.Modules.<Name>             PRIVATE: Domain/ Application/ Infrastructure/ Endpoints/
+tests/
+└── BingeRadar.ArchitectureTests     enforces the rules below
+scripts/
+└── new-module.sh                    creates a module from the template and registers it
+```
+
+### Modules
+
+| Module | Name (= DB schema, URL segment) | Responsibility |
+|---|---|---|
+| Catalog | `catalog` | Titles of every content kind, external ids, taxonomy terms (genres, moods, AI tags) |
+| Availability | `availability` | Title × provider × country × access type over time, with change history |
+| Releases | `releases` | Theatrical and OTT release events per country; calendars |
+| Ingestion | `ingestion` | Adapters for TMDB, Watchmode, ...; writes to other modules only via their Contracts |
+| Enrichment | `enrichment` | AI tagging and embeddings |
+| Discovery | `discovery` | Search, natural-language search, recommendations |
+| Users | `users` | Profiles, preferences, markets, owned streaming services |
+| Watchlists | `watchlists` | Saved titles |
+| Notifications | `notifications` | Alert rules and delivery |
+
+Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant), `Monetization`.
+
+### Rules (enforced by tests/BingeRadar.ArchitectureTests; the build must stay green)
+
+1. A module may reference another module's **Contracts** project, **never** its implementation project.
+2. Contracts projects depend only on SharedKernel and other Contracts. No EF Core, no ASP.NET, no logic.
+3. Each module has exactly one `IModule` class; its `Name` is the lowercase module name.
+4. Every module is referenced and registered by the host (`Program.cs`, between `// <modules>` markers).
+5. A module owns its tables (its own schema). It never queries another module's tables.
+6. Cross-module communication: call an interface from the other module's Contracts (queries/commands),
+   or publish/handle an `IIntegrationEvent` declared in the publisher's Contracts.
+
+### Extensibility decisions
+
+- **Content kinds are data**, not an enum (`catalog.ContentKinds` rows: movie, series; later anime, documentary, ...).
+  Kind-specific fields go in a JSON `Attributes` column.
+- **Taxonomy is data**: `Vocabularies` (genre, mood, pacing, theme, tone, audience) and `TaxonomyTerms`.
+  Term assignments record their `Source` (Provider / Ai / Editor) and `Confidence`.
+  A provider re-import replaces only that provider's terms and never wipes AI or editor tags.
+- **External ids** live in their own table as (Source, Value), e.g. ("tmdb", "movie:603") and ("imdb", "tt0133093"),
+  so new providers need no schema change.
+- **Providers sit behind adapter interfaces** in Ingestion (one folder per provider).
+- **Markets** (US, IN) and their languages are configuration first, and a reference-data module later.
+- New features ship behind feature flags (Microsoft.FeatureManagement) when they are added.
+
+## 5. AI design (for layer 3)
+
+Use deterministic pipelines with bounded LLM calls. Do not build autonomous agents except the concierge.
+
+| Capability | What it is | Model guidance |
+|---|---|---|
+| Categorization | Batch job: synopsis + metadata → tags from the fixed taxonomy (structured output); store results, never re-tag unchanged titles | Claude Opus 5.5 (`claude-opus-5-5`); evaluate Haiku 5.5 (`claude-haiku-5-5`) on a sample; use the Batch API |
+| NL search | One call: user text → validated `SearchFilters` JSON; then SQL + vector search + **verified** availability; ask a clarifying question when ambiguous | Opus 5.5, or Sonnet 5.5 (`claude-sonnet-5-5`) if latency matters |
+| Recommendations | Mostly code: filters + vector similarity + preference scoring; an LLM only writes the short explanation | |
+| Release monitoring | Pure code: diff feed snapshots, write history, emit events. No LLM. | |
+| Concierge (later) | Tool-use agent whose tools read only our verified DB | Opus 5.5 |
+
+Keep an eval set of about 50 real queries with expected filters, and re-run it on every prompt or model change.
+
+## 6. How we work
+
+- **Build in layers, and stop for human review after each one.** Do not build the whole app in one go.
+  1. **Structure**: ✅ done (commit "Layer 1: modular monolith structure").
+  2. **Bare-bones APIs**: ⏭ next (spec below).
+  3. **Real implementation**: module by module, starting with Catalog + Ingestion (TMDB).
+- Keep changes small and focused, and run `dotnet build` and `dotnet test` before finishing.
+- Warnings are errors (`TreatWarningsAsErrors`). Nullable is enabled.
+- NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
+- Create new modules only with `scripts/new-module.sh <PascalName> "<purpose>"` (run it from Git Bash on Windows).
+- Secrets (TMDB token, Anthropic key, connection strings) go in user-secrets or environment variables, never in git.
+
+### Commands
+
+```bash
+dotnet build
+dotnet test
+dotnet run --project src/Host/BingeRadar.Api      # http://localhost:5080/health, /openapi/v1.json
+```
+
+## 7. Layer 2 spec: bare-bones APIs
+
+Goal: every MVP endpoint exists with its **final request/response contract** and returns **stub data**,
+so the API shape can be reviewed in OpenAPI and the frontend can be built against it. No database, no external calls, no LLM.
+
+### How to structure stubs, so layer 3 only swaps implementations
+
+Per module:
+- `Application/I<Module>Service.cs` defines the operations the endpoints need (internal to the module).
+- `Application/Stub<Module>Service.cs` returns realistic, deterministic in-memory sample data
+  (use a few real-looking titles: e.g. a Telugu thriller, a Korean drama, a Hollywood movie).
+- `Endpoints/<Module>Endpoints.cs` holds minimal API route groups (`MapGroup("/api/<name>")`, `.WithTags(...)`, `.WithName(...)`)
+  and calls the service only.
+- HTTP request/response records go in the module (`Endpoints/` or `Application/`). Types other modules need go in `.Contracts`.
+- Register the stub in `<Module>Module.RegisterServices`, then call the endpoints from `MapEndpoints`.
+- In layer 3, replace `Stub<Module>Service` with the real implementation. The endpoints don't change.
+
+### Common conventions
+
+- Paging: `page` (1-based), `pageSize` (default 24, max 100); list responses use `PagedResult<T>`.
+- `country` = ISO 3166-1 alpha-2 (`US`, `IN`); `language` = ISO 639-1 (`te`, `hi`, `ta`, `ml`, `ko`, `en`).
+- Enums are serialized as camelCase strings (already configured in `Program.cs`).
+- Errors: ProblemDetails; 404 for unknown ids; 400 for invalid input.
+- User endpoints use `/me`. Until auth exists, resolve the current user from a fixed demo user id
+  (put a small `ICurrentUser` abstraction in BuildingBlocks so real auth can replace it later).
+- Admin endpoints are under `/api/admin/...` and require header `X-Admin-Key` matching config `Admin:ApiKey`
+  (an endpoint filter in BuildingBlocks; if no key is configured, admin endpoints return 403).
+
+### Endpoints
+
+**Reference (host)**
+- `GET /api/markets` → `[{ country, name, languages[] }]` from configuration (`Markets` section: US, IN).
+
+**Catalog** `/api/catalog`
+- `GET /items?q&kind&language&genre&yearFrom&yearTo&minRating&sort(popularity|rating|newest|title)&page&pageSize`
+  → `PagedResult<CatalogItemSummary>`: `{ id, kind, title, originalTitle, originalLanguage, releaseYear, posterPath, voteAverage, genres[] }`
+- `GET /items/{id}` → details: summary fields + `overview, releaseDate, runtimeMinutes, backdropPath, voteCount, externalIds{source:value}, terms[{vocabulary, code, displayName, source, confidence}], attributes`
+- `GET /kinds` → `[{ code, displayName }]`
+- `GET /vocabularies` → `[{ code, displayName, description }]`
+- `GET /vocabularies/{code}/terms` → `[{ code, displayName }]`
+
+**Availability** `/api/availability`
+- `GET /items/{itemId}?country=US` → `{ itemId, country, offers[] }`, where each offer is
+  `{ providerId, providerName, accessType(subscription|free|ads|rent|buy), price?, currency?, quality?, deepLink,
+     availableFrom?, availableFromKind(published|firstObserved), leavingOn?, leavingKind(confirmed|predicted)?,
+     source, lastVerifiedAt }`
+- `GET /providers?country=US` → `[{ id, name, logoPath, accessTypes[] }]`
+- `GET /changes?country=US&since=2026-11-01&type(added|leaving)` → `PagedResult` of `{ itemId, title, providerId, providerName, changeType, effectiveDate, dateKind, observedAt }`
+
+**Releases** `/api/releases`
+- `GET /calendar?country=US&channel(theatrical|ott)&from&to&language&page&pageSize`
+  → `PagedResult` of `{ itemId, title, kind, posterPath, country, channel, providerId?, providerName?, releaseDate, confidence(confirmed|tentative), source }`
+- `GET /items/{itemId}?country=US` → all release events for the title in that country.
+
+**Discovery** `/api/discovery`
+- `POST /search` body `{ query, country }` → `{ interpretedFilters, needsClarification, clarificationQuestion?, results[] }`
+  - `interpretedFilters` = `{ kinds[], languages[], genres[], moods[], excludeGenres[], yearFrom?, yearTo?, minRating?, providers[], country, maxRuntimeMinutes? }`
+  - `results[]` = `{ item: CatalogItemSummary, availableOn[] (provider names in that country), reason }`
+  - Stub: return fixed interpreted filters and results for the blueprint's example
+    ("Telugu suspense thriller after 2020, rated 7+, on Netflix or Prime in the USA, no horror").
+- `GET /items/{itemId}/similar?country=US` → `[{ item, availableOn[], reason }]`
+- `GET /feed?country=US` → home rows `[{ key, title, items[] }]`, e.g. trending, new on your services, leaving soon.
+
+**Users** `/api/users`
+- `GET /me` → `{ id, displayName, email, country, createdAt }`
+- `GET /me/preferences` / `PUT /me/preferences` → `{ country, languages[], favoriteGenres[], dislikedGenres[], providerIds[] }`
+
+**Watchlists** `/api/watchlists`
+- `GET /me?page&pageSize` → `PagedResult` of `{ itemId, title, kind, posterPath, addedAt, availableOn[] }`
+- `POST /me/items` body `{ itemId }` → 201 with the entry (409 if already present)
+- `DELETE /me/items/{itemId}` → 204 (404 if not present)
+
+**Notifications** `/api/notifications`
+- `GET /me?unreadOnly&page&pageSize` → `PagedResult` of `{ id, type(availableNow|leavingSoon|released), itemId, title, message, createdAt, readAt? }`
+- `POST /me/{id}/read` → 204
+- `GET /me/settings` / `PUT /me/settings` → `{ email: bool, push: bool, types[] , leavingSoonDays }`
+
+**Ingestion (admin)** `/api/admin/ingestion`
+- `POST /tmdb/{mediaType(movie|tv)}/{tmdbId}` → `{ tmdbId, mediaType, catalogItemId?, status(created|updated|unchanged|notFound|failed) }`
+- `POST /tmdb/discover` body `{ mediaType, originalLanguage?, releasedFrom?, releasedTo?, pages }` → summary counts plus outcomes.
+
+**Enrichment (admin)** `/api/admin/enrichment`
+- `POST /items/{itemId}/tag` → `{ itemId, status(queued), terms[] }` (stub returns sample AI terms such as `pacing:slow-burn`, `mood:tense`).
+
+### Layer 2 done when
+
+- All endpoints above appear in `/openapi/v1.json` with correct schemas.
+- An integration test project (`tests/BingeRadar.Api.Tests`, `WebApplicationFactory<Program>`) calls each endpoint once and checks status code and shape.
+- `dotnet build` and `dotnet test` are green (architecture tests included).
+- Then **stop for review** before layer 3.
+
+## 8. Layer 3 notes (already designed; implement only after layer 2 review)
+
+- **Catalog tables:** `Items` (Guid v7 id, KindCode, Title, OriginalTitle, OriginalLanguage, Overview, ReleaseDate, ReleaseYear,
+  RuntimeMinutes, PosterPath, BackdropPath, AttributesJson with an ISJSON check, VoteAverage, VoteCount, Popularity, CreatedAt, UpdatedAt),
+  `ContentKinds`, `Vocabularies`, `TaxonomyTerms` (unique VocabularyCode+Code), `ItemTerms` (PK ItemId+TermId+Source; Confidence),
+  `ExternalIds` (PK Source+Value), `OutboxMessages`. Migrations history table per schema.
+- **Catalog contracts:** `ICatalogImporter.UpsertAsync(ImportedCatalogItem)`; `ICatalogQueries` (FindIdByExternalId, GetSummaries);
+  events `CatalogItemCreated`, `CatalogItemContentChanged`. Popularity and vote changes do not raise content-changed.
+- **Outbox:** a SaveChanges interceptor turns events raised by aggregates into OutboxMessages in the same transaction;
+  an `OutboxProcessor<TContext>` background service per module publishes them via an in-process dispatcher (at-least-once, idempotent handlers).
+- **TMDB:** v4 bearer read token, typed HttpClient with `AddStandardResilienceHandler`, snake_case JSON; `movie/{id}` and `tv/{id}`
+  with `append_to_response=external_ids`; `discover/movie|tv` with `with_original_language` and date filters.
+  Source ids `movie:{id}` / `tv:{id}`; genres slugified into the `genre` vocabulary.
+- **Local dev DB:** SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) via docker-compose.

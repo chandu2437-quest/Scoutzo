@@ -56,7 +56,7 @@ from the host and registers it in `Program.cs`.
 | Layer | What | Status |
 |---|---|---|
 | 1. Structure | Solution, modules, boundaries, host wiring, architecture tests | ✅ done |
-| 2. Bare-bones APIs | Every MVP endpoint exists with its contract, returning stub data | next |
+| 2. Bare-bones APIs | Every MVP endpoint exists with its contract, returning stub data (spec in AGENTS.md) | next |
 | 3. Real implementation | SQL Server, TMDB/OTT ingestion, outbox events, AI, auth: module by module | later |
 
 ## Run
