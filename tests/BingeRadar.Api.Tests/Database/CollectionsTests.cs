@@ -51,7 +51,7 @@ public class CollectionsTests(SqlServerFixture db)
     }
 
     [Fact]
-    public async Task Unknown_titles_and_experiences_cannot_be_saved_yet()
+    public async Task Unknown_titles_and_experiences_cannot_be_saved()
     {
         var client = await ApiClient.SignedInAsync(db.Factory);
         var watchlist = await WatchlistId(client);
@@ -60,6 +60,31 @@ public class CollectionsTests(SqlServerFixture db)
             (await client.PostAsJsonAsync($"/api/collections/{watchlist}/items", new { itemType = "title", itemId = Guid.NewGuid() })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest,
             (await client.PostAsJsonAsync($"/api/collections/{watchlist}/items", new { itemType = "experience", itemId = db.TitleId })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seeded_experiences_can_be_saved_next_to_titles()
+    {
+        var client = await ApiClient.SignedInAsync(db.Factory);
+        var watchlist = await WatchlistId(client);
+        var ideas = await (await client.GetAsync("/api/experiences?occasion=date-night&pageSize=1")).Json();
+        var idea = ideas.GetProperty("items")[0];
+        var ideaId = idea.GetProperty("id").GetGuid();
+
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync($"/api/collections/{watchlist}/items", new { itemType = "experience", itemId = ideaId })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created,
+            (await client.PostAsJsonAsync($"/api/collections/{watchlist}/items", new { itemType = "title", itemId = db.TitleId })).StatusCode);
+
+        var items = (await (await client.GetAsync($"/api/collections/{watchlist}")).Json()).GetProperty("items").GetProperty("items").EnumerateArray().ToList();
+        var saved = Assert.Single(items, i => i.GetProperty("itemType").GetString() == "experience");
+        Assert.Equal(idea.GetProperty("title").GetString(), saved.GetProperty("title").GetString());
+        Assert.Equal("experience", saved.GetProperty("kind").GetString());
+        Assert.Equal(idea.GetProperty("summary").GetString(), saved.GetProperty("summary").GetString());
+        Assert.Contains(items, i => i.GetProperty("itemType").GetString() == "title");
+
+        var membership = await (await client.GetAsync($"/api/collections/membership?itemType=experience&itemId={ideaId}")).Json();
+        Assert.True(membership.EnumerateArray().Single(c => c.GetProperty("isDefault").GetBoolean()).GetProperty("contains").GetBoolean());
     }
 
     [Fact]

@@ -8,11 +8,11 @@ using BingeRadar.Modules.Catalog;
 using BingeRadar.Modules.Collections;
 using BingeRadar.Modules.Discovery;
 using BingeRadar.Modules.Enrichment;
+using BingeRadar.Modules.Experiences;
 using BingeRadar.Modules.Ingestion;
 using BingeRadar.Modules.Notifications;
 using BingeRadar.Modules.Releases;
 using BingeRadar.Modules.Users;
-using BingeRadar.Modules.Watchlists;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,9 +27,9 @@ IModule[] modules =
     new EnrichmentModule(),
     new DiscoveryModule(),
     new UsersModule(),
-    new WatchlistsModule(),
     new NotificationsModule(),
     new CollectionsModule(),
+    new ExperiencesModule(),
     // </modules>
 ];
 builder.Services.AddBingeRadarMarkets(builder.Configuration);

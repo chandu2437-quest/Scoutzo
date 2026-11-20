@@ -1,6 +1,6 @@
 namespace BingeRadar.Modules.Collections.Contracts;
 
-/// <summary>What a saved item points at. Titles live in the Catalog; experiences arrive with the Experiences module.</summary>
+/// <summary>What a saved item points at. Titles live in the Catalog; experiences in the Experiences module.</summary>
 public enum SavedItemType
 {
     Title,

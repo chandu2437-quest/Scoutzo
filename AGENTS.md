@@ -10,10 +10,15 @@ the architecture rules, the current state and the spec for the next step.
 **Product name: Quest** (shown in the UI). The codebase, projects and namespaces keep the working name `BingeRadar`.
 
 **Direction (2026-11):** Quest is growing from movie/series discovery into an **experience discovery & planning platform**
-("What should I do?": after work, weekends, stay-in, special occasions, vacations). The product brief and its MVP scope,
-data model, endpoints, scoring and milestones are in `docs/experience-platform.md`; build it inside this modular monolith
-(new modules via `scripts/new-module.sh`), not as a separate solution. Movies and series stay as one kind of experience.
-Done so far: accounts (Users) and saving into collections (Collections). Next: plans, the occasion wizard and experiences.
+("Make your free time count": after work, weekends, movie night, date night, stay in, vacations). The **plan v3** spec,
+merged with this codebase (module mapping, data model, endpoints, scoring, sprints, open decisions), is in
+`docs/experience-platform.md`; build it inside this modular monolith (new modules via `scripts/new-module.sh`), not as a
+separate solution. The core product is a reusable **Plan**; the homepage becomes **occasion-first** (one tap, results
+immediately, optional chips, no mandatory search/questionnaire). Movies and series stay as one kind of experience (Movie Night).
+Done so far: accounts (Users), saving (Collections), and Sprint 1: the Experiences module with seeded editorial ideas, occasion cards
+first on the homepage, `/discover/[occasion]` with optional chips, `/experiences/[id]`, saving ideas, CI. Next: Sprint 2 in §12 of that doc
+(`POST /api/discovery/recommend` with deterministic scoring and `matchReasons`, time zone in the location cookie), then Plans.
+**Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
 
 BingeRadar is a global discovery platform for movies and series. It helps users find:
 
@@ -87,11 +92,12 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Enrichment | `enrichment` | AI tagging and embeddings |
 | Discovery | `discovery` | Search, natural-language search, recommendations |
 | Users | `users` | Profiles, preferences, markets, owned streaming services |
-| Watchlists | `watchlists` | Superseded by Collections (empty; remove when convenient) |
-| Collections | `collections` | Saved items in named collections (default Watchlist) for titles and, later, experiences |
+| Collections | `collections` | Saved items in named collections (default Watchlist) for titles and experiences |
+| Experiences | `experiences` | Things to do (editorial ideas now; places/events from licensed providers later) tagged by occasion, category and who they suit; the occasion list |
 | Notifications | `notifications` | Alert rules and delivery |
 
-Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant), `Monetization`.
+Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): `Plans` (plans, items, participants/invites), then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
+A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
 
 ### Rules (enforced by tests/BingeRadar.ArchitectureTests; the build must stay green)
 
@@ -123,6 +129,16 @@ Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant
   Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
   first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
   because no per-location trending data exists.
+- **Home vs Movies** (owner's decision, 2026-11-20): `/` is occasion-first: occasion cards, a "right now" ideas row chosen by the
+  viewer's local day/time (`src/lib/local-time.ts`; the browser sends only its IANA zone in the `quest-tz` cookie, otherwise a
+  labelled per-country guess), "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital
+  release dates, not a per-service ranking) and one "In theatres" row. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
+  `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
+- **Idea and occasion photos** come from Unsplash via its official API (`scripts/photos/fetch-photos.mjs`: `search` builds a
+  contact sheet, a human/agent picks in `scripts/photos/choices.json`, `apply` records credits in `web/src/lib/photo-credits.json`
+  and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
+  loader; never re-host), credit photographer + Unsplash with `utm_source=quest&utm_medium=referral` links (idea page, footer),
+  skip Unsplash+ photos. Key: user-secrets `Unsplash:AccessKey`. Demo keys allow 50 requests/hour.
 - **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
   (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
   so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.

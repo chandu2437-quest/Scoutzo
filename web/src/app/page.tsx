@@ -1,143 +1,147 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { HeroCarousel, type HeroSlide } from "@/components/hero-carousel";
+import { ExperienceCard } from "@/components/experience-card";
+import { ItemCard } from "@/components/item-card";
 import { LocationPrompt } from "@/components/location-prompt";
-import { isTmdbPath } from "@/components/poster";
-import { TitleRow, TitleRowSkeleton, type RowItem } from "@/components/title-row";
-import { getCatalogItem, getVocabularyTerms, searchCatalogItems, type CatalogItemFilters, type CatalogItemSummary } from "@/lib/api/catalog";
-import { getReleaseCalendar, type ReleaseCalendarEntry } from "@/lib/api/releases";
-import { formatRating, formatShortDate } from "@/lib/format";
-import { languageName } from "@/lib/languages";
-import { getViewerLocation, type ViewerLocation } from "@/lib/location";
-import { browseHref } from "./browse/filters";
+import { OccasionCards, OccasionCardsSkeleton } from "@/components/occasion-cards";
+import { ScrollRow } from "@/components/scroll-row";
+import { TimeZoneSync } from "@/components/time-zone-sync";
+import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
+import { getOccasions, listExperiences } from "@/lib/api/experiences";
+import { getReleaseCalendar } from "@/lib/api/releases";
+import { getCurrentUser, sessionFetch, type CollectionDetails, type CollectionSummary } from "@/lib/api/session";
+import { formatShortDate } from "@/lib/format";
+import { getViewerTime, occasionForNow } from "@/lib/local-time";
+import { getViewerLocation } from "@/lib/location";
+import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
 
-/** Genres shown as home rows, in this order (only those with titles appear). */
-const homeGenres = ["action", "thriller", "drama", "comedy", "romance", "crime", "family", "science-fiction", "mystery", "horror"];
-
-/** Hero slides: the most popular movies released in this many days. */
-const featuredWindowDays = 90;
-const featuredCount = 5;
-
-/** "Recent" rows and their "See all" pages cover titles released in this many days, up to today. */
-const recentWindowDays = 90;
-
-/** "Now in theatres": theatrical releases in the viewer's country within this many days. */
+/** "In theatres": cinema releases in the viewer's country within this many days. */
 const nowPlayingDays = 42;
-const comingSoonDays = 60;
-
-/** Items per row. */
-const rowSize = 16;
+/** "New on OTT": digital releases in the viewer's country within this many days. */
+const newOnOttDays = 60;
 
 export default function HomePage() {
   return (
     <div className="space-y-12">
-      <h1 className="sr-only">Quest: what to watch, and where it&apos;s streaming in your country</h1>
-      <Suspense fallback={<div className="h-[26rem] animate-pulse rounded-2xl bg-surface sm:h-[30rem]" aria-label="Loading featured titles" />}>
-        <FeaturedTitle />
+      <section aria-labelledby="occasions" className="space-y-5">
+        <div className="space-y-1">
+          <h1 id="occasions" className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
+            Make your free time count
+          </h1>
+          <p className="text-muted">What are you planning? Pick one and we&apos;ll show you ideas right away.</p>
+        </div>
+        <Suspense fallback={<OccasionCardsSkeleton />}>
+          <Occasions />
+        </Suspense>
+      </section>
+
+      <Suspense fallback={<RowSkeleton />}>
+        <RightNow />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <SavedForLater />
       </Suspense>
 
       <Suspense fallback={null}>
         <LocationPromptSlot />
       </Suspense>
 
-      <Suspense fallback={<TitleRowSkeleton rows={3} />}>
-        <LocalRows />
-      </Suspense>
-
       <Suspense fallback={<TitleRowSkeleton rows={2} />}>
-        <RecentReleases />
+        <MovieRows />
       </Suspense>
-
-      <Suspense fallback={<TitleRowSkeleton rows={3} />}>
-        <GenreRows />
-      </Suspense>
-
-      <Link href="/new-and-leaving?type=leaving" className="group block rounded-xl border border-border bg-surface p-5 hover:border-accent">
-        <h2 className="text-sm font-semibold group-hover:text-accent">Leaving soon →</h2>
-        <p className="mt-1 text-sm text-muted">Titles about to leave services in your country, with confirmed and estimated dates labelled.</p>
-      </Link>
     </div>
   );
 }
 
-/** Today (UTC) shifted by some days, as yyyy-MM-dd. Call only after `connection()`: it reads the clock. */
-function isoDate(offsetDays = 0): string {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() + offsetDays);
-  return date.toISOString().slice(0, 10);
-}
-
-function itemsOf(result: Awaited<ReturnType<typeof searchCatalogItems>>): CatalogItemSummary[] {
-  return result.ok ? result.data.items : [];
-}
-
-/** Titles in the viewer's language first (keeping each group's order), without duplicates. */
-function nativeFirst<T extends { id: string; originalLanguage: string }>(language: string, ...lists: T[][]): T[] {
-  const seen = new Set<string>();
-  const all = lists.flat().filter((item) => !seen.has(item.id) && seen.add(item.id));
-  return [...all.filter((i) => i.originalLanguage === language), ...all.filter((i) => i.originalLanguage !== language)];
-}
-
-/** Runs a catalog query twice, in the viewer's language and in all languages, and merges them native first. */
-async function searchNativeFirst(location: ViewerLocation, filters: CatalogItemFilters, size = rowSize): Promise<CatalogItemSummary[]> {
-  const [native, all] = await Promise.all([
-    searchCatalogItems({ ...filters, language: location.language, pageSize: Math.ceil(size / 2) }),
-    searchCatalogItems({ ...filters, pageSize: size }),
-  ]);
-  return nativeFirst(location.language, itemsOf(native), itemsOf(all)).slice(0, size);
-}
-
-function releaseToItem(entry: ReleaseCalendarEntry, badge: string): RowItem {
-  return {
-    id: entry.itemId,
-    kind: entry.kind,
-    title: entry.title,
-    originalTitle: entry.title,
-    originalLanguage: entry.originalLanguage,
-    releaseYear: Number(entry.releaseDate.slice(0, 4)),
-    posterPath: entry.posterPath,
-    voteAverage: entry.voteAverage,
-    genres: [],
-    badge,
-  };
-}
-
-async function FeaturedTitle() {
-  // Wait for a request: the hero depends on today's date, the viewer's location and live data.
+/** The occasion cards. Fetched per request (cached), so builds never need the API. */
+async function Occasions() {
   await connection();
-  const location = await getViewerLocation();
-  const candidates = (
-    await searchNativeFirst(location, { kind: "movie", releasedFrom: isoDate(-featuredWindowDays), releasedTo: isoDate(), sort: "popularity" }, 12)
-  )
-    .filter((i) => isTmdbPath(i.posterPath))
-    .slice(0, featuredCount + 3);
-
-  // Details carry the backdrop and overview; keep the titles that have a real backdrop.
-  const details = await Promise.all(candidates.map((c) => getCatalogItem(c.id)));
-  const slides: HeroSlide[] = details
-    .filter((d) => d !== null && isTmdbPath(d.backdropPath))
-    .slice(0, featuredCount)
-    .map((d) => ({
-      id: d!.id,
-      title: d!.title,
-      meta: [d!.releaseYear ? String(d!.releaseYear) : null, languageName(d!.originalLanguage)].filter((m): m is string => !!m),
-      rating: d!.voteCount > 0 ? formatRating(d!.voteAverage) : null,
-      overview: d!.overview ?? null,
-      backdropPath: d!.backdropPath!,
-    }));
-
-  return slides.length > 0 ? <HeroCarousel slides={slides} label="Featured recent releases" /> : <Intro />;
+  const occasions = await getOccasions();
+  return occasions.length > 0 ? <OccasionCards occasions={occasions} /> : null;
 }
 
-/** Shown instead of the hero when there are no recent titles (e.g. an empty catalog). */
-function Intro() {
+/** Ideas that fit the viewer's local day and time (weekday evening → Tonight, weekend → Weekend, late → Stay In). */
+async function RightNow() {
+  const location = await getViewerLocation();
+  const time = await getViewerTime(location.country);
+  const { occasion, heading } = occasionForNow(time);
+  const ideas = await listExperiences({ occasion, country: location.country, pageSize: 8 });
+
   return (
-    <section className="rounded-2xl border border-border bg-surface px-6 py-10 sm:px-10 sm:py-14">
-      <h2 className="max-w-2xl text-balance text-3xl font-semibold tracking-tight sm:text-4xl">
-        What to watch, and where it&apos;s streaming in your country.
-      </h2>
-      <p className="mt-3 max-w-xl text-muted">Movies and series in English, Telugu, Hindi, Tamil, Malayalam and Korean.</p>
+    <section aria-labelledby="right-now" className="space-y-3">
+      <TimeZoneSync current={time.browserZone} />
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="min-w-0">
+          <h2 id="right-now" className="text-lg font-semibold tracking-tight">
+            {heading}
+          </h2>
+          <p className="text-xs text-muted">
+            Picked for {time.label} {time.browserZone ? "your time" : `(assuming ${time.timeZone.replace(/_/g, " ")} time)`}
+          </p>
+        </div>
+        <Link href={`/discover/${occasion}`} className="shrink-0 text-sm text-muted hover:text-accent">
+          See all →
+        </Link>
+      </div>
+      <ScrollRow label={heading}>
+        {ideas.items.map((e) => (
+          <li key={e.id} className="w-64 shrink-0 snap-start sm:w-72">
+            <ExperienceCard experience={e} occasion={occasion} />
+          </li>
+        ))}
+      </ScrollRow>
+    </section>
+  );
+}
+
+/** Signed-in viewers: the most recent items in their Watchlist (ideas and titles). */
+async function SavedForLater() {
+  if (!(await getCurrentUser())) return null;
+  const collections = await sessionFetch<CollectionSummary[]>("/api/collections");
+  const watchlist = collections.ok ? collections.data.find((c) => c.isDefault) : undefined;
+  if (!watchlist || watchlist.itemCount === 0) return null;
+  const details = await sessionFetch<CollectionDetails>(`/api/collections/${watchlist.id}?pageSize=12`);
+  const items = details.ok ? details.data.items.items.filter((i) => i.available) : [];
+  if (items.length === 0) return null;
+
+  return (
+    <section aria-labelledby="saved-for-later" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="saved-for-later" className="text-lg font-semibold tracking-tight">
+          Saved for later
+        </h2>
+        <Link href={`/saved/${watchlist.id}`} className="shrink-0 text-sm text-muted hover:text-accent">
+          See all →
+        </Link>
+      </div>
+      <ScrollRow label="Saved for later">
+        {items.map((item) =>
+          item.itemType === "experience" ? (
+            <li key={`e-${item.itemId}`} className="w-64 shrink-0 snap-start sm:w-72">
+              <ExperienceCard experience={{ id: item.itemId, title: item.title ?? "", summary: item.summary ?? "", occasions: [], categories: [] }} />
+            </li>
+          ) : (
+            <li key={`t-${item.itemId}`} className="w-36 shrink-0 snap-start sm:w-40">
+              <ItemCard
+                sizes="160px"
+                item={{
+                  id: item.itemId,
+                  kind: item.kind ?? "movie",
+                  title: item.title ?? "",
+                  originalTitle: item.title ?? "",
+                  originalLanguage: item.originalLanguage ?? "",
+                  releaseYear: item.releaseYear ?? null,
+                  posterPath: item.posterPath ?? null,
+                  voteAverage: item.voteAverage ?? 0,
+                  genres: [],
+                }}
+              />
+            </li>
+          ),
+        )}
+      </ScrollRow>
     </section>
   );
 }
@@ -149,125 +153,53 @@ async function LocationPromptSlot() {
   return <LocationPrompt location={location} markets={markets} />;
 }
 
-/** Rows for the viewer's country and language: cinemas (real per-country data) and popularity by language. */
-async function LocalRows() {
+/**
+ * One short movie hook each for cinemas and OTT, from real per-country release dates (the full set lives on /movies).
+ * "New on OTT" is digital release dates, not a per-service ranking: no licensed availability feed yet.
+ */
+async function MovieRows() {
   await connection();
   const location = await getViewerLocation();
   const { country, countryName, language } = location;
   const today = isoDate();
-  const releasedTo = today;
-  const recent = { releasedFrom: isoDate(-recentWindowDays), releasedTo, sort: "newest" as const };
-  const otherLanguages = location.languages.filter((l) => l !== language).slice(0, 2);
-
-  const [nowPlaying, comingSoon, popularNative, newNative, ...popularOthers] = await Promise.all([
+  const [theatres, ott] = await Promise.all([
     getReleaseCalendar({ country, channel: "theatrical", from: isoDate(-nowPlayingDays), to: today, order: "desc", pageSize: 60 }),
-    getReleaseCalendar({ country, channel: "theatrical", from: isoDate(1), to: isoDate(comingSoonDays), order: "asc", pageSize: 60 }),
-    searchCatalogItems({ language, releasedTo, sort: "popularity", pageSize: rowSize }),
-    searchCatalogItems({ language, ...recent, pageSize: rowSize }),
-    ...otherLanguages.map((l) => searchCatalogItems({ language: l, releasedTo, sort: "popularity", pageSize: rowSize })),
+    getReleaseCalendar({ country, channel: "ott", from: isoDate(-newOnOttDays), to: today, order: "desc", pageSize: 60 }),
   ]);
-
-  const nowItems = nativeFirst(language, nowPlaying.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, rowSize);
-  const soonItems = nativeFirst(language, comingSoon.items.map((e) => releaseToItem(e, `Opens ${formatShortDate(e.releaseDate)}`))).slice(0, rowSize);
-  const placeLabel = location.city ? `${location.city}, ${countryName}` : countryName;
+  const inTheatres = nativeFirst(language, theatres.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 8);
+  const newOnOtt = nativeFirst(language, ott.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 16);
 
   return (
     <div className="space-y-10">
-      {nowItems.length > 0 && (
+      {newOnOtt.length > 0 && (
         <TitleRow
-          title={`Now in theatres in ${countryName}`}
-          subtitle={`Released in ${countryName} cinemas in the last ${nowPlayingDays} days · ${location.languageName} first`}
-          href={`/releases?country=${country}&when=now`}
-          items={nowItems}
+          title={`New on OTT in ${countryName}`}
+          subtitle={`Digital release dates in ${countryName}, ${location.languageName} first · open a title for where to watch`}
+          href={`/releases?country=${country}&channel=ott`}
+          items={newOnOtt}
         />
       )}
-      {soonItems.length > 0 && (
+      {inTheatres.length > 0 && (
         <TitleRow
-          title={`Coming soon to theatres in ${countryName}`}
-          subtitle="Upcoming dates can still change"
-          href={`/releases?country=${country}&when=upcoming`}
-          items={soonItems}
+          title={`In theatres in ${countryName}`}
+          subtitle="Recent cinema releases · more on Movies & shows"
+          href="/movies"
+          items={inTheatres}
         />
-      )}
-      {itemsOf(popularNative).length > 0 && (
-        <TitleRow
-          title={`Popular in ${location.languageName}`}
-          subtitle={`Picked for ${placeLabel}`}
-          href={browseHref({ language, releasedTo })}
-          items={itemsOf(popularNative)}
-        />
-      )}
-      {itemsOf(newNative).length > 0 && (
-        <TitleRow title={`New in ${location.languageName}`} href={browseHref({ language, ...recent })} items={itemsOf(newNative)} />
-      )}
-      {otherLanguages.map((l, i) =>
-        itemsOf(popularOthers[i]).length > 0 ? (
-          <TitleRow key={l} title={`Popular in ${languageName(l)}`} href={browseHref({ language: l, releasedTo })} items={itemsOf(popularOthers[i])} />
-        ) : null,
       )}
     </div>
   );
 }
 
-async function RecentReleases() {
-  await connection();
-  const location = await getViewerLocation();
-  const recent = { releasedFrom: isoDate(-recentWindowDays), releasedTo: isoDate(), sort: "newest" as const };
-  const [movies, series] = await Promise.all([
-    searchNativeFirst(location, { kind: "movie", ...recent }),
-    searchNativeFirst(location, { kind: "series", ...recent }),
-  ]);
-
+function RowSkeleton() {
   return (
-    <div className="space-y-10">
-      {movies.length > 0 && <TitleRow title="Recent movies" href={browseHref({ kind: "movie", ...recent })} items={movies} />}
-      {series.length > 0 && <TitleRow title="New series" href={browseHref({ kind: "series", ...recent })} items={series} />}
-    </div>
-  );
-}
-
-async function GenreRows() {
-  await connection();
-  const location = await getViewerLocation();
-  const releasedTo = isoDate();
-  const terms = await getVocabularyTerms("genre");
-  const names = new Map(terms.map((t) => [t.code, t.displayName]));
-
-  const rows = await Promise.all(
-    homeGenres
-      .filter((code) => names.has(code))
-      .map(async (code) => ({
-        code,
-        name: names.get(code)!,
-        items: await searchNativeFirst(location, { genre: code, releasedTo, sort: "popularity" }, 12),
-      })),
-  );
-
-  return (
-    <div className="space-y-10">
-      <section aria-labelledby="genres" className="space-y-3">
-        <h2 id="genres" className="text-lg font-semibold tracking-tight">
-          Browse by genre
-        </h2>
-        <ul className="flex flex-wrap gap-2">
-          {terms.map((t) => (
-            <li key={t.code}>
-              <Link
-                href={browseHref({ genre: t.code })}
-                className="block rounded-full border border-border bg-surface px-3 py-1.5 text-sm hover:border-accent hover:text-accent"
-              >
-                {t.displayName}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {rows
-        .filter((r) => r.items.length > 0)
-        .map((r) => (
-          <TitleRow key={r.code} title={r.name} href={browseHref({ genre: r.code })} items={r.items} />
+    <div className="space-y-3" aria-label="Loading ideas">
+      <div className="h-6 w-48 animate-pulse rounded bg-surface-2" />
+      <div className="flex gap-4 overflow-hidden">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="h-52 w-64 shrink-0 animate-pulse rounded-xl bg-surface sm:w-72" />
         ))}
+      </div>
     </div>
   );
 }

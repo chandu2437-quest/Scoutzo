@@ -31,8 +31,9 @@ tests/
 | Ingestion | Adapters for TMDB, Watchmode, ... Writes to other modules via their Contracts |
 | Enrichment | AI tagging and embeddings |
 | Discovery | Search, natural-language search, recommendations |
-| Users | Profiles, preferences, markets, owned streaming services |
-| Watchlists | Saved titles |
+| Users | Accounts (ASP.NET Core Identity), profiles, preferences |
+| Collections | Saved titles and experiences in named collections |
+| Experiences | Things to do, tagged by occasion (After Work, Weekend, Movie Night, ...) |
 | Notifications | Alert rules and delivery |
 
 ### Rules (enforced by `tests/BingeRadar.ArchitectureTests`)

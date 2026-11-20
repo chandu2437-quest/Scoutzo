@@ -3,19 +3,22 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState, useTransition } from "react";
-import { createCollection, setSaved, type MembershipResult } from "@/app/actions/collections";
+import { createCollection, setSaved, type MembershipResult, type SavedRef } from "@/app/actions/collections";
 import type { CollectionMembership } from "@/lib/api/session";
 import { BookmarkIcon, ChevronDown } from "./icons";
 import { useDismiss } from "./use-dismiss";
 
 const primaryClass = "inline-flex h-10 items-center gap-2 px-4 text-sm font-semibold transition disabled:opacity-60";
 
-/** "Save" for a title: one click saves to the Watchlist; the menu saves to other collections or a new one. */
-export function SaveButton({ titleId, initial }: { titleId: string; initial: CollectionMembership[] | null }) {
+/**
+ * "Save" for a title or an experience: one click saves to the Watchlist; the menu saves to other collections or a new one.
+ * `returnTo` is where sign-in comes back to (the page showing the button).
+ */
+export function SaveButton({ item, returnTo, initial }: { item: SavedRef; returnTo: string; initial: CollectionMembership[] | null }) {
   if (initial === null) {
     return (
       <Link
-        href={`/login?next=${encodeURIComponent(`/title/${titleId}`)}`}
+        href={`/login?next=${encodeURIComponent(returnTo)}`}
         className={`${primaryClass} rounded-lg border border-border hover:border-accent`}
       >
         <BookmarkIcon className="size-4" />
@@ -23,10 +26,10 @@ export function SaveButton({ titleId, initial }: { titleId: string; initial: Col
       </Link>
     );
   }
-  return <SignedInSaveButton titleId={titleId} initial={initial} />;
+  return <SignedInSaveButton item={item} returnTo={returnTo} initial={initial} />;
 }
 
-function SignedInSaveButton({ titleId, initial }: { titleId: string; initial: CollectionMembership[] }) {
+function SignedInSaveButton({ item, returnTo, initial }: { item: SavedRef; returnTo: string; initial: CollectionMembership[] }) {
   const router = useRouter();
   const [membership, setMembership] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +53,7 @@ function SignedInSaveButton({ titleId, initial }: { titleId: string; initial: Co
         setError(null);
         if (result.membership.length) setMembership(result.membership);
       } else if (result.signedOut) {
-        router.push(`/login?next=${encodeURIComponent(`/title/${titleId}`)}`);
+        router.push(`/login?next=${encodeURIComponent(returnTo)}`);
       } else {
         setError(result.error);
       }
@@ -62,7 +65,7 @@ function SignedInSaveButton({ titleId, initial }: { titleId: string; initial: Co
         <button
           type="button"
           disabled={pending || !watchlist}
-          onClick={() => watchlist && apply(() => setSaved(watchlist.id, titleId, !watchlist.contains))}
+          onClick={() => watchlist && apply(() => setSaved(watchlist.id, item, !watchlist.contains))}
           aria-pressed={watchlist?.contains ?? false}
           className={`${primaryClass} ${saved ? "hover:opacity-90" : "hover:bg-surface"}`}
         >
@@ -93,7 +96,7 @@ function SignedInSaveButton({ titleId, initial }: { titleId: string; initial: Co
                     type="checkbox"
                     checked={m.contains}
                     disabled={pending}
-                    onChange={(e) => apply(() => setSaved(m.id, titleId, e.target.checked))}
+                    onChange={(e) => apply(() => setSaved(m.id, item, e.target.checked))}
                     className="size-4 accent-[var(--accent)]"
                   />
                   <span className="truncate">{m.name}</span>
@@ -107,7 +110,7 @@ function SignedInSaveButton({ titleId, initial }: { titleId: string; initial: Co
               e.preventDefault();
               const name = newName.trim();
               if (!name) return;
-              apply(() => createCollection(name, titleId));
+              apply(() => createCollection(name, item));
               setNewName("");
             }}
           >

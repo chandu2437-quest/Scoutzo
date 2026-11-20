@@ -181,9 +181,10 @@ async function ReleaseDatesSection({ itemId, searchParams }: { itemId: string } 
 /** The visitor's collections for this title (personal: fetched per request, never cached). */
 async function SaveSection({ titleId }: { titleId: string }) {
   const user = await getCurrentUser();
-  if (!user) return <SaveButton titleId={titleId} initial={null} />;
+  const item = { type: "title", id: titleId } as const;
+  if (!user) return <SaveButton item={item} returnTo={`/title/${titleId}`} initial={null} />;
   const result = await sessionFetch<CollectionMembership[]>(`/api/collections/membership?itemType=title&itemId=${titleId}`);
-  return <SaveButton titleId={titleId} initial={result.ok ? result.data : null} />;
+  return <SaveButton item={item} returnTo={`/title/${titleId}`} initial={result.ok ? result.data : null} />;
 }
 
 function Dot() {

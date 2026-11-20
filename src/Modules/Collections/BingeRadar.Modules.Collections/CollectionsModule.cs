@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace BingeRadar.Modules.Collections;
 
-/// <summary>Saved items in named collections (a default Watchlist plus user collections) for titles and, later, experiences.</summary>
+/// <summary>Saved items in named collections (a default Watchlist plus user collections) for titles and experiences.</summary>
 public sealed class CollectionsModule : IModule
 {
     public string Name => "collections";

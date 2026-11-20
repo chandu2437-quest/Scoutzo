@@ -7,6 +7,7 @@
  * and re-encode posters, each srcset entry points straight at the nearest TMDB size.
  *
  * Components pass `src` as `/tmdb/poster/<path>` or `/tmdb/backdrop/<path>` (see `tmdbSrc`).
+ * It also sizes the Unsplash card photos (see src/lib/photos.ts).
  */
 
 const base = "https://image.tmdb.org/t/p";
@@ -19,7 +20,17 @@ const widths = {
 
 export type TmdbImageKind = keyof typeof widths;
 
-export default function tmdbImageLoader({ src, width }: { src: string; width: number; quality?: number }): string {
+export default function tmdbImageLoader({ src, width, quality }: { src: string; width: number; quality?: number }): string {
+  // Unsplash photos are hotlinked (their API guidelines) and resized by Unsplash's own image CDN.
+  if (src.startsWith("https://images.unsplash.com/")) {
+    const url = new URL(src);
+    url.searchParams.set("w", String(width));
+    url.searchParams.set("q", String(quality ?? 70));
+    url.searchParams.set("auto", "format");
+    url.searchParams.set("fit", "max");
+    return url.toString();
+  }
+
   const match = /^\/tmdb\/(poster|backdrop)(\/.+)$/.exec(src);
   if (!match) return src;
 

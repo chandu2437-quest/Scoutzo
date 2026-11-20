@@ -420,6 +420,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/experiences/occasions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the occasion cards shown on the homepage (Tonight, Weekend, ..., Surprise Me). */
+        get: operations["Experiences_GetOccasions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the category and good-for values used to filter experiences. */
+        get: operations["Experiences_GetTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists published experiences, optionally filtered by occasion, category, setting and who they suit.
+         * @description occasion: an occasion code (surprise-me mixes all occasions in a daily order). setting: atHome | out (experiences that work either way are included). country: ISO 3166-1 alpha-2; experiences for that country plus those that work anywhere.
+         */
+        get: operations["Experiences_List"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gets one experience with its description, verified price (if any) and source. */
+        get: operations["Experiences_Get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -527,9 +598,50 @@ export interface components {
             code: string;
             displayName: string;
         };
+        /** @enum {unknown} */
+        CostLevel: "free" | "low" | "medium" | "high" | null;
         CreateCollectionRequest: {
             name: null | string;
         };
+        ExperienceDetails: {
+            experience: components["schemas"]["ExperienceSummary"];
+            description: string;
+            price: null | components["schemas"]["PriceRange"];
+            isEditorial: boolean;
+            source: components["schemas"]["ExperienceSource"];
+        };
+        /** @enum {unknown} */
+        ExperienceSetting: "atHome" | "out" | "either";
+        ExperienceSource: {
+            provider: string;
+            externalId: null | string;
+            url: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ExperienceSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            type: components["schemas"]["ExperienceType"];
+            title: string;
+            summary: string;
+            setting: components["schemas"]["ExperienceSetting"];
+            /** Format: int32 */
+            durationMinutes: null | number;
+            costLevel: null | components["schemas"]["CostLevel"];
+            occasions: string[];
+            categories: string[];
+            goodFor: string[];
+            countryCode: null | string;
+            locationName: null | string;
+        };
+        ExperienceTags: {
+            categories: components["schemas"]["TagValue"][];
+            goodFor: components["schemas"]["TagValue"][];
+        };
+        /** @enum {unknown} */
+        ExperienceType: "idea" | "place" | "event";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -584,6 +696,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        Occasion: {
+            code: string;
+            name: string;
+            tagline: string;
+            isDiscoveryMode: boolean;
+        };
         Offer: {
             providerId: string;
             providerName: string;
@@ -625,6 +743,17 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PagedResultOfExperienceSummary: {
+            items: components["schemas"]["ExperienceSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         PagedResultOfReleaseCalendarEntry: {
             items: components["schemas"]["ReleaseCalendarEntry"][];
             /** Format: int32 */
@@ -646,6 +775,13 @@ export interface components {
             totalCount: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        PriceRange: {
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            currency: string;
         };
         ProviderDto: {
             id: string;
@@ -701,9 +837,14 @@ export interface components {
             originalLanguage: null | string;
             /** Format: double */
             voteAverage: null | number;
+            summary: null | string;
         };
         /** @enum {unknown} */
         SavedItemType: "title" | "experience";
+        TagValue: {
+            code: string;
+            name: string;
+        };
         TaxonomyTermDto: {
             code: string;
             displayName: string;
@@ -1668,6 +1809,113 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Experiences_GetOccasions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Occasion"][];
+                };
+            };
+        };
+    };
+    Experiences_GetTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceTags"];
+                };
+            };
+        };
+    };
+    Experiences_List: {
+        parameters: {
+            query?: {
+                occasion?: string;
+                category?: string;
+                setting?: string;
+                goodFor?: string;
+                country?: string;
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfExperienceSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Experiences_Get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceDetails"];
                 };
             };
             /** @description Not Found */

@@ -32,7 +32,7 @@ async function Collections() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Saved</h1>
           <p className="mt-1 text-sm text-muted">
-            {total === 0 ? "Nothing saved yet. Use Save on any title to keep it here." : `${total} saved across ${collections.length} ${collections.length === 1 ? "collection" : "collections"}.`}
+            {total === 0 ? "Nothing saved yet. Use Save on any idea or title to keep it here." : `${total} saved across ${collections.length} ${collections.length === 1 ? "collection" : "collections"}.`}
           </p>
         </div>
         <NewCollectionForm />

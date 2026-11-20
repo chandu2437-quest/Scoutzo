@@ -4,7 +4,7 @@ import { getContentKinds, getVocabularyTerms } from "@/lib/api/catalog";
 import { languages } from "@/lib/languages";
 import { NavDropdown, type NavDropdownItem } from "./nav-dropdown";
 
-/** The header's category dropdowns: Genre (from the API), Language, Type and Year. */
+/** The movie filter dropdowns on /movies: Genre (from the API), Language, Type and Year. Each opens /browse. */
 export async function CategoryMenus() {
   // Request time only: builds must not need the API, and the year list depends on today's date.
   await connection();

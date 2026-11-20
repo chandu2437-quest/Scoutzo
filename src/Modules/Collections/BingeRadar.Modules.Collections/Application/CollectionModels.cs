@@ -14,7 +14,9 @@ public sealed record CollectionSummary(
     DateTimeOffset UpdatedAt);
 
 /// <summary>A saved item with enough detail to show a card.</summary>
-/// <param name="Available">False when the saved title no longer exists in the catalog.</param>
+/// <param name="Available">False when the saved title or experience no longer exists.</param>
+/// <param name="Kind">The title's content kind (movie, series), or "experience".</param>
+/// <param name="Summary">A one-line description (experiences only).</param>
 public sealed record SavedItem(
     SavedItemType ItemType,
     Guid ItemId,
@@ -25,7 +27,8 @@ public sealed record SavedItem(
     string? PosterPath,
     int? ReleaseYear,
     string? OriginalLanguage,
-    double? VoteAverage);
+    double? VoteAverage,
+    string? Summary);
 
 public sealed record CollectionDetails(CollectionSummary Collection, PagedResult<SavedItem> Items);
 
