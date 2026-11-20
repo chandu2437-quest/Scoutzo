@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { CountryPicker } from "@/components/country-picker";
 import { ProviderBadge } from "@/components/provider-badge";
 import { getAvailabilityChanges, type AvailabilityChange, type AvailabilityChangeType } from "@/lib/api/availability";
-import { getMarkets, resolveMarket } from "@/lib/api/reference";
+import { resolveMarket } from "@/lib/api/reference";
+import { getViewerLocation } from "@/lib/location";
 import { formatShortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "New & leaving" };
@@ -46,8 +47,8 @@ function href(country: string, type?: AvailabilityChangeType, page?: number) {
 async function Changes({ searchParams }: Pick<PageProps<"/new-and-leaving">, "searchParams">) {
   // Read the request first so no API call runs during prerendering (builds must not need the API).
   const params = await searchParams;
-  const markets = await getMarkets();
-  const market = resolveMarket(markets, params.country);
+  const { markets, country: viewerCountry } = await getViewerLocation();
+  const market = resolveMarket(markets, params.country ?? viewerCountry);
   if (!market) return null;
 
   const rawType = Array.isArray(params.type) ? params.type[0] : params.type;

@@ -4,11 +4,15 @@ import { formatRating } from "@/lib/format";
 import { languageName } from "@/lib/languages";
 import { Poster } from "./poster";
 
-export function ItemCard({ item, sizes }: { item: CatalogItemSummary; sizes?: string }) {
+/** A poster card. `badge` overlays a short note on the poster, e.g. a release date ("Opens 27 Nov"). */
+export function ItemCard({ item, sizes, badge }: { item: CatalogItemSummary; sizes?: string; badge?: string }) {
   return (
     <Link href={`/title/${item.id}`} className="group block focus-visible:outline-none">
-      <div className="transition-transform duration-200 group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-accent rounded-lg">
+      <div className="relative transition-transform duration-200 group-hover:-translate-y-0.5 group-focus-visible:ring-2 group-focus-visible:ring-accent rounded-lg">
         <Poster id={item.id} title={item.title} path={item.posterPath} sizes={sizes} />
+        {badge && (
+          <span className="absolute bottom-2 left-2 rounded-md bg-bg/85 px-2 py-0.5 text-xs font-semibold text-fg backdrop-blur">{badge}</span>
+        )}
       </div>
       <div className="mt-2 space-y-0.5">
         <h3 className="line-clamp-1 text-sm font-medium text-fg group-hover:text-accent">{item.title}</h3>

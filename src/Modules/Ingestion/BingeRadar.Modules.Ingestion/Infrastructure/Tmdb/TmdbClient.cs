@@ -49,7 +49,7 @@ internal sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options)
 
     /// <returns>The movie, or null when TMDB has no movie with that id.</returns>
     public Task<TmdbMovie?> GetMovieAsync(int id, CancellationToken cancellationToken) =>
-        GetOrNullAsync<TmdbMovie>($"movie/{id}?append_to_response=external_ids&language={Language}", cancellationToken);
+        GetOrNullAsync<TmdbMovie>($"movie/{id}?append_to_response=external_ids,release_dates&language={Language}", cancellationToken);
 
     /// <returns>The series, or null when TMDB has no TV show with that id.</returns>
     public Task<TmdbTv?> GetTvAsync(int id, CancellationToken cancellationToken) =>
@@ -87,6 +87,14 @@ internal sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options)
                ?? new TmdbDiscoverPage(page, [], 0, 0);
     }
 
+    /// <summary>One page of a per-country movie list: <c>now_playing</c> (in cinemas) or <c>upcoming</c>.</summary>
+    public async Task<TmdbDiscoverPage> GetMovieListAsync(TmdbMovieList list, string region, int page, CancellationToken cancellationToken)
+    {
+        var name = list == TmdbMovieList.NowPlaying ? "now_playing" : "upcoming";
+        var path = $"movie/{name}?region={Uri.EscapeDataString(region)}&language={Language}&page={page.ToString(CultureInfo.InvariantCulture)}";
+        return await GetOrNullAsync<TmdbDiscoverPage>(path, cancellationToken) ?? new TmdbDiscoverPage(page, [], 0, 0);
+    }
+
     private async Task<T?> GetOrNullAsync<T>(string path, CancellationToken cancellationToken) where T : class
     {
         // v3 keys travel in the query string. HttpClient logging redacts query strings, so the key is not logged.
@@ -104,4 +112,10 @@ internal sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options)
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadFromJsonAsync<T>(Json, cancellationToken);
     }
+}
+
+internal enum TmdbMovieList
+{
+    NowPlaying,
+    Upcoming,
 }

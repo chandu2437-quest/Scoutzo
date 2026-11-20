@@ -1,4 +1,5 @@
 using BingeRadar.BuildingBlocks.Http;
+using BingeRadar.BuildingBlocks.Markets;
 using BingeRadar.BuildingBlocks.Persistence;
 using BingeRadar.BuildingBlocks.Security;
 using BingeRadar.Modules.Ingestion.Application;
@@ -24,6 +25,10 @@ internal static class IngestionEndpoints
             .WithName("Ingestion_ImportTmdbTitle")
             .WithSummary("Imports (or refreshes) one TMDB movie or TV show into the catalog.")
             .WithDescription("mediaType: movie | tv. Re-importing unchanged data returns status 'unchanged'.");
+
+        group.MapPost("/tmdb/theatrical", ImportTheatrical)
+            .WithName("Ingestion_ImportTmdbTheatrical")
+            .WithSummary("Imports the movies now playing and coming soon to cinemas in a country, with their release dates.");
 
         group.MapPost("/tmdb/discover", Discover)
             .WithName("Ingestion_DiscoverTmdb")
@@ -96,6 +101,44 @@ internal static class IngestionEndpoints
         try
         {
             return TypedResults.Ok(await importer.DiscoverAsync(request.MediaType!.Value, request, cancellationToken));
+        }
+        catch (HttpRequestException ex)
+        {
+            return TypedResults.Problem(
+                title: "TMDB request failed",
+                detail: ex.StatusCode is { } code ? $"TMDB responded with {(int)code}." : ex.Message,
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+    }
+
+    private static async Task<Results<Ok<TmdbDiscoverResult>, ValidationProblem, ProblemHttpResult>> ImportTheatrical(
+        TmdbTheatricalRequest request,
+        TmdbImportService importer,
+        IMarkets markets,
+        IOptions<TmdbOptions> tmdb,
+        IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var country = markets.ValidateCountry(request.Country, errors);
+        if (request.Pages is < 1 or > TmdbImportService.MaxTheatricalPages)
+        {
+            errors["pages"] = [$"pages must be between 1 and {TmdbImportService.MaxTheatricalPages}."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        if (NotReady(tmdb.Value, configuration) is { } problem)
+        {
+            return problem;
+        }
+
+        try
+        {
+            return TypedResults.Ok(await importer.ImportTheatricalAsync(country!, request.Pages, cancellationToken));
         }
         catch (HttpRequestException ex)
         {

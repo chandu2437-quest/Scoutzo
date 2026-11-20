@@ -4,8 +4,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { CategoryMenus, CategoryMenusFallback } from "@/components/category-menus";
 import { HeaderSearch } from "@/components/header-search";
+import { LocationSlot, LocationSlotFallback } from "@/components/location-slot";
 import { LogoMark } from "@/components/logo";
-import { UserMenu } from "@/components/user-menu";
+import { UserMenuFallback, UserMenuSlot } from "@/components/user-menu-slot";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -32,8 +33,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 <CategoryMenus />
               </Suspense>
             </nav>
-            <HeaderSearch />
-            <UserMenu />
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:ml-auto md:flex-none">
+              <Suspense fallback={<LocationSlotFallback />}>
+                <LocationSlot />
+              </Suspense>
+              <HeaderSearch />
+            </div>
+            <Suspense fallback={<UserMenuFallback />}>
+              <UserMenuSlot />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>

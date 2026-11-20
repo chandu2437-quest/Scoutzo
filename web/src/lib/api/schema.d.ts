@@ -166,6 +166,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/releases/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists theatrical and OTT releases in a country between two dates.
+         * @description channel: theatrical | ott (default both). from/to: yyyy-MM-dd, inclusive, at most 366 days apart (default: today to 60 days ahead). order: asc (soonest first, default) | desc. language: ISO 639-1. One entry per title and channel. confidence is confirmed once the date has passed, tentative before.
+         */
+        get: operations["Releases_GetCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/releases/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists all known release events of one title in a country. */
+        get: operations["Releases_GetItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/ingestion/tmdb/{mediaType}/{tmdbId}": {
         parameters: {
             query?: never;
@@ -180,6 +217,23 @@ export interface paths {
          * @description mediaType: movie | tv. Re-importing unchanged data returns status 'unchanged'.
          */
         post: operations["Ingestion_ImportTmdbTitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/tmdb/theatrical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Imports the movies now playing and coming soon to cinemas in a country, with their release dates. */
+        post: operations["Ingestion_ImportTmdbTheatrical"];
         delete?: never;
         options?: never;
         head?: never;
@@ -203,12 +257,180 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creates an account and signs in (sets the HTTP-only auth cookie).
+         * @description Password: at least 10 characters. Requires the X-Quest-Csrf header.
+         */
+        post: operations["Auth_Register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signs in with email and password (sets the HTTP-only auth cookie).
+         * @description 401 for a wrong email or password; 423 while the account is locked after repeated failures.
+         */
+        post: operations["Auth_Login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signs out (clears the auth cookie). */
+        post: operations["Auth_Logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's profile. 401 when not signed in. */
+        get: operations["Users_GetMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Updates the signed-in user's display name or country. */
+        patch: operations["Users_UpdateMe"];
+        trace?: never;
+    };
+    "/api/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's collections (the Watchlist first), with item counts and preview posters. */
+        get: operations["Collections_List"];
+        put?: never;
+        /** Creates a named collection. 409 for a duplicate name; 403 when the collection limit is reached. */
+        post: operations["Collections_Create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which of the user's collections hold an item (for 'Save to…' menus). */
+        get: operations["Collections_Membership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One collection with its items, newest first. */
+        get: operations["Collections_Get"];
+        put?: never;
+        post?: never;
+        /** Deletes a collection and its items (not the Watchlist). */
+        delete: operations["Collections_Delete"];
+        options?: never;
+        head?: never;
+        /** Renames a collection (not the Watchlist). */
+        patch: operations["Collections_Rename"];
+        trace?: never;
+    };
+    "/api/collections/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saves an item to a collection. 409 if it's already there; 403 when the item limit is reached. */
+        post: operations["Collections_AddItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/items/{itemType}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes an item from a collection. */
+        delete: operations["Collections_RemoveItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {unknown} */
         AccessType: "subscription" | "free" | "ads" | "rent" | "buy";
+        AddItemRequest: {
+            itemType: null | components["schemas"]["SavedItemType"];
+            /** Format: uuid */
+            itemId: null | string;
+        };
         AvailabilityChange: {
             /** Format: uuid */
             itemId: string;
@@ -277,9 +499,36 @@ export interface components {
         };
         /** @enum {unknown} */
         ChangeDateKind: "published" | "firstObserved" | "confirmed" | "predicted";
+        CollectionDetails: {
+            collection: components["schemas"]["CollectionSummary"];
+            items: components["schemas"]["PagedResultOfSavedItem"];
+        };
+        CollectionMembership: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isDefault: boolean;
+            contains: boolean;
+        };
+        CollectionSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isDefault: boolean;
+            /** Format: int32 */
+            itemCount: number;
+            previewPosters: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         ContentKindDto: {
             code: string;
             displayName: string;
+        };
+        CreateCollectionRequest: {
+            name: null | string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -298,13 +547,42 @@ export interface components {
             country: string;
             offers: components["schemas"]["Offer"][];
         };
+        ItemRelease: {
+            channel: components["schemas"]["ReleaseChannel"];
+            /** Format: date */
+            releaseDate: string;
+            confidence: components["schemas"]["ReleaseConfidence"];
+            note: null | string;
+            source: string;
+            /** Format: date-time */
+            lastVerifiedAt: string;
+        };
+        ItemReleases: {
+            /** Format: uuid */
+            itemId: string;
+            country: string;
+            releases: components["schemas"]["ItemRelease"][];
+        };
         JsonObject: Record<string, never>;
         /** @enum {unknown} */
         LeavingKind: "confirmed" | "predicted" | null;
+        LoginRequest: {
+            email: null | string;
+            password: null | string;
+        };
         Market: {
             country: string;
             name: string;
             languages: string[];
+        };
+        MeResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            email: string;
+            country: null | string;
+            /** Format: date-time */
+            createdAt: string;
         };
         Offer: {
             providerId: string;
@@ -347,12 +625,85 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PagedResultOfReleaseCalendarEntry: {
+            items: components["schemas"]["ReleaseCalendarEntry"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PagedResultOfSavedItem: {
+            items: components["schemas"]["SavedItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         ProviderDto: {
             id: string;
             name: string;
             logoPath: null | string;
             accessTypes: components["schemas"]["AccessType"][];
         };
+        RegisterRequest: {
+            email: null | string;
+            password: null | string;
+            displayName: null | string;
+        };
+        ReleaseCalendarEntry: {
+            /** Format: uuid */
+            itemId: string;
+            title: string;
+            kind: string;
+            posterPath: null | string;
+            originalLanguage: string;
+            /** Format: double */
+            voteAverage: number;
+            country: string;
+            channel: components["schemas"]["ReleaseChannel"];
+            providerId: null | string;
+            providerName: null | string;
+            /** Format: date */
+            releaseDate: string;
+            confidence: components["schemas"]["ReleaseConfidence"];
+            note: null | string;
+            source: string;
+            /** Format: date-time */
+            lastVerifiedAt: string;
+        };
+        /** @enum {unknown} */
+        ReleaseChannel: "theatrical" | "ott";
+        /** @enum {unknown} */
+        ReleaseConfidence: "confirmed" | "tentative";
+        RenameCollectionRequest: {
+            name: null | string;
+        };
+        SavedItem: {
+            itemType: components["schemas"]["SavedItemType"];
+            /** Format: uuid */
+            itemId: string;
+            /** Format: date-time */
+            addedAt: string;
+            available: boolean;
+            title: null | string;
+            kind: null | string;
+            posterPath: null | string;
+            /** Format: int32 */
+            releaseYear: null | number;
+            originalLanguage: null | string;
+            /** Format: double */
+            voteAverage: null | number;
+        };
+        /** @enum {unknown} */
+        SavedItemType: "title" | "experience";
         TaxonomyTermDto: {
             code: string;
             displayName: string;
@@ -402,6 +753,18 @@ export interface components {
         TmdbImportStatus: "created" | "updated" | "unchanged" | "notFound" | "failed";
         /** @enum {unknown} */
         TmdbMediaType: "movie" | "tv";
+        TmdbTheatricalRequest: {
+            country: null | string;
+            /**
+             * Format: int32
+             * @default 2
+             */
+            pages: number;
+        };
+        UpdateMeRequest: {
+            displayName: null | string;
+            country: null | string;
+        };
         /** @enum {unknown} */
         VideoQuality: "sd" | "hd" | "uhd" | null;
         VocabularyDto: {
@@ -684,6 +1047,77 @@ export interface operations {
             };
         };
     };
+    Releases_GetCalendar: {
+        parameters: {
+            query?: {
+                country?: string;
+                channel?: string;
+                from?: string;
+                to?: string;
+                language?: string;
+                order?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfReleaseCalendarEntry"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Releases_GetItem: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReleases"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     Ingestion_ImportTmdbTitle: {
         parameters: {
             query?: never;
@@ -706,6 +1140,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TmdbImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Ingestion_ImportTmdbTheatrical: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TmdbTheatricalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbDiscoverResult"];
                 };
             };
             /** @description Bad Request */
@@ -776,6 +1260,418 @@ export interface operations {
             };
             /** @description Admin endpoints are disabled */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Auth_Register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Auth_Login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    Auth_Logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Users_GetMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    Users_UpdateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Collections_List: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"][];
+                };
+            };
+        };
+    };
+    Collections_Create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Collections_Membership: {
+        parameters: {
+            query?: {
+                itemType?: string;
+                itemId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionMembership"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Collections_Get: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_Delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_Rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_AddItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_RemoveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemType: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

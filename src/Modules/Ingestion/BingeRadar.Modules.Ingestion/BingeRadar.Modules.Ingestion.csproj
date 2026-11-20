@@ -7,6 +7,7 @@
     <ProjectReference Include="..\BingeRadar.Modules.Ingestion.Contracts\BingeRadar.Modules.Ingestion.Contracts.csproj" />
     <!-- Ingestion writes to the Catalog only through its public contract. -->
     <ProjectReference Include="..\..\Catalog\BingeRadar.Modules.Catalog.Contracts\BingeRadar.Modules.Catalog.Contracts.csproj" />
+    <ProjectReference Include="..\..\Releases\BingeRadar.Modules.Releases.Contracts\BingeRadar.Modules.Releases.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BingeRadar.Api.Tests" />

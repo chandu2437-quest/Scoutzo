@@ -15,6 +15,10 @@
     <Project Path="src/Modules/Catalog/BingeRadar.Modules.Catalog.Contracts/BingeRadar.Modules.Catalog.Contracts.csproj" />
     <Project Path="src/Modules/Catalog/BingeRadar.Modules.Catalog/BingeRadar.Modules.Catalog.csproj" />
   </Folder>
+  <Folder Name="/Modules/Collections/">
+    <Project Path="src/Modules/Collections/BingeRadar.Modules.Collections.Contracts/BingeRadar.Modules.Collections.Contracts.csproj" />
+    <Project Path="src/Modules/Collections/BingeRadar.Modules.Collections/BingeRadar.Modules.Collections.csproj" />
+  </Folder>
   <Folder Name="/Modules/Discovery/">
     <Project Path="src/Modules/Discovery/BingeRadar.Modules.Discovery.Contracts/BingeRadar.Modules.Discovery.Contracts.csproj" />
     <Project Path="src/Modules/Discovery/BingeRadar.Modules.Discovery/BingeRadar.Modules.Discovery.csproj" />

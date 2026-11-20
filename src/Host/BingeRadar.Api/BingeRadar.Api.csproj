@@ -20,5 +20,6 @@
     <ProjectReference Include="..\..\Modules\Users\BingeRadar.Modules.Users\BingeRadar.Modules.Users.csproj" />
     <ProjectReference Include="..\..\Modules\Watchlists\BingeRadar.Modules.Watchlists\BingeRadar.Modules.Watchlists.csproj" />
     <ProjectReference Include="..\..\Modules\Notifications\BingeRadar.Modules.Notifications\BingeRadar.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\..\Modules\Collections\BingeRadar.Modules.Collections\BingeRadar.Modules.Collections.csproj" />
   </ItemGroup>
 </Project>

@@ -73,13 +73,15 @@ dotnet add src/Host/BingeRadar.Api/BingeRadar.Api.csproj reference "$DIR/$MOD/$M
 
 # Register in Program.cs (between the module markers) and add the using.
 PROGRAM="src/Host/BingeRadar.Api/Program.cs"
-sed -i "s|^    // </modules>|    new ${NAME}Module(),\n    // </modules>|" "$PROGRAM"
-sed -i "0,/^using BingeRadar.BuildingBlocks.Modules;/s||using BingeRadar.BuildingBlocks.Modules;\nusing $MOD;|" "$PROGRAM"
-# keep the 'using BingeRadar.*' block sorted
-python3 - "$PROGRAM" <<'PY'
+# Python instead of sed -i: GNU sed (Git Bash) and BSD sed (macOS) disagree on -i and \n.
+python3 - "$PROGRAM" "$NAME" "$MOD" <<'PY'
 import sys
-p = sys.argv[1]
-lines = open(p).read().split("\n")
+p, name, mod = sys.argv[1:4]
+text = open(p).read()
+text = text.replace("    // </modules>", f"    new {name}Module(),\n    // </modules>", 1)
+text = text.replace("using BingeRadar.BuildingBlocks.Modules;", f"using BingeRadar.BuildingBlocks.Modules;\nusing {mod};", 1)
+# keep the 'using BingeRadar.*' block sorted
+lines = text.split("\n")
 idx = [i for i, l in enumerate(lines) if l.startswith("using BingeRadar.")]
 block = sorted(lines[i] for i in idx)
 for i, l in zip(idx, block):

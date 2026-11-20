@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Configuration;
@@ -70,9 +72,31 @@ public static class AdminEndpointExtensions
         return builder;
     }
 
+    /// <summary>Current user from the request, and rate limits (see <see cref="RateLimitPolicies"/>).</summary>
     public static IServiceCollection AddBingeRadarSecurity(this IServiceCollection services)
     {
-        services.AddSingleton<ICurrentUser, DemoCurrentUser>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            // Sign-in, registration and password endpoints: per client IP, to slow down password guessing.
+            // The limit is read per request (config RateLimits:AuthPerMinute, default 10) so hosts and tests can change it.
+            options.AddPolicy(RateLimitPolicies.Auth, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimits:AuthPerMinute", 10),
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
+        });
         return services;
     }
+}
+
+public static class RateLimitPolicies
+{
+    /// <summary>Config RateLimits:AuthPerMinute (default 10) requests per minute per IP. For authentication endpoints.</summary>
+    public const string Auth = "auth";
 }

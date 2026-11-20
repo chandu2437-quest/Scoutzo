@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BingeRadar.BuildingBlocks\BingeRadar.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\BingeRadar.Modules.Collections.Contracts\BingeRadar.Modules.Collections.Contracts.csproj" />
+    <!-- Saved titles are looked up through the Catalog's public contract. -->
+    <ProjectReference Include="..\..\Catalog\BingeRadar.Modules.Catalog.Contracts\BingeRadar.Modules.Catalog.Contracts.csproj" />
+  </ItemGroup>
+</Project>

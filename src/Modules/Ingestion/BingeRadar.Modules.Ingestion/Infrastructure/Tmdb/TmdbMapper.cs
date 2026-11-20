@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using BingeRadar.Modules.Catalog.Contracts;
+using BingeRadar.Modules.Releases.Contracts;
 
 namespace BingeRadar.Modules.Ingestion.Infrastructure.Tmdb;
 
@@ -86,6 +87,27 @@ internal static class TmdbMapper
             Genres(tv.Genres),
             attributes);
     }
+
+    /// <summary>
+    /// TMDB release dates for the given countries. Theatrical (types 2 and 3) and digital (type 4) only;
+    /// premieres, physical and TV releases are not shown to viewers.
+    /// </summary>
+    public static List<ImportedRelease> ToReleases(TmdbMovie movie, IReadOnlyCollection<string> countries) =>
+    [
+        .. (movie.ReleaseDates?.Results ?? [])
+            .Where(c => countries.Contains(c.Country.ToUpperInvariant()))
+            .SelectMany(c => c.ReleaseDates.Select(r => (Country: c.Country.ToUpperInvariant(), Release: r)))
+            .Select(x => (x.Country, Channel: ChannelOf(x.Release.Type), Date: ParseDate(x.Release.ReleaseDate?.Length >= 10 ? x.Release.ReleaseDate[..10] : null), x.Release.Note))
+            .Where(x => x.Channel is not null && x.Date is not null)
+            .Select(x => new ImportedRelease(x.Country, x.Channel!.Value, x.Date!.Value, NullIfBlank(x.Note))),
+    ];
+
+    private static ReleaseChannel? ChannelOf(int tmdbType) => tmdbType switch
+    {
+        2 or 3 => ReleaseChannel.Theatrical,
+        4 => ReleaseChannel.Ott,
+        _ => null,
+    };
 
     /// <summary>Lowercase, ASCII, hyphen-separated: "Science Fiction" → <c>science-fiction</c>.</summary>
     public static string Slugify(string value)

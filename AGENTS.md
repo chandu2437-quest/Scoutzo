@@ -9,6 +9,12 @@ the architecture rules, the current state and the spec for the next step.
 
 **Product name: Quest** (shown in the UI). The codebase, projects and namespaces keep the working name `BingeRadar`.
 
+**Direction (2026-11):** Quest is growing from movie/series discovery into an **experience discovery & planning platform**
+("What should I do?": after work, weekends, stay-in, special occasions, vacations). The product brief and its MVP scope,
+data model, endpoints, scoring and milestones are in `docs/experience-platform.md`; build it inside this modular monolith
+(new modules via `scripts/new-module.sh`), not as a separate solution. Movies and series stay as one kind of experience.
+Done so far: accounts (Users) and saving into collections (Collections). Next: plans, the occasion wizard and experiences.
+
 BingeRadar is a global discovery platform for movies and series. It helps users find:
 
 - what to watch (search, recommendations, natural-language "AI" search),
@@ -81,7 +87,8 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Enrichment | `enrichment` | AI tagging and embeddings |
 | Discovery | `discovery` | Search, natural-language search, recommendations |
 | Users | `users` | Profiles, preferences, markets, owned streaming services |
-| Watchlists | `watchlists` | Saved titles |
+| Watchlists | `watchlists` | Superseded by Collections (empty; remove when convenient) |
+| Collections | `collections` | Saved items in named collections (default Watchlist) for titles and, later, experiences |
 | Notifications | `notifications` | Alert rules and delivery |
 
 Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant), `Monetization`.
@@ -110,6 +117,12 @@ Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant
   and `next build` never needs the API.
 - **Data rules apply to the UI too:** never show invented availability, providers or dates. Features whose
   backend module isn't built yet render a `ComingSoon` placeholder.
+- **Viewer location** (`src/lib/location.ts`): a `quest-location` cookie (country, state, city, language; never coordinates),
+  set from the header's 📍 picker (browser GPS → BigDataCloud client-side reverse geocoding, or a manual choice); otherwise
+  guessed from `Accept-Language`, then the first market. The state picks the language shown first (`src/lib/region-language.ts`:
+  Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
+  first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
+  because no per-location trending data exists.
 - **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
   (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
   so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.
@@ -147,13 +160,21 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 - **Build in layers, and stop for human review after each one.** Do not build the whole app in one go.
   1. **Structure**: ✅ done (commit "Layer 1: modular monolith structure").
   2. **Bare-bones APIs**: 🟡 partly done: Markets, Catalog, Availability (spec below). The other modules' stubs are paused.
-  3. **Real implementation**: module by module. 🟡 Catalog (SQL Server, EF Core) + Ingestion (TMDB) in progress, started early
-     at the owner's request. Without a connection string the Catalog falls back to its in-memory sample data.
+  3. **Real implementation**: module by module. 🟡 Catalog (SQL Server, EF Core) + Ingestion (TMDB) + Releases (per-country
+     theatrical/digital dates from TMDB) in progress, started early at the owner's request. Without a connection string the
+     Catalog falls back to its in-memory sample data and Releases returns empty results (it never invents dates).
 - Keep changes small and focused, and run `dotnet build` and `dotnet test` before finishing.
 - Warnings are errors (`TreatWarningsAsErrors`). Nullable is enabled.
 - NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
 - Create new modules only with `scripts/new-module.sh <PascalName> "<purpose>"` (run it from Git Bash on Windows).
 - Secrets (TMDB token, Anthropic key, connection strings) go in user-secrets or environment variables, never in git.
+- **Auth & security** (do not weaken): ASP.NET Core Identity with the HTTP-only, SameSite=Lax `quest.auth` cookie;
+  personal endpoints use `.RequireAuthorization()` and `ICurrentUser.RequiredUserId`, and every query filters by that
+  user id (another user's data is a 404). Every state-changing `/api` request needs header `X-Quest-Csrf: 1`
+  (`CsrfHeaderMiddleware`). Auth endpoints are rate limited (`RateLimitPolicies.Auth`). The browser talks only to the
+  Next.js app, which forwards the cookie server-side (`web/src/lib/api/session.ts`); personal data is never put in
+  `"use cache"`. Per-user limits (e.g. `Collections:Limits`) are the hook for a future paid tier.
+- Database tests (`tests/BingeRadar.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
 
 ### Commands
 

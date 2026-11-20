@@ -2,30 +2,31 @@
 
 import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
-import { CalendarIcon, GridIcon, HelpIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon } from "./icons";
+import { signOut } from "@/app/actions/auth";
+import { BookmarkIcon, CalendarIcon, GridIcon, HelpIcon, InfoIcon, LogOutIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon } from "./icons";
 import { useDismiss } from "./use-dismiss";
 
-const groups = [
-  {
-    heading: "Explore",
-    items: [
-      { href: "/browse", label: "Browse all titles", Icon: GridIcon },
-      { href: "/new-and-leaving", label: "New & leaving", Icon: CalendarIcon },
-    ],
-  },
-  {
-    heading: "Signed in as Demo user",
-    items: [
-      { href: "/account", label: "Account", Icon: UserIcon },
-      { href: "/settings", label: "Settings", Icon: SettingsIcon },
-      { href: "/preferences", label: "Preferences", Icon: SlidersIcon },
-      { href: "/help", label: "Help", Icon: HelpIcon },
-    ],
-  },
-] as const;
+type MenuItem = { href: string; label: string; Icon: (p: { className?: string }) => React.ReactNode };
+
+const explore: MenuItem[] = [
+  { href: "/browse", label: "Browse all titles", Icon: GridIcon },
+  { href: "/new-and-leaving", label: "New & leaving", Icon: CalendarIcon },
+];
+
+const account: MenuItem[] = [
+  { href: "/saved", label: "Saved", Icon: BookmarkIcon },
+  { href: "/account", label: "Account", Icon: UserIcon },
+  { href: "/settings", label: "Settings", Icon: SettingsIcon },
+  { href: "/preferences", label: "Preferences", Icon: SlidersIcon },
+];
+
+const help: MenuItem[] = [
+  { href: "/help", label: "Help", Icon: HelpIcon },
+  { href: "/about", label: "About Quest", Icon: InfoIcon },
+];
 
 /** The header's menu button. Closes on outside click, Escape and choosing an item. */
-export function UserMenu() {
+export function UserMenu({ user }: { user: { displayName: string } | null }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -56,27 +57,53 @@ export function UserMenu() {
           aria-label="Main menu"
           className="absolute right-0 z-30 mt-2 w-56 origin-top-right animate-[menu-in_120ms_ease-out] overflow-hidden rounded-xl border border-border bg-surface p-1.5 shadow-2xl motion-reduce:animate-none"
         >
-          {groups.map((group, g) => (
-            <div key={group.heading} className={g > 0 ? "mt-1 border-t border-border pt-1" : undefined}>
-              <p className="px-3 pt-2 pb-1 text-xs text-muted">{group.heading}</p>
-              <ul>
-                {group.items.map(({ href, label, Icon }) => (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      onClick={close}
-                      className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
-                    >
-                      <Icon className="size-4 text-muted" />
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          <Group heading="Explore" items={explore} onPick={close} />
+          {user ? (
+            <Group heading={`Signed in as ${user.displayName}`} items={account} onPick={close} separated>
+              <li>
+                <form action={signOut}>
+                  <button type="submit" className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2">
+                    <LogOutIcon className="size-4 text-muted" />
+                    Sign out
+                  </button>
+                </form>
+              </li>
+            </Group>
+          ) : (
+            <div className="mt-1 space-y-2 border-t border-border p-2 pt-3">
+              <p className="px-1 text-xs text-muted">Save titles and build collections</p>
+              <div className="flex gap-2">
+                <Link href="/login" onClick={close} className="flex-1 rounded-lg border border-border py-2 text-center text-sm font-medium hover:border-accent">
+                  Sign in
+                </Link>
+                <Link href="/register" onClick={close} className="flex-1 rounded-lg bg-accent py-2 text-center text-sm font-semibold text-accent-fg hover:opacity-90">
+                  Join
+                </Link>
+              </div>
             </div>
-          ))}
+          )}
+          <Group items={help} onPick={close} separated />
         </nav>
       )}
+    </div>
+  );
+}
+
+function Group({ heading, items, onPick, separated, children }: { heading?: string; items: MenuItem[]; onPick: () => void; separated?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className={separated ? "mt-1 border-t border-border pt-1" : undefined}>
+      {heading && <p className="truncate px-3 pt-2 pb-1 text-xs text-muted">{heading}</p>}
+      <ul>
+        {items.map(({ href, label, Icon }) => (
+          <li key={href}>
+            <Link href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              <Icon className="size-4 text-muted" />
+              {label}
+            </Link>
+          </li>
+        ))}
+        {children}
+      </ul>
     </div>
   );
 }

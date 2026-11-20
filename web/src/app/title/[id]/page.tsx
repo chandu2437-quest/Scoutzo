@@ -3,10 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Backdrop, Poster } from "@/components/poster";
+import { SaveButton } from "@/components/save-button";
+import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { WhereToWatch } from "@/components/where-to-watch";
 import { getItemAvailability } from "@/lib/api/availability";
 import { getCatalogItem, getVocabularies, type CatalogItemDetails, type CatalogItemTerm, type Vocabulary } from "@/lib/api/catalog";
-import { getMarkets, resolveMarket } from "@/lib/api/reference";
+import { resolveMarket } from "@/lib/api/reference";
+import { getItemReleases, type ReleaseChannel } from "@/lib/api/releases";
+import { getViewerLocation } from "@/lib/location";
 import { formatDate, formatRating, formatRuntime, titleCase } from "@/lib/format";
 import { languageName } from "@/lib/languages";
 
@@ -68,6 +72,10 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
             </p>
           </header>
 
+          <Suspense fallback={<div className="h-10 w-32 animate-pulse rounded-lg bg-surface" />}>
+            <SaveSection titleId={item.id} />
+          </Suspense>
+
           {item.genres.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {item.genres.map((g) => (
@@ -86,6 +94,11 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
           <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-surface" aria-label="Loading where to watch" />}>
             <WhereToWatchSection itemId={item.id} searchParams={searchParams} />
           </Suspense>
+          {item.kind === "movie" && (
+            <Suspense fallback={null}>
+              <ReleaseDatesSection itemId={item.id} searchParams={searchParams} />
+            </Suspense>
+          )}
         </div>
       </div>
 
@@ -99,8 +112,9 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
 
 async function WhereToWatchSection({ itemId, searchParams }: { itemId: string } & Pick<PageProps<"/title/[id]">, "searchParams">) {
   const { country } = await searchParams;
-  const markets = await getMarkets();
-  const market = resolveMarket(markets, country);
+  // Default to the viewer's own country (saved location or browser guess) rather than the first market.
+  const { markets, country: viewerCountry } = await getViewerLocation();
+  const market = resolveMarket(markets, country ?? viewerCountry);
   if (!market) return null;
 
   const availability = await getItemAvailability(itemId, market.country);
@@ -126,6 +140,50 @@ async function WhereToWatchSection({ itemId, searchParams }: { itemId: string } 
       hrefFor={(c) => `/title/${itemId}?country=${c}`}
     />
   );
+}
+
+const channelLabel: Record<ReleaseChannel, string> = { theatrical: "In cinemas", ott: "Digital release" };
+
+/** Release dates in the viewer's country, from the Releases module (source: TMDB). Hidden when none are known. */
+async function ReleaseDatesSection({ itemId, searchParams }: { itemId: string } & Pick<PageProps<"/title/[id]">, "searchParams">) {
+  const { country } = await searchParams;
+  const { markets, country: viewerCountry } = await getViewerLocation();
+  const market = resolveMarket(markets, country ?? viewerCountry);
+  if (!market) return null;
+
+  const data = await getItemReleases(itemId, market.country);
+  if (!data || data.releases.length === 0) return null;
+
+  return (
+    <section aria-labelledby="release-dates" className="rounded-xl border border-border bg-surface p-5">
+      <h2 id="release-dates" className="font-semibold">
+        Release dates in {market.name}
+      </h2>
+      <ul className="mt-3 divide-y divide-border text-sm">
+        {data.releases.map((r) => (
+          <li key={`${r.channel}-${r.releaseDate}-${r.note ?? ""}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
+            <span>
+              {channelLabel[r.channel]}
+              {r.note && <span className="text-muted"> · {r.note}</span>}
+            </span>
+            <span className="tabular-nums">
+              {formatDate(r.releaseDate)}
+              {r.confidence === "tentative" && <span className="ml-1.5 text-xs text-muted">(may change)</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-muted">Source: TMDB. Notes are the source&apos;s own words.</p>
+    </section>
+  );
+}
+
+/** The visitor's collections for this title (personal: fetched per request, never cached). */
+async function SaveSection({ titleId }: { titleId: string }) {
+  const user = await getCurrentUser();
+  if (!user) return <SaveButton titleId={titleId} initial={null} />;
+  const result = await sessionFetch<CollectionMembership[]>(`/api/collections/membership?itemType=title&itemId=${titleId}`);
+  return <SaveButton titleId={titleId} initial={result.ok ? result.data : null} />;
 }
 
 function Dot() {

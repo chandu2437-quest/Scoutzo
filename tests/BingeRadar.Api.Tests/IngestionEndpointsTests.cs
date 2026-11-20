@@ -11,7 +11,10 @@ public class IngestionEndpointsTests(BingeRadarApiFactory factory) : IClassFixtu
     [Fact]
     public async Task Admin_endpoints_require_the_admin_key()
     {
-        var response = await factory.CreateClient().PostAsync("/api/admin/ingestion/tmdb/movie/603", null);
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Quest-Csrf", "1");
+
+        var response = await client.PostAsync("/api/admin/ingestion/tmdb/movie/603", null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -69,6 +72,27 @@ public class IngestionEndpointsTests(BingeRadarApiFactory factory) : IClassFixtu
             new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("""{ "pages": 1 }""")]
+    [InlineData("""{ "country": "GB" }""")]
+    [InlineData("""{ "country": "IN", "pages": 0 }""")]
+    [InlineData("""{ "country": "IN", "pages": 11 }""")]
+    public async Task Theatrical_import_rejects_invalid_requests_with_400(string json)
+    {
+        var response = await AdminClient().PostAsync("/api/admin/ingestion/tmdb/theatrical",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Theatrical_import_returns_503_when_TMDB_is_not_configured()
+    {
+        var response = await AdminClient().PostAsJsonAsync("/api/admin/ingestion/tmdb/theatrical", new { country = "IN" });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
     [Fact]

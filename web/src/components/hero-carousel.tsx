@@ -140,7 +140,7 @@ function Slide({ slide, active, position, count, priority }: { slide: HeroSlide;
           active ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"
         }`}
       >
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">Recently released</p>
+        <span className="w-fit rounded-md bg-accent px-2 py-0.5 text-xs font-bold tracking-wider text-accent-fg">NEW</span>
         <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">
           {/* The link's ::after covers the whole slide, so the entire tile opens the title. */}
           <Link href={`/title/${slide.id}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
@@ -165,13 +165,6 @@ function Slide({ slide, active, position, count, priority }: { slide: HeroSlide;
           )}
         </p>
         {slide.overview && <p className="line-clamp-3 max-w-xl text-sm text-fg/85 sm:text-base">{slide.overview}</p>}
-        {/* Looks like a button; the whole tile is the link (see the title above). */}
-        <span
-          aria-hidden
-          className="mt-2 inline-flex w-fit items-center rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-accent-fg transition group-hover/slide:opacity-90 group-has-[:focus-visible]/slide:ring-2 group-has-[:focus-visible]/slide:ring-fg"
-        >
-          View details →
-        </span>
       </div>
     </div>
   );

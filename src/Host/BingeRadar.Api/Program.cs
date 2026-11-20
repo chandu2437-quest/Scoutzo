@@ -5,6 +5,7 @@ using BingeRadar.BuildingBlocks.Modules;
 using BingeRadar.BuildingBlocks.Security;
 using BingeRadar.Modules.Availability;
 using BingeRadar.Modules.Catalog;
+using BingeRadar.Modules.Collections;
 using BingeRadar.Modules.Discovery;
 using BingeRadar.Modules.Enrichment;
 using BingeRadar.Modules.Ingestion;
@@ -28,6 +29,7 @@ IModule[] modules =
     new UsersModule(),
     new WatchlistsModule(),
     new NotificationsModule(),
+    new CollectionsModule(),
     // </modules>
 ];
 builder.Services.AddBingeRadarMarkets(builder.Configuration);
@@ -57,6 +59,10 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
 });
 app.UseStatusCodePages();
 app.UseCors();
+app.UseCsrfHeaderCheck();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
 {

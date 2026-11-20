@@ -74,6 +74,31 @@ public class TmdbMapperTests
         Assert.Empty(item.Genres);
     }
 
+    [Fact]
+    public void Maps_theatrical_and_digital_release_dates_for_market_countries_only()
+    {
+        var movie = Parse<TmdbMovie>("""
+            {
+              "id": 579974, "title": "RRR", "vote_average": 7.8, "vote_count": 1500, "popularity": 60,
+              "release_dates": { "results": [
+                { "iso_3166_1": "IN", "release_dates": [
+                  { "type": 1, "release_date": "2022-11-20T00:00:00.000Z", "note": "Festival" },
+                  { "type": 3, "release_date": "2022-03-25T00:00:00.000Z", "note": "" },
+                  { "type": 4, "release_date": "2022-05-20T00:00:00.000Z", "note": "ZEE5" }
+                ] },
+                { "iso_3166_1": "US", "release_dates": [ { "type": 2, "release_date": "2022-06-01T00:00:00.000Z" } ] },
+                { "iso_3166_1": "GB", "release_dates": [ { "type": 3, "release_date": "2022-03-25T00:00:00.000Z" } ] }
+              ] }
+            }
+            """);
+
+        var releases = TmdbMapper.ToReleases(movie, new HashSet<string> { "US", "IN" });
+
+        Assert.Equal(
+            ["IN Theatrical 2022-03-25 ", "IN Ott 2022-05-20 ZEE5", "US Theatrical 2022-06-01 "],
+            releases.Select(r => $"{r.Country} {r.Channel} {r.ReleaseDate:yyyy-MM-dd} {r.Note}"));
+    }
+
     [Theory]
     [InlineData("Science Fiction", "science-fiction")]
     [InlineData("TV Movie", "tv-movie")]

@@ -51,9 +51,4 @@ public class AdminKeyEndpointFilterTests
         Assert.Equal(expectedStatus, statusCode);
     }
 
-    [Fact]
-    public void Demo_user_is_stable()
-    {
-        Assert.Equal(DemoCurrentUser.DemoUserId, new DemoCurrentUser().UserId);
-    }
 }

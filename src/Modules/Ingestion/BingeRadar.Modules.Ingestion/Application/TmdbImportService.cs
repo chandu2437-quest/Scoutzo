@@ -1,5 +1,7 @@
+using BingeRadar.BuildingBlocks.Markets;
 using BingeRadar.Modules.Catalog.Contracts;
 using BingeRadar.Modules.Ingestion.Infrastructure.Tmdb;
+using BingeRadar.Modules.Releases.Contracts;
 using Microsoft.Extensions.Logging;
 
 namespace BingeRadar.Modules.Ingestion.Application;
@@ -44,18 +46,40 @@ public sealed record TmdbDiscoverResult(
     int Failed,
     IReadOnlyList<TmdbImportResult> Outcomes);
 
-/// <summary>Fetches titles from TMDB and upserts them into the Catalog through its public contract.</summary>
-internal sealed class TmdbImportService(TmdbClient tmdb, ICatalogImporter catalog, ILogger<TmdbImportService> logger)
+/// <param name="Country">ISO 3166-1 alpha-2 market, e.g. <c>IN</c>.</param>
+/// <param name="Pages">Pages of each list (now playing and upcoming, 20 titles per page), 1..10.</param>
+public sealed record TmdbTheatricalRequest(string? Country, int Pages = 2);
+
+/// <summary>
+/// Fetches titles from TMDB and upserts them into the Catalog, and movie release dates into Releases,
+/// through those modules' public contracts.
+/// </summary>
+internal sealed class TmdbImportService(
+    TmdbClient tmdb,
+    ICatalogImporter catalog,
+    IReleaseImporter releases,
+    IMarkets markets,
+    ILogger<TmdbImportService> logger)
 {
+    public const int MaxTheatricalPages = 10;
+
     public const int MaxDiscoverPages = 20;
 
     public async Task<TmdbImportResult> ImportAsync(TmdbMediaType mediaType, int tmdbId, CancellationToken cancellationToken)
     {
         try
         {
-            var item = mediaType == TmdbMediaType.Movie
-                ? await tmdb.GetMovieAsync(tmdbId, cancellationToken) is { } movie ? TmdbMapper.ToImport(movie) : null
-                : await tmdb.GetTvAsync(tmdbId, cancellationToken) is { } tv ? TmdbMapper.ToImport(tv) : null;
+            TmdbMovie? movie = null;
+            ImportedCatalogItem? item;
+            if (mediaType == TmdbMediaType.Movie)
+            {
+                movie = await tmdb.GetMovieAsync(tmdbId, cancellationToken);
+                item = movie is null ? null : TmdbMapper.ToImport(movie);
+            }
+            else
+            {
+                item = await tmdb.GetTvAsync(tmdbId, cancellationToken) is { } tv ? TmdbMapper.ToImport(tv) : null;
+            }
 
             if (item is null)
             {
@@ -63,6 +87,12 @@ internal sealed class TmdbImportService(TmdbClient tmdb, ICatalogImporter catalo
             }
 
             var result = await catalog.UpsertAsync(item, cancellationToken);
+            if (movie is not null)
+            {
+                var countries = markets.All.Select(m => m.Country).ToHashSet();
+                await releases.ReplaceAsync(result.ItemId, TmdbMapper.Source, TmdbMapper.ToReleases(movie, countries), cancellationToken);
+            }
+
             var status = result.Outcome switch
             {
                 CatalogImportOutcome.Created => TmdbImportStatus.Created,
@@ -76,6 +106,41 @@ internal sealed class TmdbImportService(TmdbClient tmdb, ICatalogImporter catalo
             logger.LogError(ex, "TMDB import of {MediaType} {TmdbId} failed", mediaType, tmdbId);
             return new TmdbImportResult(tmdbId, mediaType, null, TmdbImportStatus.Failed);
         }
+    }
+
+    /// <summary>
+    /// Imports the movies TMDB lists as now playing and upcoming in a country's cinemas. Their per-country
+    /// release dates come with each import, which is what the theatrical calendars are built from.
+    /// </summary>
+    /// <exception cref="HttpRequestException">A list page could not be fetched.</exception>
+    public async Task<TmdbDiscoverResult> ImportTheatricalAsync(string country, int pages, CancellationToken cancellationToken)
+    {
+        var outcomes = new List<TmdbImportResult>();
+        var seen = new HashSet<int>();
+        var pagesFetched = 0;
+        var totalResults = 0;
+
+        foreach (var list in new[] { TmdbMovieList.NowPlaying, TmdbMovieList.Upcoming })
+        {
+            for (var page = 1; page <= pages; page++)
+            {
+                var results = await tmdb.GetMovieListAsync(list, country, page, cancellationToken);
+                pagesFetched++;
+                totalResults += page == 1 ? results.TotalResults : 0;
+                foreach (var result in results.Results.Where(r => seen.Add(r.Id)))
+                {
+                    outcomes.Add(await ImportAsync(TmdbMediaType.Movie, result.Id, cancellationToken));
+                }
+
+                if (page >= results.TotalPages)
+                {
+                    break;
+                }
+            }
+        }
+
+        logger.LogInformation("TMDB theatrical import for {Country} imported {Count} movies from {Pages} page(s)", country, outcomes.Count, pagesFetched);
+        return Summarize(TmdbMediaType.Movie, pagesFetched, totalResults, outcomes);
     }
 
     /// <summary>Imports the most popular titles matching the filters, one TMDB page at a time.</summary>
@@ -109,6 +174,12 @@ internal sealed class TmdbImportService(TmdbClient tmdb, ICatalogImporter catalo
         logger.LogInformation("TMDB discover {MediaType} ({Language}) imported {Count} titles from {Pages} page(s)",
             mediaType, request.OriginalLanguage ?? "any language", outcomes.Count, pagesFetched);
 
+        return Summarize(mediaType, pagesFetched, totalResults, outcomes);
+    }
+
+    private static TmdbDiscoverResult Summarize(
+        TmdbMediaType mediaType, int pagesFetched, int totalResults, List<TmdbImportResult> outcomes)
+    {
         return new TmdbDiscoverResult(
             mediaType,
             pagesFetched,
