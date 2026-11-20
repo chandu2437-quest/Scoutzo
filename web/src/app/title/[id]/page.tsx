@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Poster } from "@/components/poster";
+import { Backdrop, Poster } from "@/components/poster";
 import { WhereToWatch } from "@/components/where-to-watch";
 import { getItemAvailability } from "@/lib/api/availability";
 import { getCatalogItem, getVocabularies, type CatalogItemDetails, type CatalogItemTerm, type Vocabulary } from "@/lib/api/catalog";
@@ -34,9 +34,10 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
 
   return (
     <article className="space-y-10">
+      <Backdrop path={item.backdropPath} />
       <div className="grid gap-8 md:grid-cols-[260px_1fr]">
         <div className="mx-auto w-48 md:w-full">
-          <Poster id={item.id} title={item.title} path={item.posterPath} size="w500" sizes="(min-width: 768px) 260px, 192px" priority />
+          <Poster id={item.id} title={item.title} path={item.posterPath} sizes="(min-width: 768px) 260px, 192px" priority />
         </div>
 
         <div className="space-y-5">
@@ -103,7 +104,19 @@ async function WhereToWatchSection({ itemId, searchParams }: { itemId: string } 
   if (!market) return null;
 
   const availability = await getItemAvailability(itemId, market.country);
-  if (!availability) return null;
+  if (!availability) {
+    // No availability source covers this title yet. Say so rather than guess.
+    return (
+      <section aria-labelledby="where-to-watch" className="rounded-xl border border-border bg-surface p-5">
+        <h2 id="where-to-watch" className="font-semibold">
+          Where to watch
+        </h2>
+        <p className="mt-2 text-sm text-muted">
+          Streaming availability for this title isn&apos;t connected yet. We only show providers from a verified data feed.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <WhereToWatch

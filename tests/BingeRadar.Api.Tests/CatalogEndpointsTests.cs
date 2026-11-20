@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace BingeRadar.Api.Tests;
 
-public class CatalogEndpointsTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class CatalogEndpointsTests(BingeRadarApiFactory factory) : IClassFixture<BingeRadarApiFactory>
 {
     // One of the stub's fixed ids (The Matrix).
     private const string KnownItemId = "01933b5e-0000-7000-8000-000000000005";

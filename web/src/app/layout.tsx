@@ -30,8 +30,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
-        <footer className="border-t border-border py-6 text-center text-xs text-muted">
-          BingeRadar · layer 2 preview with stub data
+        <footer className="space-y-1 border-t border-border px-4 py-6 text-center text-xs text-muted">
+          <p>BingeRadar · preview</p>
+          <p>
+            Title data and images from{" "}
+            <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-fg">
+              TMDB
+            </a>
+            . This product uses the TMDB API but is not endorsed or certified by TMDB.
+          </p>
         </footer>
       </body>
     </html>

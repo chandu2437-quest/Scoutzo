@@ -166,6 +166,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/ingestion/tmdb/{mediaType}/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Imports (or refreshes) one TMDB movie or TV show into the catalog.
+         * @description mediaType: movie | tv. Re-importing unchanged data returns status 'unchanged'.
+         */
+        post: operations["Ingestion_ImportTmdbTitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/tmdb/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Imports the most popular TMDB titles matching the filters (20 per page). */
+        post: operations["Ingestion_DiscoverTmdb"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -322,6 +359,49 @@ export interface components {
         };
         /** @enum {unknown} */
         TermSource: "provider" | "ai" | "editor";
+        TmdbDiscoverRequest: {
+            mediaType: null | components["schemas"]["TmdbMediaType"];
+            originalLanguage: null | string;
+            /** Format: date */
+            releasedFrom: null | string;
+            /** Format: date */
+            releasedTo: null | string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            pages: number;
+        };
+        TmdbDiscoverResult: {
+            mediaType: components["schemas"]["TmdbMediaType"];
+            /** Format: int32 */
+            pagesFetched: number;
+            /** Format: int32 */
+            totalResults: number;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            notFound: number;
+            /** Format: int32 */
+            failed: number;
+            outcomes: components["schemas"]["TmdbImportResult"][];
+        };
+        TmdbImportResult: {
+            /** Format: int32 */
+            tmdbId: number;
+            mediaType: components["schemas"]["TmdbMediaType"];
+            /** Format: uuid */
+            catalogItemId: null | string;
+            status: components["schemas"]["TmdbImportStatus"];
+        };
+        /** @enum {unknown} */
+        TmdbImportStatus: "created" | "updated" | "unchanged" | "notFound" | "failed";
+        /** @enum {unknown} */
+        TmdbMediaType: "movie" | "tv";
         /** @enum {unknown} */
         VideoQuality: "sd" | "hd" | "uhd" | null;
         VocabularyDto: {
@@ -599,6 +679,105 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    Ingestion_ImportTmdbTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path: {
+                mediaType: string;
+                tmdbId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Ingestion_DiscoverTmdb: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TmdbDiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbDiscoverResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

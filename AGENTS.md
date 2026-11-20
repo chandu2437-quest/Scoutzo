@@ -108,7 +108,10 @@ Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant
   and `next build` never needs the API.
 - **Data rules apply to the UI too:** never show invented availability, providers or dates. Features whose
   backend module isn't built yet render a `ComingSoon` placeholder.
-- Stub poster paths (`/stub/...`) render a generated fallback tile; real TMDB paths load from `image.tmdb.org`.
+- **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
+  (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
+  so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.
+  The footer carries the TMDB attribution that TMDB's terms require; commercial use needs a TMDB commercial licence.
 
 ### Extensibility decisions
 
@@ -141,8 +144,9 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 
 - **Build in layers, and stop for human review after each one.** Do not build the whole app in one go.
   1. **Structure**: ✅ done (commit "Layer 1: modular monolith structure").
-  2. **Bare-bones APIs**: ⏭ next (spec below).
-  3. **Real implementation**: module by module, starting with Catalog + Ingestion (TMDB).
+  2. **Bare-bones APIs**: 🟡 partly done: Markets, Catalog, Availability (spec below). The other modules' stubs are paused.
+  3. **Real implementation**: module by module. 🟡 Catalog (SQL Server, EF Core) + Ingestion (TMDB) in progress, started early
+     at the owner's request. Without a connection string the Catalog falls back to its in-memory sample data.
 - Keep changes small and focused, and run `dotnet build` and `dotnet test` before finishing.
 - Warnings are errors (`TreatWarningsAsErrors`). Nullable is enabled.
 - NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
@@ -155,6 +159,12 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 dotnet build
 dotnet test
 dotnet run --project src/Host/BingeRadar.Api      # http://localhost:5080/health, /openapi/v1.json
+
+# Local database + real data (needs OrbStack or Docker Desktop)
+scripts/dev-setup.sh                 # once: .env SA password + user-secrets (connection string, admin key)
+docker compose up -d                 # SQL Server 2025 on localhost:1433; the API applies migrations on startup
+scripts/import-starter-catalog.sh    # popular te/hi/ta/ml/ko/en titles from TMDB (needs Tmdb:ReadAccessToken)
+dotnet ef migrations add <Name> -p src/Modules/Catalog/BingeRadar.Modules.Catalog -s src/Host/BingeRadar.Api -o Infrastructure/Migrations
 
 cd web
 npm install
@@ -267,4 +277,5 @@ Per module:
 - **TMDB:** v4 bearer read token, typed HttpClient with `AddStandardResilienceHandler`, snake_case JSON; `movie/{id}` and `tv/{id}`
   with `append_to_response=external_ids`; `discover/movie|tv` with `with_original_language` and date filters.
   Source ids `movie:{id}` / `tv:{id}`; genres slugified into the `genre` vocabulary.
-- **Local dev DB:** SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) via docker-compose.
+- **Local dev DB:** SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) via `docker-compose.yml`
+  (x64 image; on Apple Silicon it runs under Rosetta). Azure SQL Database later: only the connection string changes.
