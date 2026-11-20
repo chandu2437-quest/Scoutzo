@@ -4,8 +4,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Posters and backdrops come from TMDB's image CDN (layer 3 onwards; layer 2 stub paths render a fallback tile).
-    remotePatterns: [new URL("https://image.tmdb.org/t/p/**")],
+    // Posters and backdrops load straight from TMDB's image CDN at the nearest published size,
+    // instead of being re-encoded by the Next.js server. See src/lib/tmdb-image-loader.ts.
+    loader: "custom",
+    loaderFile: "./src/lib/tmdb-image-loader.ts",
   },
   turbopack: {
     rules: {

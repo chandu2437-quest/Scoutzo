@@ -7,6 +7,22 @@ the architecture rules, the current state and the spec for the next step.
 
 ## 1. Product
 
+**Product name: Quest** (shown in the UI). The codebase, projects and namespaces keep the working name `BingeRadar`.
+
+**Direction (2026-11):** Quest is growing from movie/series discovery into an **experience discovery & planning platform**
+("Make your free time count": after work, weekends, movie night, date night, stay in, vacations). The **plan v3** spec,
+merged with this codebase (module mapping, data model, endpoints, scoring, sprints, open decisions), is in
+`docs/experience-platform.md`; build it inside this modular monolith (new modules via `scripts/new-module.sh`), not as a
+separate solution. The core product is a reusable **Plan**; the homepage becomes **occasion-first** (one tap, results
+immediately, optional chips, no mandatory search/questionnaire). Movies and series stay as one kind of experience (Movie Night).
+Done so far: accounts (Users), saving (Collections), and Sprint 1: the Experiences module with seeded editorial ideas, occasion cards
+first on the homepage, `/discover/[occasion]` with optional chips, `/experiences/[id]`, saving ideas, CI. Sprint 2 is done too: `POST /api/discovery/recommend`
+(deterministic `Scoring` with `matchReasons` and listed assumptions; must-haves only on known data), used by `/discover/[occasion]`
+and the home row; `IPlacesProvider` exists but is not configured. Sprint 3 is done: the `Plans` module (local time + UTC instant per
+item from the plan's IANA zone; DST gaps rejected; owner-only, 404 otherwise; `Plans:Limits`), "Add to plan" on idea and
+title pages, `/plans` (Upcoming/Drafts/Past) and `/plans/[id]` editor, home "Your plans". Next: Sprint 4 (sharing + reminders + Worker).
+**Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
+
 BingeRadar is a global discovery platform for movies and series. It helps users find:
 
 - what to watch (search, recommendations, natural-language "AI" search),
@@ -77,12 +93,15 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Releases | `releases` | Theatrical and OTT release events per country; calendars |
 | Ingestion | `ingestion` | Adapters for TMDB, Watchmode, ...; writes to other modules only via their Contracts |
 | Enrichment | `enrichment` | AI tagging and embeddings |
-| Discovery | `discovery` | Search, natural-language search, recommendations |
+| Discovery | `discovery` | Recommendations (occasion → ranked ideas with reasons); later search and natural-language search |
 | Users | `users` | Profiles, preferences, markets, owned streaming services |
-| Watchlists | `watchlists` | Saved titles |
+| Collections | `collections` | Saved items in named collections (default Watchlist) for titles and experiences |
+| Plans | `plans` | Plans with ordered items (ideas, titles, custom), local times + UTC instants, budget, status |
+| Experiences | `experiences` | Things to do (editorial ideas now; places/events from licensed providers later) tagged by occasion, category and who they suit; the occasion list |
 | Notifications | `notifications` | Alert rules and delivery |
 
-Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant), `Monetization`.
+Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
+A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
 
 ### Rules (enforced by tests/BingeRadar.ArchitectureTests; the build must stay green)
 
@@ -108,7 +127,45 @@ Planned later via `scripts/new-module.sh`: `Concierge` (conversational assistant
   and `next build` never needs the API.
 - **Data rules apply to the UI too:** never show invented availability, providers or dates. Features whose
   backend module isn't built yet render a `ComingSoon` placeholder.
-- Stub poster paths (`/stub/...`) render a generated fallback tile; real TMDB paths load from `image.tmdb.org`.
+- **Viewer location** (`src/lib/location.ts`): a `quest-location` cookie (country, state, city, language; never coordinates),
+  set from the header's 📍 picker (browser GPS → BigDataCloud client-side reverse geocoding, or a manual choice); otherwise
+  guessed from `Accept-Language`, then the first market. The state picks the language shown first (`src/lib/region-language.ts`:
+  Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
+  first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
+  because no per-location trending data exists.
+- **Home vs Movies** (owner's decision, 2026-11-20): `/` is occasion-first: occasion cards, a "right now" ideas row chosen by the
+  viewer's local day/time (`src/lib/local-time.ts`; the browser sends only its IANA zone in the `quest-tz` cookie, otherwise a
+  labelled per-country guess), "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital
+  release dates, not a per-service ranking) and one "In theatres" row. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
+  `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
+- **Nearby places** (idea pages): Google Places API (New) Text Search through `IPlacesProvider` (Ingestion,
+  `Infrastructure/Places/Google`), called by `POST /api/discovery/places` (Discovery; rate limited `RateLimitPolicies.Places`).
+  Each idea has an editorial `PlaceSearch` phrase (Experiences seed); at-home/far-away ideas have none. Key: user-secrets
+  `GooglePlaces:ApiKey`; without it the adapter returns nothing and the UI says so. The viewer's position is sent only per
+  request (POST body, never URLs/logs), rounded to 3 decimals, never stored. Show only provider-reported facts (no invented
+  specials/offers), credit review authors, link every place to Google Maps, show "Results from Google Maps", and don't store
+  Google content (only place ids may be kept, per Google's terms).
+  **Cost rules (keep them):** Google bills each request at the tier of the most expensive field in its field mask. Searches use
+  `SearchFieldMask` (Enterprise tier: rating, price, hours, website, photos; never reviews/summary/amenities). The Atmosphere
+  fields come only from `GetExtrasAsync` (Place Details) when the viewer opens "More". Filters run in the browser on the loaded
+  results (no new calls). Combinations make one search per step (anchor + one partner search around all anchors), not one per
+  option. The web keeps results in browser memory for 10 minutes per area/position (never on our servers). Photos load lazily.
+  Idea pages are places-first (compact header, area search, filters: open now / rating / price / distance). Place photos go
+  through `/place-photo` (Next route) → `GET /api/discovery/places/photo` → Google's short-lived URL, so the key stays server-side;
+  photographers are credited on the image. Combination ideas (Experiences `Steps`, e.g. dinner + movie) use
+  `POST /api/discovery/combination`: the longest step anchors (the cinema), the best-rated nearby place for each other step is
+  found around it, and a suggested timeline is built. Travel times are estimates from distance (labelled); showtimes are not
+  known (no licensed feed), so the movie step says "pick a show around …" and links to the cinema. "Add this evening to a plan"
+  saves it as a timed plan.
+- **Idea and occasion photos** come from Unsplash via its official API (`scripts/photos/fetch-photos.mjs`: `search` builds a
+  contact sheet, a human/agent picks in `scripts/photos/choices.json`, `apply` records credits in `web/src/lib/photo-credits.json`
+  and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
+  loader; never re-host), credit photographer + Unsplash with `utm_source=quest&utm_medium=referral` links (idea page, footer),
+  skip Unsplash+ photos. Key: user-secrets `Unsplash:AccessKey`. Demo keys allow 50 requests/hour.
+- **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
+  (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
+  so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.
+  The footer carries the TMDB attribution that TMDB's terms require; commercial use needs a TMDB commercial licence.
 
 ### Extensibility decisions
 
@@ -141,13 +198,22 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 
 - **Build in layers, and stop for human review after each one.** Do not build the whole app in one go.
   1. **Structure**: ✅ done (commit "Layer 1: modular monolith structure").
-  2. **Bare-bones APIs**: ⏭ next (spec below).
-  3. **Real implementation**: module by module, starting with Catalog + Ingestion (TMDB).
+  2. **Bare-bones APIs**: 🟡 partly done: Markets, Catalog, Availability (spec below). The other modules' stubs are paused.
+  3. **Real implementation**: module by module. 🟡 Catalog (SQL Server, EF Core) + Ingestion (TMDB) + Releases (per-country
+     theatrical/digital dates from TMDB) in progress, started early at the owner's request. Without a connection string the
+     Catalog falls back to its in-memory sample data and Releases returns empty results (it never invents dates).
 - Keep changes small and focused, and run `dotnet build` and `dotnet test` before finishing.
 - Warnings are errors (`TreatWarningsAsErrors`). Nullable is enabled.
 - NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
 - Create new modules only with `scripts/new-module.sh <PascalName> "<purpose>"` (run it from Git Bash on Windows).
 - Secrets (TMDB token, Anthropic key, connection strings) go in user-secrets or environment variables, never in git.
+- **Auth & security** (do not weaken): ASP.NET Core Identity with the HTTP-only, SameSite=Lax `quest.auth` cookie;
+  personal endpoints use `.RequireAuthorization()` and `ICurrentUser.RequiredUserId`, and every query filters by that
+  user id (another user's data is a 404). Every state-changing `/api` request needs header `X-Quest-Csrf: 1`
+  (`CsrfHeaderMiddleware`). Auth endpoints are rate limited (`RateLimitPolicies.Auth`). The browser talks only to the
+  Next.js app, which forwards the cookie server-side (`web/src/lib/api/session.ts`); personal data is never put in
+  `"use cache"`. Per-user limits (e.g. `Collections:Limits`) are the hook for a future paid tier.
+- Database tests (`tests/BingeRadar.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
 
 ### Commands
 
@@ -155,6 +221,12 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 dotnet build
 dotnet test
 dotnet run --project src/Host/BingeRadar.Api      # http://localhost:5080/health, /openapi/v1.json
+
+# Local database + real data (needs OrbStack or Docker Desktop)
+scripts/dev-setup.sh                 # once: .env SA password + user-secrets (connection string, admin key)
+docker compose up -d                 # SQL Server 2025 on localhost:1433; the API applies migrations on startup
+scripts/import-starter-catalog.sh    # popular te/hi/ta/ml/ko/en titles from TMDB (needs Tmdb:ReadAccessToken)
+dotnet ef migrations add <Name> -p src/Modules/Catalog/BingeRadar.Modules.Catalog -s src/Host/BingeRadar.Api -o Infrastructure/Migrations
 
 cd web
 npm install
@@ -267,4 +339,5 @@ Per module:
 - **TMDB:** v4 bearer read token, typed HttpClient with `AddStandardResilienceHandler`, snake_case JSON; `movie/{id}` and `tv/{id}`
   with `append_to_response=external_ids`; `discover/movie|tv` with `with_original_language` and date filters.
   Source ids `movie:{id}` / `tv:{id}`; genres slugified into the `genre` vocabulary.
-- **Local dev DB:** SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) via docker-compose.
+- **Local dev DB:** SQL Server 2025 container (`mcr.microsoft.com/mssql/server:2025-latest`) via `docker-compose.yml`
+  (x64 image; on Apple Silicon it runs under Rosetta). Azure SQL Database later: only the connection string changes.

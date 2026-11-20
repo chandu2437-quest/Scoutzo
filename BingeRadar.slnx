@@ -15,6 +15,10 @@
     <Project Path="src/Modules/Catalog/BingeRadar.Modules.Catalog.Contracts/BingeRadar.Modules.Catalog.Contracts.csproj" />
     <Project Path="src/Modules/Catalog/BingeRadar.Modules.Catalog/BingeRadar.Modules.Catalog.csproj" />
   </Folder>
+  <Folder Name="/Modules/Collections/">
+    <Project Path="src/Modules/Collections/BingeRadar.Modules.Collections.Contracts/BingeRadar.Modules.Collections.Contracts.csproj" />
+    <Project Path="src/Modules/Collections/BingeRadar.Modules.Collections/BingeRadar.Modules.Collections.csproj" />
+  </Folder>
   <Folder Name="/Modules/Discovery/">
     <Project Path="src/Modules/Discovery/BingeRadar.Modules.Discovery.Contracts/BingeRadar.Modules.Discovery.Contracts.csproj" />
     <Project Path="src/Modules/Discovery/BingeRadar.Modules.Discovery/BingeRadar.Modules.Discovery.csproj" />
@@ -22,6 +26,10 @@
   <Folder Name="/Modules/Enrichment/">
     <Project Path="src/Modules/Enrichment/BingeRadar.Modules.Enrichment.Contracts/BingeRadar.Modules.Enrichment.Contracts.csproj" />
     <Project Path="src/Modules/Enrichment/BingeRadar.Modules.Enrichment/BingeRadar.Modules.Enrichment.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Experiences/">
+    <Project Path="src/Modules/Experiences/BingeRadar.Modules.Experiences.Contracts/BingeRadar.Modules.Experiences.Contracts.csproj" />
+    <Project Path="src/Modules/Experiences/BingeRadar.Modules.Experiences/BingeRadar.Modules.Experiences.csproj" />
   </Folder>
   <Folder Name="/Modules/Ingestion/">
     <Project Path="src/Modules/Ingestion/BingeRadar.Modules.Ingestion.Contracts/BingeRadar.Modules.Ingestion.Contracts.csproj" />
@@ -31,6 +39,10 @@
     <Project Path="src/Modules/Notifications/BingeRadar.Modules.Notifications.Contracts/BingeRadar.Modules.Notifications.Contracts.csproj" />
     <Project Path="src/Modules/Notifications/BingeRadar.Modules.Notifications/BingeRadar.Modules.Notifications.csproj" />
   </Folder>
+  <Folder Name="/Modules/Plans/">
+    <Project Path="src/Modules/Plans/BingeRadar.Modules.Plans.Contracts/BingeRadar.Modules.Plans.Contracts.csproj" />
+    <Project Path="src/Modules/Plans/BingeRadar.Modules.Plans/BingeRadar.Modules.Plans.csproj" />
+  </Folder>
   <Folder Name="/Modules/Releases/">
     <Project Path="src/Modules/Releases/BingeRadar.Modules.Releases.Contracts/BingeRadar.Modules.Releases.Contracts.csproj" />
     <Project Path="src/Modules/Releases/BingeRadar.Modules.Releases/BingeRadar.Modules.Releases.csproj" />
@@ -38,10 +50,6 @@
   <Folder Name="/Modules/Users/">
     <Project Path="src/Modules/Users/BingeRadar.Modules.Users.Contracts/BingeRadar.Modules.Users.Contracts.csproj" />
     <Project Path="src/Modules/Users/BingeRadar.Modules.Users/BingeRadar.Modules.Users.csproj" />
-  </Folder>
-  <Folder Name="/Modules/Watchlists/">
-    <Project Path="src/Modules/Watchlists/BingeRadar.Modules.Watchlists.Contracts/BingeRadar.Modules.Watchlists.Contracts.csproj" />
-    <Project Path="src/Modules/Watchlists/BingeRadar.Modules.Watchlists/BingeRadar.Modules.Watchlists.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="tests/BingeRadar.Api.Tests/BingeRadar.Api.Tests.csproj" />

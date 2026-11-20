@@ -1,6 +1,6 @@
-# BingeRadar web
+# Quest web
 
-Next.js frontend for BingeRadar. Project-wide context and rules live in the repository's root `AGENTS.md`.
+Next.js frontend for Quest (the codebase and API projects are still named BingeRadar). Project-wide context and rules live in the repository's root `AGENTS.md`.
 
 ## Run locally
 

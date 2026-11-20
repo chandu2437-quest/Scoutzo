@@ -1,7 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- The host: wires modules together. No business logic lives here. -->
+  <PropertyGroup>
+    <!-- Local secrets (connection string, TMDB token, admin key): dotnet user-secrets, stored outside the repo. -->
+    <UserSecretsId>bingeradar-api-dev</UserSecretsId>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <!-- Design-time only: lets dotnet ef use this project as the startup project. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\BuildingBlocks\BingeRadar.BuildingBlocks\BingeRadar.BuildingBlocks.csproj" />
@@ -12,7 +18,9 @@
     <ProjectReference Include="..\..\Modules\Enrichment\BingeRadar.Modules.Enrichment\BingeRadar.Modules.Enrichment.csproj" />
     <ProjectReference Include="..\..\Modules\Discovery\BingeRadar.Modules.Discovery\BingeRadar.Modules.Discovery.csproj" />
     <ProjectReference Include="..\..\Modules\Users\BingeRadar.Modules.Users\BingeRadar.Modules.Users.csproj" />
-    <ProjectReference Include="..\..\Modules\Watchlists\BingeRadar.Modules.Watchlists\BingeRadar.Modules.Watchlists.csproj" />
     <ProjectReference Include="..\..\Modules\Notifications\BingeRadar.Modules.Notifications\BingeRadar.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\..\Modules\Collections\BingeRadar.Modules.Collections\BingeRadar.Modules.Collections.csproj" />
+    <ProjectReference Include="..\..\Modules\Experiences\BingeRadar.Modules.Experiences\BingeRadar.Modules.Experiences.csproj" />
+    <ProjectReference Include="..\..\Modules\Plans\BingeRadar.Modules.Plans\BingeRadar.Modules.Plans.csproj" />
   </ItemGroup>
 </Project>

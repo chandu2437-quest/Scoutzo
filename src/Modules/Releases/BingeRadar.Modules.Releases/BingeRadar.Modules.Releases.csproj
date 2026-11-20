@@ -2,5 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\BingeRadar.BuildingBlocks\BingeRadar.BuildingBlocks.csproj" />
     <ProjectReference Include="..\BingeRadar.Modules.Releases.Contracts\BingeRadar.Modules.Releases.Contracts.csproj" />
+    <!-- Title details for calendar entries come from the Catalog's public contract. -->
+    <ProjectReference Include="..\..\Catalog\BingeRadar.Modules.Catalog.Contracts\BingeRadar.Modules.Catalog.Contracts.csproj" />
   </ItemGroup>
 </Project>

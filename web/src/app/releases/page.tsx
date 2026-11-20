@@ -1,0 +1,173 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { CountryPicker } from "@/components/country-picker";
+import { ItemCard } from "@/components/item-card";
+import { getReleaseCalendar, type ReleaseCalendarEntry } from "@/lib/api/releases";
+import { formatShortDate } from "@/lib/format";
+import { languageName } from "@/lib/languages";
+import { getViewerLocation } from "@/lib/location";
+
+export const metadata: Metadata = { title: "Release calendar" };
+
+const windows = {
+  now: { fromDays: -42, toDays: 0, order: "desc" as const },
+  upcoming: { fromDays: 1, toDays: 90, order: "asc" as const },
+};
+type When = keyof typeof windows;
+
+/** Cinema releases or digital (OTT) releases: one channel per page, never mixed. */
+const channels = {
+  theatrical: { now: "Now in theatres", upcoming: "Coming soon to theatres", noun: "Cinema", empty: "cinema releases" },
+  ott: { now: "New on OTT", upcoming: "Coming soon to OTT", noun: "Digital (OTT)", empty: "OTT releases" },
+};
+type Channel = keyof typeof channels;
+
+export default function ReleasesPage(props: PageProps<"/releases">) {
+  return (
+    <div className="space-y-6">
+      <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" aria-label="Loading releases" />}>
+        <Releases searchParams={props.searchParams} />
+      </Suspense>
+    </div>
+  );
+}
+
+function isoDate(offsetDays: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offsetDays);
+  return date.toISOString().slice(0, 10);
+}
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchParams">) {
+  // Read the request first: the page depends on today's date and the viewer's location.
+  const params = await searchParams;
+  await connection();
+  const location = await getViewerLocation();
+  const market = location.markets.find((m) => m.country === first(params.country)?.toUpperCase()) ?? location.markets.find((m) => m.country === location.country)!;
+  const when: When = first(params.when) === "upcoming" ? "upcoming" : "now";
+  const languageParam = first(params.language);
+  const language = languageParam && market.languages.includes(languageParam) ? languageParam : undefined;
+  const window = windows[when];
+  const channel: Channel = first(params.channel) === "ott" ? "ott" : "theatrical";
+  const labels = channels[channel];
+
+  const data = await getReleaseCalendar({
+    country: market.country,
+    channel,
+    from: isoDate(window.fromDays),
+    to: isoDate(window.toDays),
+    order: window.order,
+    language,
+    pageSize: 100,
+  });
+
+  // The viewer's language first, each group keeping the calendar order.
+  const native = location.language;
+  const items = [...data.items.filter((e) => e.originalLanguage === native), ...data.items.filter((e) => e.originalLanguage !== native)];
+  const href = (next: { country?: string; when?: When; language?: string | null; channel?: Channel }) => {
+    const q = new URLSearchParams({ country: next.country ?? market.country, when: next.when ?? when });
+    if ((next.channel ?? channel) === "ott") q.set("channel", "ott");
+    const lang = next.language === null ? undefined : (next.language ?? language);
+    if (lang) q.set("language", lang);
+    return `/releases?${q}`;
+  };
+
+  return (
+    <>
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {labels[when]} in {market.name}
+            {language ? ` · ${languageName(language)}` : ""}
+          </h1>
+          <p className="text-sm text-muted">
+            {data.totalCount} {data.totalCount === 1 ? "movie" : "movies"}
+          </p>
+        </div>
+        <p className="text-sm text-muted">
+          {labels.noun} release dates from TMDB for {market.name}.{" "}
+          {channel === "ott" && "Which service a title is on is shown on the title's page. "}
+          {when === "upcoming" ? "Upcoming dates can still change." : `Released in the last ${-window.fromDays} days.`}
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <nav aria-label="Where" className="flex gap-1">
+            {(Object.keys(channels) as Channel[]).map((c) => (
+              <Link
+                key={c}
+                href={href({ channel: c })}
+                aria-current={c === channel ? "page" : undefined}
+                className={`rounded-full px-3 py-1.5 text-sm ${c === channel ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
+              >
+                {c === "ott" ? "OTT" : "Theatres"}
+              </Link>
+            ))}
+          </nav>
+          <nav aria-label="When" className="flex gap-1">
+            {(Object.keys(windows) as When[]).map((w) => (
+              <Link
+                key={w}
+                href={href({ when: w })}
+                aria-current={w === when ? "page" : undefined}
+                className={`rounded-full px-3 py-1.5 text-sm ${w === when ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
+              >
+                {w === "now" ? "Recent" : "Coming soon"}
+              </Link>
+            ))}
+          </nav>
+          <CountryPicker markets={location.markets} current={market.country} hrefFor={(c) => href({ country: c, language: null })} />
+          <nav aria-label="Language" className="flex flex-wrap gap-1">
+            <Link
+              href={href({ language: null })}
+              className={`rounded-full border px-3 py-1 text-xs ${!language ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
+            >
+              All languages
+            </Link>
+            {market.languages.map((l) => (
+              <Link
+                key={l}
+                href={href({ language: l })}
+                className={`rounded-full border px-3 py-1 text-xs ${language === l ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
+              >
+                {languageName(l)}
+              </Link>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      {items.length === 0 ? (
+        <p className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted">
+          No {labels.empty} known for {market.name} in this period.
+        </p>
+      ) : (
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+          {items.map((entry) => (
+            <li key={`${entry.itemId}-${entry.channel}`}>
+              <ItemCard item={toSummary(entry)} badge={when === "upcoming" ? `${channel === "ott" ? "From" : "Opens"} ${formatShortDate(entry.releaseDate)}` : formatShortDate(entry.releaseDate)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function toSummary(entry: ReleaseCalendarEntry) {
+  return {
+    id: entry.itemId,
+    kind: entry.kind,
+    title: entry.title,
+    originalTitle: entry.title,
+    originalLanguage: entry.originalLanguage,
+    releaseYear: Number(entry.releaseDate.slice(0, 4)),
+    posterPath: entry.posterPath,
+    voteAverage: entry.voteAverage,
+    genres: [],
+  };
+}

@@ -1,5 +1,5 @@
 /**
- * Languages BingeRadar focuses on (ISO 639-1). This mirrors the API's `Markets` configuration
+ * Languages Quest focuses on (ISO 639-1). This mirrors the API's `Markets` configuration
  * and should come from `GET /api/markets` once that endpoint exists.
  */
 export const languages: Record<string, string> = {

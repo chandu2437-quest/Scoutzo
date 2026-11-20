@@ -167,6 +167,16 @@ internal sealed class StubCatalogService : ICatalogService
             items = items.Where(i => i.Details.ReleaseYear <= yearTo);
         }
 
+        if (query.ReleasedFrom is { } releasedFrom)
+        {
+            items = items.Where(i => i.Details.ReleaseDate >= releasedFrom);
+        }
+
+        if (query.ReleasedTo is { } releasedTo)
+        {
+            items = items.Where(i => i.Details.ReleaseDate <= releasedTo);
+        }
+
         if (query.MinRating is { } minRating)
         {
             items = items.Where(i => i.Details.VoteAverage >= minRating);

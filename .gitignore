@@ -27,6 +27,9 @@ mono_crash.*
 # ...but not the Releases module's source folders.
 !src/Modules/Releases/
 !src/Modules/Releases/**
+# ...and the web app's /releases route.
+!web/src/app/releases/
+!web/src/app/releases/**
 x64/
 x86/
 [Ww][Ii][Nn]32/
@@ -483,3 +486,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Photo candidates and contact sheet (scripts/photos/fetch-photos.mjs search)
+scripts/photos/.review/

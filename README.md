@@ -1,4 +1,4 @@
-# BingeRadar
+# Quest (codebase: BingeRadar)
 
 Global movie & series discovery: where to watch by country, release calendars, alerts and AI-powered search.
 
@@ -31,8 +31,10 @@ tests/
 | Ingestion | Adapters for TMDB, Watchmode, ... Writes to other modules via their Contracts |
 | Enrichment | AI tagging and embeddings |
 | Discovery | Search, natural-language search, recommendations |
-| Users | Profiles, preferences, markets, owned streaming services |
-| Watchlists | Saved titles |
+| Users | Accounts (ASP.NET Core Identity), profiles, preferences |
+| Collections | Saved titles and experiences in named collections |
+| Plans | Plans with dated, ordered steps (ideas, titles, your own) |
+| Experiences | Things to do, tagged by occasion (After Work, Weekend, Movie Night, ...) |
 | Notifications | Alert rules and delivery |
 
 ### Rules (enforced by `tests/BingeRadar.ArchitectureTests`)
@@ -56,8 +58,8 @@ from the host and registers it in `Program.cs`.
 | Layer | What | Status |
 |---|---|---|
 | 1. Structure | Solution, modules, boundaries, host wiring, architecture tests | ✅ done |
-| 2. Bare-bones APIs | Every MVP endpoint exists with its contract, returning stub data (spec in AGENTS.md) | next |
-| 3. Real implementation | SQL Server, TMDB/OTT ingestion, outbox events, AI, auth: module by module | later |
+| 2. Bare-bones APIs | Every MVP endpoint exists with its contract, returning stub data (spec in AGENTS.md) | partly done |
+| 3. Real implementation | SQL Server, TMDB/OTT ingestion, outbox events, AI, auth: module by module | Catalog + TMDB in progress |
 
 ## Run
 
@@ -68,3 +70,15 @@ dotnet build
 dotnet test
 dotnet run --project src/Host/BingeRadar.Api     # http://localhost:5080/health, /openapi/v1.json
 ```
+
+Without a database the API serves built-in sample data. To use a real database and real titles:
+
+1. Install [OrbStack](https://orbstack.dev) (`brew install --cask orbstack`) or Docker Desktop.
+2. `scripts/dev-setup.sh`: creates `.env` (random SQL password, git-ignored) and stores the connection string
+   and an admin key in .NET user-secrets (outside the repo).
+3. Get a TMDB "API Read Access Token" at <https://www.themoviedb.org/settings/api>, then
+   `dotnet user-secrets set Tmdb:ReadAccessToken "<token>" --project src/Host/BingeRadar.Api`.
+4. `docker compose up -d`, then `dotnet run --project src/Host/BingeRadar.Api` (migrations apply on startup).
+5. `scripts/import-starter-catalog.sh` imports popular Telugu, Hindi, Tamil, Malayalam, Korean and English titles.
+
+Single titles: `POST /api/admin/ingestion/tmdb/{movie|tv}/{tmdbId}` with header `X-Admin-Key`.

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace BingeRadar.Api.Tests;
 
-public class MarketsEndpointTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class MarketsEndpointTests(BingeRadarApiFactory factory) : IClassFixture<BingeRadarApiFactory>
 {
     [Fact]
     public async Task Markets_come_from_configuration()
@@ -51,9 +51,4 @@ public class AdminKeyEndpointFilterTests
         Assert.Equal(expectedStatus, statusCode);
     }
 
-    [Fact]
-    public void Demo_user_is_stable()
-    {
-        Assert.Equal(DemoCurrentUser.DemoUserId, new DemoCurrentUser().UserId);
-    }
 }

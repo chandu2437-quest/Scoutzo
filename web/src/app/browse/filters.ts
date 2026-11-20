@@ -12,6 +12,11 @@ function int(value: string | string[] | undefined): number | undefined {
   return v !== undefined && /^\d+$/.test(v) ? Number(v) : undefined;
 }
 
+function isoDate(value: string | string[] | undefined): string | undefined {
+  const v = first(value);
+  return v !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+}
+
 function decimal(value: string | string[] | undefined): number | undefined {
   const v = first(value);
   return v !== undefined && /^\d+(\.\d+)?$/.test(v) ? Number(v) : undefined;
@@ -30,6 +35,8 @@ export function parseFilters(params: RawSearchParams): CatalogItemFilters {
     genre: first(params.genre),
     yearFrom: int(params.yearFrom),
     yearTo: int(params.yearTo),
+    releasedFrom: isoDate(params.releasedFrom),
+    releasedTo: isoDate(params.releasedTo),
     minRating: decimal(params.minRating),
     sort: catalogSorts.includes(sort as CatalogSort) ? (sort as CatalogSort) : undefined,
     page: int(params.page),

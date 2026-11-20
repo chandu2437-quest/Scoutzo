@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Poster } from "@/components/poster";
+import { Backdrop, Poster } from "@/components/poster";
+import { AddToPlanSlot } from "@/components/add-to-plan-slot";
+import { SaveButton } from "@/components/save-button";
+import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { WhereToWatch } from "@/components/where-to-watch";
 import { getItemAvailability } from "@/lib/api/availability";
 import { getCatalogItem, getVocabularies, type CatalogItemDetails, type CatalogItemTerm, type Vocabulary } from "@/lib/api/catalog";
-import { getMarkets, resolveMarket } from "@/lib/api/reference";
+import { resolveMarket } from "@/lib/api/reference";
+import { getItemReleases, type ReleaseChannel } from "@/lib/api/releases";
+import { getViewerLocation } from "@/lib/location";
 import { formatDate, formatRating, formatRuntime, titleCase } from "@/lib/format";
 import { languageName } from "@/lib/languages";
 
@@ -34,9 +39,10 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
 
   return (
     <article className="space-y-10">
+      <Backdrop path={item.backdropPath} />
       <div className="grid gap-8 md:grid-cols-[260px_1fr]">
         <div className="mx-auto w-48 md:w-full">
-          <Poster id={item.id} title={item.title} path={item.posterPath} size="w500" sizes="(min-width: 768px) 260px, 192px" priority />
+          <Poster id={item.id} title={item.title} path={item.posterPath} sizes="(min-width: 768px) 260px, 192px" priority />
         </div>
 
         <div className="space-y-5">
@@ -67,6 +73,13 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
             </p>
           </header>
 
+          <Suspense fallback={<div className="h-10 w-32 animate-pulse rounded-lg bg-surface" />}>
+            <div className="flex flex-wrap items-start gap-3">
+              <SaveSection titleId={item.id} />
+              <AddToPlanSlot item={{ type: "title", id: item.id }} occasion="movie-night" returnTo={`/title/${item.id}`} />
+            </div>
+          </Suspense>
+
           {item.genres.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {item.genres.map((g) => (
@@ -85,6 +98,11 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
           <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-surface" aria-label="Loading where to watch" />}>
             <WhereToWatchSection itemId={item.id} searchParams={searchParams} />
           </Suspense>
+          {item.kind === "movie" && (
+            <Suspense fallback={null}>
+              <ReleaseDatesSection itemId={item.id} searchParams={searchParams} />
+            </Suspense>
+          )}
         </div>
       </div>
 
@@ -98,12 +116,25 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
 
 async function WhereToWatchSection({ itemId, searchParams }: { itemId: string } & Pick<PageProps<"/title/[id]">, "searchParams">) {
   const { country } = await searchParams;
-  const markets = await getMarkets();
-  const market = resolveMarket(markets, country);
+  // Default to the viewer's own country (saved location or browser guess) rather than the first market.
+  const { markets, country: viewerCountry } = await getViewerLocation();
+  const market = resolveMarket(markets, country ?? viewerCountry);
   if (!market) return null;
 
   const availability = await getItemAvailability(itemId, market.country);
-  if (!availability) return null;
+  if (!availability) {
+    // No availability source covers this title yet. Say so rather than guess.
+    return (
+      <section aria-labelledby="where-to-watch" className="rounded-xl border border-border bg-surface p-5">
+        <h2 id="where-to-watch" className="font-semibold">
+          Where to watch
+        </h2>
+        <p className="mt-2 text-sm text-muted">
+          Streaming availability for this title isn&apos;t connected yet. We only show providers from a verified data feed.
+        </p>
+      </section>
+    );
+  }
 
   return (
     <WhereToWatch
@@ -113,6 +144,51 @@ async function WhereToWatchSection({ itemId, searchParams }: { itemId: string } 
       hrefFor={(c) => `/title/${itemId}?country=${c}`}
     />
   );
+}
+
+const channelLabel: Record<ReleaseChannel, string> = { theatrical: "In cinemas", ott: "Digital release" };
+
+/** Release dates in the viewer's country, from the Releases module (source: TMDB). Hidden when none are known. */
+async function ReleaseDatesSection({ itemId, searchParams }: { itemId: string } & Pick<PageProps<"/title/[id]">, "searchParams">) {
+  const { country } = await searchParams;
+  const { markets, country: viewerCountry } = await getViewerLocation();
+  const market = resolveMarket(markets, country ?? viewerCountry);
+  if (!market) return null;
+
+  const data = await getItemReleases(itemId, market.country);
+  if (!data || data.releases.length === 0) return null;
+
+  return (
+    <section aria-labelledby="release-dates" className="rounded-xl border border-border bg-surface p-5">
+      <h2 id="release-dates" className="font-semibold">
+        Release dates in {market.name}
+      </h2>
+      <ul className="mt-3 divide-y divide-border text-sm">
+        {data.releases.map((r) => (
+          <li key={`${r.channel}-${r.releaseDate}-${r.note ?? ""}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2">
+            <span>
+              {channelLabel[r.channel]}
+              {r.note && <span className="text-muted"> · {r.note}</span>}
+            </span>
+            <span className="tabular-nums">
+              {formatDate(r.releaseDate)}
+              {r.confidence === "tentative" && <span className="ml-1.5 text-xs text-muted">(may change)</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-muted">Source: TMDB. Notes are the source&apos;s own words.</p>
+    </section>
+  );
+}
+
+/** The visitor's collections for this title (personal: fetched per request, never cached). */
+async function SaveSection({ titleId }: { titleId: string }) {
+  const user = await getCurrentUser();
+  const item = { type: "title", id: titleId } as const;
+  if (!user) return <SaveButton item={item} returnTo={`/title/${titleId}`} initial={null} />;
+  const result = await sessionFetch<CollectionMembership[]>(`/api/collections/membership?itemType=title&itemId=${titleId}`);
+  return <SaveButton item={item} returnTo={`/title/${titleId}`} initial={result.ok ? result.data : null} />;
 }
 
 function Dot() {

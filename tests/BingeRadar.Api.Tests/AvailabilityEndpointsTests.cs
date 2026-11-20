@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace BingeRadar.Api.Tests;
 
-public class AvailabilityEndpointsTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class AvailabilityEndpointsTests(BingeRadarApiFactory factory) : IClassFixture<BingeRadarApiFactory>
 {
     private const string MatrixId = "01933b5e-0000-7000-8000-000000000005";
     private const string VikramId = "01933b5e-0000-7000-8000-000000000008";

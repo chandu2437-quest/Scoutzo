@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Lists catalog items with optional filters, sorting and paging.
-         * @description sort: popularity (default) | rating | newest | title. kind: a content kind code. language: ISO 639-1 original language. genre: a term code from the genre vocabulary.
+         * @description sort: popularity (default) | rating | newest | title. kind: a content kind code. language: ISO 639-1 original language. genre: a term code from the genre vocabulary. releasedFrom/releasedTo: inclusive release-date range (yyyy-MM-dd); items without a date are excluded.
          */
         get: operations["Catalog_SearchItems"];
         put?: never;
@@ -166,12 +166,538 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/releases/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists theatrical and OTT releases in a country between two dates.
+         * @description channel: theatrical | ott (default both). from/to: yyyy-MM-dd, inclusive, at most 366 days apart (default: today to 60 days ahead). order: asc (soonest first, default) | desc. language: ISO 639-1. One entry per title and channel. confidence is confirmed once the date has passed, tentative before.
+         */
+        get: operations["Releases_GetCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/releases/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists all known release events of one title in a country. */
+        get: operations["Releases_GetItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/tmdb/{mediaType}/{tmdbId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Imports (or refreshes) one TMDB movie or TV show into the catalog.
+         * @description mediaType: movie | tv. Re-importing unchanged data returns status 'unchanged'.
+         */
+        post: operations["Ingestion_ImportTmdbTitle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/tmdb/theatrical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Imports the movies now playing and coming soon to cinemas in a country, with their release dates. */
+        post: operations["Ingestion_ImportTmdbTheatrical"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/ingestion/tmdb/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Imports the most popular TMDB titles matching the filters (20 per page). */
+        post: operations["Ingestion_DiscoverTmdb"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ranks ideas for an occasion, with the reasons each one matches.
+         * @description Deterministic scoring: interests 35, occasion and time of day 20, budget 15, time available 15, who it suits 10, similarity to saved ideas 5 (signed in). Setting, who, budget and time are must-haves when given. Works signed out; signed in, saved ideas personalise the order.
+         */
+        post: operations["Discovery_Recommend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Real places for an idea from the licensed places provider, with distances from the viewer's shared position.
+         * @description POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. Without a configured provider, available is false and no places are returned. Rate limited (paid provider).
+         */
+        post: operations["Discovery_Places"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/combination": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Real venue combinations for multi-step ideas (e.g. a restaurant near a cinema) with a suggested timeline.
+         * @description Travel times are estimated from distance; showtimes are not known and the response says so. Rate limited.
+         */
+        post: operations["Discovery_Combination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/places/extras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reviews, description and features of one place, fetched only when the viewer opens it (billed at a higher tier). */
+        post: operations["Discovery_PlaceExtras"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/places/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived image URL for a place photo returned by /places (the provider key never reaches browsers). */
+        get: operations["Discovery_PlacePhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Creates an account and signs in (sets the HTTP-only auth cookie).
+         * @description Password: at least 10 characters. Requires the X-Quest-Csrf header.
+         */
+        post: operations["Auth_Register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signs in with email and password (sets the HTTP-only auth cookie).
+         * @description 401 for a wrong email or password; 423 while the account is locked after repeated failures.
+         */
+        post: operations["Auth_Login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signs out (clears the auth cookie). */
+        post: operations["Auth_Logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's profile. 401 when not signed in. */
+        get: operations["Users_GetMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Updates the signed-in user's display name or country. */
+        patch: operations["Users_UpdateMe"];
+        trace?: never;
+    };
+    "/api/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's collections (the Watchlist first), with item counts and preview posters. */
+        get: operations["Collections_List"];
+        put?: never;
+        /** Creates a named collection. 409 for a duplicate name; 403 when the collection limit is reached. */
+        post: operations["Collections_Create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which of the user's collections hold an item (for 'Save to…' menus). */
+        get: operations["Collections_Membership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One collection with its items, newest first. */
+        get: operations["Collections_Get"];
+        put?: never;
+        post?: never;
+        /** Deletes a collection and its items (not the Watchlist). */
+        delete: operations["Collections_Delete"];
+        options?: never;
+        head?: never;
+        /** Renames a collection (not the Watchlist). */
+        patch: operations["Collections_Rename"];
+        trace?: never;
+    };
+    "/api/collections/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Saves an item to a collection. 409 if it's already there; 403 when the item limit is reached. */
+        post: operations["Collections_AddItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collections/{id}/items/{itemType}/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes an item from a collection. */
+        delete: operations["Collections_RemoveItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences/occasions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the occasion cards shown on the homepage (Tonight, Weekend, ..., Surprise Me). */
+        get: operations["Experiences_GetOccasions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the category and good-for values used to filter experiences. */
+        get: operations["Experiences_GetTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists published experiences, optionally filtered by occasion, category, setting and who they suit.
+         * @description occasion: an occasion code (surprise-me mixes all occasions in a daily order). setting: atHome | out (experiences that work either way are included). country: ISO 3166-1 alpha-2; experiences for that country plus those that work anywhere.
+         */
+        get: operations["Experiences_List"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gets one experience with its description, verified price (if any) and source. */
+        get: operations["Experiences_Get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's plans. view: all (default) | upcoming | drafts | past. */
+        get: operations["Plans_List"];
+        put?: never;
+        /** Creates a draft plan in a time zone, optionally for an occasion and dates. 403 when the plan limit is reached. */
+        post: operations["Plans_Create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One plan with its items in order. */
+        get: operations["Plans_Get"];
+        put?: never;
+        post?: never;
+        /** Deletes a plan and its items. */
+        delete: operations["Plans_Delete"];
+        options?: never;
+        head?: never;
+        /** Changes title, notes, dates, budget, currency, time zone or status. Only the fields sent change. */
+        patch: operations["Plans_Update"];
+        trace?: never;
+    };
+    "/api/plans/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adds an idea, a title or a custom item, optionally with a local time. Timing an item on an undated plan dates the plan. */
+        post: operations["Plans_AddItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replaces an item's time, cost, notes (and title for custom items). */
+        put: operations["Plans_UpdateItem"];
+        post?: never;
+        /** Removes an item from a plan. */
+        delete: operations["Plans_RemoveItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/items/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts the plan's items in a new order (all items, each once), in one transaction. */
+        post: operations["Plans_ReorderItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {unknown} */
         AccessType: "subscription" | "free" | "ads" | "rent" | "buy";
+        AddItemRequest: {
+            itemType: null | components["schemas"]["SavedItemType"];
+            /** Format: uuid */
+            itemId: null | string;
+        };
+        AddPlanItemRequest: {
+            itemType: null | string;
+            /** Format: uuid */
+            referenceId: null | string;
+            title: null | string;
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: date-time */
+            endsAt: null | string;
+            /** Format: double */
+            estimatedCost: null | number;
+            notes: null | string;
+        };
         AvailabilityChange: {
             /** Format: uuid */
             itemId: string;
@@ -187,6 +713,8 @@ export interface components {
         };
         /** @enum {unknown} */
         AvailabilityChangeType: "added" | "leaving";
+        /** @enum {unknown} */
+        AvailabilityStatus: "unknown" | "open" | "closed";
         /** @enum {unknown} */
         AvailableFromKind: "published" | "firstObserved";
         CatalogItemDetails: {
@@ -240,10 +768,123 @@ export interface components {
         };
         /** @enum {unknown} */
         ChangeDateKind: "published" | "firstObserved" | "confirmed" | "predicted";
+        CollectionDetails: {
+            collection: components["schemas"]["CollectionSummary"];
+            items: components["schemas"]["PagedResultOfSavedItem"];
+        };
+        CollectionMembership: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isDefault: boolean;
+            contains: boolean;
+        };
+        CollectionSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            isDefault: boolean;
+            /** Format: int32 */
+            itemCount: number;
+            previewPosters: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        CombinationOption: {
+            stops: components["schemas"]["CombinationStop"][];
+        };
+        CombinationRequest: {
+            /** Format: uuid */
+            experienceId: null | string;
+            country: null | string;
+            city: null | string;
+            area: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            startTime: null | string;
+            /** Format: int32 */
+            options: null | number;
+        };
+        CombinationResponse: {
+            available: boolean;
+            provider: null | string;
+            near: null | string;
+            steps: components["schemas"]["IdeaStep"][];
+            options: components["schemas"]["CombinationOption"][];
+            notes: string[];
+        };
+        CombinationStop: {
+            label: string;
+            place: components["schemas"]["NearbyPlace"];
+            startsAt: string;
+            endsAt: string;
+            travelFromPrevious: null | components["schemas"]["TravelLeg"];
+            timeNote: null | string;
+        };
         ContentKindDto: {
             code: string;
             displayName: string;
         };
+        /** @enum {unknown} */
+        CostLevel: "free" | "low" | "medium" | "high" | null;
+        CreateCollectionRequest: {
+            name: null | string;
+        };
+        CreatePlanRequest: {
+            title: null | string;
+            occasion: null | string;
+            timeZone: null | string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            endDate: null | string;
+            country: null | string;
+        };
+        ExperienceDetails: {
+            experience: components["schemas"]["ExperienceSummary"];
+            description: string;
+            price: null | components["schemas"]["PriceRange"];
+            isEditorial: boolean;
+            source: components["schemas"]["ExperienceSource"];
+        };
+        /** @enum {unknown} */
+        ExperienceSetting: "atHome" | "out" | "either" | null;
+        ExperienceSource: {
+            provider: string;
+            externalId: null | string;
+            url: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ExperienceSummary: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            type: components["schemas"]["ExperienceType"];
+            title: string;
+            summary: string;
+            setting: components["schemas"]["ExperienceSetting"];
+            /** Format: int32 */
+            durationMinutes: null | number;
+            costLevel: null | components["schemas"]["CostLevel"];
+            occasions: string[];
+            categories: string[];
+            goodFor: string[];
+            countryCode: null | string;
+            locationName: null | string;
+            placeSearch: null | string;
+            steps: components["schemas"]["IdeaStep"][];
+        };
+        ExperienceTags: {
+            categories: components["schemas"]["TagValue"][];
+            goodFor: components["schemas"]["TagValue"][];
+        };
+        /** @enum {unknown} */
+        ExperienceType: "idea" | "place" | "event";
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -255,19 +896,93 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        IdeaStep: {
+            label: string;
+            placeSearch: string;
+            /** Format: int32 */
+            minutes: number;
+        };
         ItemAvailability: {
             /** Format: uuid */
             itemId: string;
             country: string;
             offers: components["schemas"]["Offer"][];
         };
+        ItemRelease: {
+            channel: components["schemas"]["ReleaseChannel"];
+            /** Format: date */
+            releaseDate: string;
+            confidence: components["schemas"]["ReleaseConfidence"];
+            note: null | string;
+            source: string;
+            /** Format: date-time */
+            lastVerifiedAt: string;
+        };
+        ItemReleases: {
+            /** Format: uuid */
+            itemId: string;
+            country: string;
+            releases: components["schemas"]["ItemRelease"][];
+        };
         JsonObject: Record<string, never>;
         /** @enum {unknown} */
         LeavingKind: "confirmed" | "predicted" | null;
+        LoginRequest: {
+            email: null | string;
+            password: null | string;
+        };
         Market: {
             country: string;
             name: string;
             languages: string[];
+        };
+        MeResponse: {
+            /** Format: uuid */
+            id: string;
+            displayName: string;
+            email: string;
+            country: null | string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        NearbyPlace: {
+            place: components["schemas"]["PlaceCandidate"];
+            /** Format: int32 */
+            distanceMeters: null | number;
+        };
+        NearbyPlacesRequest: {
+            /** Format: uuid */
+            experienceId: null | string;
+            country: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            /** Format: int32 */
+            limit: null | number;
+            area?: null | string;
+            openNow?: null | boolean;
+            /** Format: double */
+            minRating?: null | number;
+            /** Format: int32 */
+            maxPriceLevel?: null | number;
+            /** Format: int32 */
+            maxDistanceMeters?: null | number;
+        };
+        NearbyPlacesResponse: {
+            available: boolean;
+            provider: null | string;
+            query: null | string;
+            near: null | string;
+            places: components["schemas"]["NearbyPlace"][];
+            note: null | string;
+        };
+        Occasion: {
+            code: string;
+            name: string;
+            tagline: string;
+            isDiscoveryMode: boolean;
         };
         Offer: {
             providerId: string;
@@ -310,11 +1025,292 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PagedResultOfExperienceSummary: {
+            items: components["schemas"]["ExperienceSummary"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PagedResultOfReleaseCalendarEntry: {
+            items: components["schemas"]["ReleaseCalendarEntry"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PagedResultOfSavedItem: {
+            items: components["schemas"]["SavedItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PlaceCandidate: {
+            providerId: string;
+            externalId: string;
+            name: string;
+            category: null | string;
+            address: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            /** Format: double */
+            rating: null | number;
+            /** Format: int32 */
+            ratingCount: null | number;
+            /** Format: int32 */
+            priceLevel: null | number;
+            availabilityStatus: components["schemas"]["AvailabilityStatus"];
+            weekdayHours: string[];
+            summary: null | string;
+            highlights: string[];
+            reviews: components["schemas"]["PlaceReview"][];
+            sourceUrl: string;
+            websiteUrl: null | string;
+            /** Format: date-time */
+            retrievedAtUtc: string;
+            photo?: null | components["schemas"]["PlacePhoto"];
+        };
+        PlaceExtras: {
+            summary: null | string;
+            overview: null | components["schemas"]["ProviderAiSummary"];
+            reviewSummary: null | components["schemas"]["ProviderAiSummary"];
+            features: components["schemas"]["PlaceFeatureGroup"][];
+            reviews: components["schemas"]["PlaceReview"][];
+            priceRange: null | components["schemas"]["PlacePriceRange"];
+            phone: null | string;
+            nextOpensAt: null | string;
+            nextClosesAt: null | string;
+        };
+        PlaceExtrasRequest: {
+            placeId: null | string;
+        };
+        PlaceFeatureGroup: {
+            name: string;
+            items: string[];
+        };
+        PlacePhoto: {
+            name: string;
+            authorName: null | string;
+            authorUrl: null | string;
+        };
+        PlacePhotoResponse: {
+            uri: string;
+        };
+        PlacePriceRange: {
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            currency: string;
+        };
+        PlaceReview: {
+            /** Format: double */
+            rating: null | number;
+            text: string;
+            authorName: null | string;
+            authorUrl: null | string;
+            relativeTime: null | string;
+        };
+        PlacesStatus: {
+            available: boolean;
+            provider: null | string;
+            note: string;
+        };
+        PlanDetails: {
+            plan: components["schemas"]["PlanSummary"];
+            notes: null | string;
+            /** Format: double */
+            budgetAmount: null | number;
+            items: components["schemas"]["PlanItemView"][];
+        };
+        PlanItemPreview: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            startsAt: null | string;
+        };
+        /** @enum {unknown} */
+        PlanItemType: "experience" | "title" | "custom";
+        PlanItemView: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            sequence: number;
+            itemType: components["schemas"]["PlanItemType"];
+            /** Format: uuid */
+            referenceId: null | string;
+            title: string;
+            subtitle: null | string;
+            posterPath: null | string;
+            available: boolean;
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: date-time */
+            endsAt: null | string;
+            /** Format: date-time */
+            startsAtUtc: null | string;
+            /** Format: date-time */
+            endsAtUtc: null | string;
+            /** Format: double */
+            estimatedCost: null | number;
+            notes: null | string;
+        };
+        /** @enum {unknown} */
+        PlanStatus: "draft" | "scheduled" | "completed" | "cancelled";
+        PlanSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            occasion: null | string;
+            status: components["schemas"]["PlanStatus"];
+            timeZone: string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            endDate: null | string;
+            /** Format: int32 */
+            itemCount: number;
+            preview: components["schemas"]["PlanItemPreview"][];
+            nextItem: null | components["schemas"]["PlanItemPreview"];
+            /** Format: double */
+            estimatedTotal: null | number;
+            currency: null | string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PriceRange: {
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            currency: string;
+        };
+        ProviderAiSummary: {
+            text: string;
+            disclosure: null | string;
+        };
         ProviderDto: {
             id: string;
             name: string;
             logoPath: null | string;
             accessTypes: components["schemas"]["AccessType"][];
+        };
+        Recommendation: {
+            experience: components["schemas"]["ExperienceSummary"];
+            /** Format: int32 */
+            score: number;
+            matchReasons: string[];
+            isSaved: boolean;
+        };
+        RecommendRequest: {
+            occasion: null | string;
+            country: null | string;
+            timeZone: null | string;
+            setting: null | string;
+            goodFor: null | string;
+            maxCost: null | string;
+            /** Format: int32 */
+            maxMinutes: null | number;
+            interests: null | string[];
+            /** Format: int32 */
+            limit: null | number;
+        };
+        RecommendResponse: {
+            criteria: components["schemas"]["ResolvedCriteria"];
+            assumptions: string[];
+            results: components["schemas"]["Recommendation"][];
+            /** Format: int32 */
+            excludedCount: number;
+            places: components["schemas"]["PlacesStatus"];
+        };
+        RegisterRequest: {
+            email: null | string;
+            password: null | string;
+            displayName: null | string;
+        };
+        ReleaseCalendarEntry: {
+            /** Format: uuid */
+            itemId: string;
+            title: string;
+            kind: string;
+            posterPath: null | string;
+            originalLanguage: string;
+            /** Format: double */
+            voteAverage: number;
+            country: string;
+            channel: components["schemas"]["ReleaseChannel"];
+            providerId: null | string;
+            providerName: null | string;
+            /** Format: date */
+            releaseDate: string;
+            confidence: components["schemas"]["ReleaseConfidence"];
+            note: null | string;
+            source: string;
+            /** Format: date-time */
+            lastVerifiedAt: string;
+        };
+        /** @enum {unknown} */
+        ReleaseChannel: "theatrical" | "ott";
+        /** @enum {unknown} */
+        ReleaseConfidence: "confirmed" | "tentative";
+        RenameCollectionRequest: {
+            name: null | string;
+        };
+        ReorderPlanItemsRequest: {
+            itemIds: null | string[];
+        };
+        ResolvedCriteria: {
+            occasion: string;
+            country: string;
+            timeZone: string;
+            timeZoneFromBrowser: boolean;
+            /** Format: date-time */
+            localTime: string;
+            setting: null | components["schemas"]["ExperienceSetting"];
+            goodFor: null | string;
+            maxCost: null | components["schemas"]["CostLevel"];
+            /** Format: int32 */
+            maxMinutes: null | number;
+            interests: string[];
+        };
+        SavedItem: {
+            itemType: components["schemas"]["SavedItemType"];
+            /** Format: uuid */
+            itemId: string;
+            /** Format: date-time */
+            addedAt: string;
+            available: boolean;
+            title: null | string;
+            kind: null | string;
+            posterPath: null | string;
+            /** Format: int32 */
+            releaseYear: null | number;
+            originalLanguage: null | string;
+            /** Format: double */
+            voteAverage: null | number;
+            summary: null | string;
+        };
+        /** @enum {unknown} */
+        SavedItemType: "title" | "experience";
+        TagValue: {
+            code: string;
+            name: string;
         };
         TaxonomyTermDto: {
             code: string;
@@ -322,6 +1318,93 @@ export interface components {
         };
         /** @enum {unknown} */
         TermSource: "provider" | "ai" | "editor";
+        TmdbDiscoverRequest: {
+            mediaType: null | components["schemas"]["TmdbMediaType"];
+            originalLanguage: null | string;
+            /** Format: date */
+            releasedFrom: null | string;
+            /** Format: date */
+            releasedTo: null | string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            pages: number;
+        };
+        TmdbDiscoverResult: {
+            mediaType: components["schemas"]["TmdbMediaType"];
+            /** Format: int32 */
+            pagesFetched: number;
+            /** Format: int32 */
+            totalResults: number;
+            /** Format: int32 */
+            created: number;
+            /** Format: int32 */
+            updated: number;
+            /** Format: int32 */
+            unchanged: number;
+            /** Format: int32 */
+            notFound: number;
+            /** Format: int32 */
+            failed: number;
+            outcomes: components["schemas"]["TmdbImportResult"][];
+        };
+        TmdbImportResult: {
+            /** Format: int32 */
+            tmdbId: number;
+            mediaType: components["schemas"]["TmdbMediaType"];
+            /** Format: uuid */
+            catalogItemId: null | string;
+            status: components["schemas"]["TmdbImportStatus"];
+        };
+        /** @enum {unknown} */
+        TmdbImportStatus: "created" | "updated" | "unchanged" | "notFound" | "failed";
+        /** @enum {unknown} */
+        TmdbMediaType: "movie" | "tv";
+        TmdbTheatricalRequest: {
+            country: null | string;
+            /**
+             * Format: int32
+             * @default 2
+             */
+            pages: number;
+        };
+        TravelLeg: {
+            /** Format: int32 */
+            distanceMeters: number;
+            /** Format: int32 */
+            minutes: number;
+            mode: string;
+        };
+        UpdateMeRequest: {
+            displayName: null | string;
+            country: null | string;
+        };
+        UpdatePlanItemRequest: {
+            title: null | string;
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: date-time */
+            endsAt: null | string;
+            /** Format: double */
+            estimatedCost: null | number;
+            notes: null | string;
+        };
+        UpdatePlanRequest: {
+            title: null | string;
+            notes: null | string;
+            timeZone: null | string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            endDate: null | string;
+            clearDates: null | boolean;
+            /** Format: double */
+            budgetAmount: null | number;
+            clearBudget: null | boolean;
+            currency: null | string;
+            status: null | string;
+        };
         /** @enum {unknown} */
         VideoQuality: "sd" | "hd" | "uhd" | null;
         VocabularyDto: {
@@ -367,6 +1450,8 @@ export interface operations {
                 genre?: string;
                 yearFrom?: number;
                 yearTo?: number;
+                releasedFrom?: string;
+                releasedTo?: string;
                 minRating?: number;
                 sort?: string;
                 page?: number;
@@ -599,6 +1684,1254 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    Releases_GetCalendar: {
+        parameters: {
+            query?: {
+                country?: string;
+                channel?: string;
+                from?: string;
+                to?: string;
+                language?: string;
+                order?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfReleaseCalendarEntry"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Releases_GetItem: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemReleases"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Ingestion_ImportTmdbTitle: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path: {
+                mediaType: string;
+                tmdbId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbImportResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Ingestion_ImportTmdbTheatrical: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TmdbTheatricalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbDiscoverResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Ingestion_DiscoverTmdb: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TmdbDiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbDiscoverResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Discovery_Recommend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_Places: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NearbyPlacesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NearbyPlacesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Discovery_Combination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CombinationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CombinationResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Discovery_PlaceExtras: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceExtrasRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceExtras"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Discovery_PlacePhoto: {
+        parameters: {
+            query?: {
+                name?: string;
+                maxWidth?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePhotoResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Auth_Register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Auth_Login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    Auth_Logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Users_GetMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+        };
+    };
+    Users_UpdateMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Collections_List: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"][];
+                };
+            };
+        };
+    };
+    Collections_Create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Collections_Membership: {
+        parameters: {
+            query?: {
+                itemType?: string;
+                itemId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionMembership"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Collections_Get: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_Delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_Rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameCollectionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_AddItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedItem"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Collections_RemoveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemType: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Experiences_GetOccasions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Occasion"][];
+                };
+            };
+        };
+    };
+    Experiences_GetTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceTags"];
+                };
+            };
+        };
+    };
+    Experiences_List: {
+        parameters: {
+            query?: {
+                occasion?: string;
+                category?: string;
+                setting?: string;
+                goodFor?: string;
+                country?: string;
+                q?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfExperienceSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Experiences_Get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_List: {
+        parameters: {
+            query?: {
+                view?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Plans_Create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Plans_Get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_Delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_Update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_AddItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPlanItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItemView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_UpdateItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePlanItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItemView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_RemoveItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_ReorderItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReorderPlanItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

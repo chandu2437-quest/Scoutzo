@@ -3,4 +3,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\BingeRadar.BuildingBlocks\BingeRadar.BuildingBlocks.csproj" />
     <ProjectReference Include="..\BingeRadar.Modules.Catalog.Contracts\BingeRadar.Modules.Catalog.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BingeRadar.Api.Tests" />
+  </ItemGroup>
 </Project>

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace BingeRadar.Api.Tests;
 
-public class CatalogEndpointsTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class CatalogEndpointsTests(BingeRadarApiFactory factory) : IClassFixture<BingeRadarApiFactory>
 {
     // One of the stub's fixed ids (The Matrix).
     private const string KnownItemId = "01933b5e-0000-7000-8000-000000000005";
@@ -39,6 +39,15 @@ public class CatalogEndpointsTests(WebApplicationFactory<Program> factory) : ICl
         });
     }
 
+    [Fact]
+    public async Task List_items_filters_by_release_date_range()
+    {
+        var body = await GetJson("/api/catalog/items?releasedFrom=2021-01-01&releasedTo=2021-12-31&sort=newest");
+
+        var titles = body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("title").GetString()).ToList();
+        Assert.Equal(["Squid Game", "Drishyam 2"], titles);
+    }
+
     [Theory]
     [InlineData("pageSize=101")]
     [InlineData("page=0")]
@@ -47,6 +56,8 @@ public class CatalogEndpointsTests(WebApplicationFactory<Program> factory) : ICl
     [InlineData("sort=bogus")]
     [InlineData("yearFrom=abc")]
     [InlineData("language=telugu")]
+    [InlineData("releasedFrom=2024-01-01&releasedTo=2020-01-01")]
+    [InlineData("releasedTo=yesterday")]
     public async Task List_items_rejects_invalid_input_with_400(string query)
     {
         var response = await _client.GetAsync($"/api/catalog/items?{query}");

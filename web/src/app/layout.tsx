@@ -1,37 +1,66 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
+import { Suspense } from "react";
+import { HeaderSearch } from "@/components/header-search";
+import { LocationSlot, LocationSlotFallback } from "@/components/location-slot";
+import { LogoMark } from "@/components/logo";
+import { UserMenuFallback, UserMenuSlot } from "@/components/user-menu-slot";
+import { unsplashHome } from "@/lib/photos";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "BingeRadar", template: "%s · BingeRadar" },
-  description: "Find what to watch and where it's streaming in your country.",
+  title: { default: "Quest", template: "%s · Quest" },
+  description: "Make your free time count: ideas for tonight, weekends, movie nights, dates and trips, and what to watch in your country.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
-        <header className="sticky top-0 z-10 border-b border-border bg-bg/85 backdrop-blur">
-          <nav className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-            <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <span aria-hidden className="grid size-7 place-items-center rounded-full bg-accent text-sm text-accent-fg">◉</span>
-              BingeRadar
+        <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
+          {/* One row: logo, Movies, location + search, menu. The movie filters live on /movies. */}
+          <div className="mx-auto flex h-14 max-w-7xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">
+            <Link href="/" className="flex h-14 shrink-0 items-center gap-2 font-semibold tracking-tight" aria-label="Quest home">
+              <LogoMark className="size-7 text-accent" />
+              <span className="hidden sm:inline">Quest</span>
             </Link>
-            <Link href="/browse" className="text-sm text-muted hover:text-fg">
-              Browse
-            </Link>
-            <Link href="/new-and-leaving" className="text-sm text-muted hover:text-fg">
-              New &amp; leaving
-            </Link>
-          </nav>
+            <nav aria-label="Sections" className="flex shrink-0 items-center">
+              <Link href="/movies" className="rounded-full px-2.5 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:px-3">
+                Movies
+              </Link>
+            </nav>
+            <div className="flex min-w-0 flex-1 items-center gap-2 md:ml-auto md:flex-none">
+              <Suspense fallback={<LocationSlotFallback />}>
+                <LocationSlot />
+              </Suspense>
+              <HeaderSearch />
+            </div>
+            <Suspense fallback={<UserMenuFallback />}>
+              <UserMenuSlot />
+            </Suspense>
+          </div>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
-        <footer className="border-t border-border py-6 text-center text-xs text-muted">
-          BingeRadar · layer 2 preview with stub data
+        <footer className="space-y-1 border-t border-border px-4 py-6 text-center text-xs text-muted">
+          <p>Quest · preview</p>
+          <p>
+            Title data and images from{" "}
+            <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-fg">
+              TMDB
+            </a>
+            . This product uses the TMDB API but is not endorsed or certified by TMDB.
+          </p>
+          <p>
+            Idea photos from{" "}
+            <a href={unsplashHome} target="_blank" rel="noopener noreferrer" className="underline hover:text-fg">
+              Unsplash
+            </a>
+            ; each photographer is credited on the idea&apos;s page.
+          </p>
         </footer>
       </body>
     </html>
