@@ -44,6 +44,7 @@
     <Project Path="src/Modules/Watchlists/BingeRadar.Modules.Watchlists/BingeRadar.Modules.Watchlists.csproj" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="tests/BingeRadar.Api.Tests/BingeRadar.Api.Tests.csproj" />
     <Project Path="tests/BingeRadar.ArchitectureTests/BingeRadar.ArchitectureTests.csproj" />
   </Folder>
 </Solution>

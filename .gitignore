@@ -24,6 +24,9 @@ mono_crash.*
 [Dd]ebugPublic/
 [Rr]elease/
 [Rr]eleases/
+# ...but not the Releases module's source folders.
+!src/Modules/Releases/
+!src/Modules/Releases/**
 x64/
 x86/
 [Ww][Ii][Nn]32/

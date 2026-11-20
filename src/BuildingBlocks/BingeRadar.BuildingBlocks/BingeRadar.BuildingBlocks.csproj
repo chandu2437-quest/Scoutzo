@@ -1,7 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Technical plumbing every module uses: module system, (later) outbox, persistence helpers, security. -->
+  <!-- Technical plumbing every module uses: module system, markets, security, HTTP conventions; later outbox and persistence helpers. -->
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BingeRadar.SharedKernel\BingeRadar.SharedKernel.csproj" />
