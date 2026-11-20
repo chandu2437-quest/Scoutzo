@@ -48,6 +48,16 @@ internal sealed class EfCatalogService(CatalogDbContext db) : ICatalogService
             items = items.Where(i => i.ReleaseYear <= yearTo);
         }
 
+        if (query.ReleasedFrom is { } releasedFrom)
+        {
+            items = items.Where(i => i.ReleaseDate >= releasedFrom);
+        }
+
+        if (query.ReleasedTo is { } releasedTo)
+        {
+            items = items.Where(i => i.ReleaseDate <= releasedTo);
+        }
+
         if (query.MinRating is { } minRating)
         {
             items = items.Where(i => i.VoteAverage >= minRating);

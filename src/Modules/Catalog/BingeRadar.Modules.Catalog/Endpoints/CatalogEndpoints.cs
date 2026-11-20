@@ -19,7 +19,8 @@ internal static class CatalogEndpoints
             .WithName("Catalog_SearchItems")
             .WithSummary("Lists catalog items with optional filters, sorting and paging.")
             .WithDescription("sort: popularity (default) | rating | newest | title. kind: a content kind code. " +
-                             "language: ISO 639-1 original language. genre: a term code from the genre vocabulary.");
+                             "language: ISO 639-1 original language. genre: a term code from the genre vocabulary. " +
+                             "releasedFrom/releasedTo: inclusive release-date range (yyyy-MM-dd); items without a date are excluded.");
 
         group.MapGet("/items/{id:guid}", GetItem)
             .WithName("Catalog_GetItem")
@@ -49,6 +50,8 @@ internal static class CatalogEndpoints
         string? genre = null,
         int? yearFrom = null,
         int? yearTo = null,
+        DateOnly? releasedFrom = null,
+        DateOnly? releasedTo = null,
         double? minRating = null,
         string? sort = null,
         int page = 1,
@@ -60,6 +63,11 @@ internal static class CatalogEndpoints
         if (yearFrom > yearTo)
         {
             errors["yearFrom"] = ["yearFrom must not be after yearTo."];
+        }
+
+        if (releasedFrom > releasedTo)
+        {
+            errors["releasedFrom"] = ["releasedFrom must not be after releasedTo."];
         }
 
         if (minRating is < 0 or > 10)
@@ -79,7 +87,8 @@ internal static class CatalogEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        var query = new CatalogItemQuery(q, kind, language, genre, yearFrom, yearTo, minRating, sortOrder, page, pageSize);
+        var query = new CatalogItemQuery(
+            q, kind, language, genre, yearFrom, yearTo, releasedFrom, releasedTo, minRating, sortOrder, page, pageSize);
         return TypedResults.Ok(await catalog.SearchItemsAsync(query, cancellationToken));
     }
 

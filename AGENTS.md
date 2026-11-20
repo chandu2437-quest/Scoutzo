@@ -7,6 +7,8 @@ the architecture rules, the current state and the spec for the next step.
 
 ## 1. Product
 
+**Product name: Quest** (shown in the UI). The codebase, projects and namespaces keep the working name `BingeRadar`.
+
 BingeRadar is a global discovery platform for movies and series. It helps users find:
 
 - what to watch (search, recommendations, natural-language "AI" search),

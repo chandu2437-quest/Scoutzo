@@ -28,6 +28,9 @@ export type CatalogItemFilters = {
   genre?: string;
   yearFrom?: number;
   yearTo?: number;
+  /** Inclusive release-date range, yyyy-MM-dd. Items without a release date are excluded. */
+  releasedFrom?: string;
+  releasedTo?: string;
   minRating?: number;
   sort?: CatalogSort;
   page?: number;

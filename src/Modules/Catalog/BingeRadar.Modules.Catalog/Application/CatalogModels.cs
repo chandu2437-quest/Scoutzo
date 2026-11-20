@@ -19,6 +19,8 @@ public sealed record CatalogItemQuery(
     string? Genre,
     int? YearFrom,
     int? YearTo,
+    DateOnly? ReleasedFrom,
+    DateOnly? ReleasedTo,
     double? MinRating,
     CatalogSort Sort,
     int Page,

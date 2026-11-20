@@ -1,4 +1,4 @@
-# BingeRadar
+# Quest (codebase: BingeRadar)
 
 Global movie & series discovery: where to watch by country, release calendars, alerts and AI-powered search.
 

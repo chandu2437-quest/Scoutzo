@@ -30,7 +30,7 @@ export interface paths {
         };
         /**
          * Lists catalog items with optional filters, sorting and paging.
-         * @description sort: popularity (default) | rating | newest | title. kind: a content kind code. language: ISO 639-1 original language. genre: a term code from the genre vocabulary.
+         * @description sort: popularity (default) | rating | newest | title. kind: a content kind code. language: ISO 639-1 original language. genre: a term code from the genre vocabulary. releasedFrom/releasedTo: inclusive release-date range (yyyy-MM-dd); items without a date are excluded.
          */
         get: operations["Catalog_SearchItems"];
         put?: never;
@@ -447,6 +447,8 @@ export interface operations {
                 genre?: string;
                 yearFrom?: number;
                 yearTo?: number;
+                releasedFrom?: string;
+                releasedTo?: string;
                 minRating?: number;
                 sort?: string;
                 page?: number;

@@ -39,6 +39,15 @@ public class CatalogEndpointsTests(BingeRadarApiFactory factory) : IClassFixture
         });
     }
 
+    [Fact]
+    public async Task List_items_filters_by_release_date_range()
+    {
+        var body = await GetJson("/api/catalog/items?releasedFrom=2021-01-01&releasedTo=2021-12-31&sort=newest");
+
+        var titles = body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("title").GetString()).ToList();
+        Assert.Equal(["Squid Game", "Drishyam 2"], titles);
+    }
+
     [Theory]
     [InlineData("pageSize=101")]
     [InlineData("page=0")]
@@ -47,6 +56,8 @@ public class CatalogEndpointsTests(BingeRadarApiFactory factory) : IClassFixture
     [InlineData("sort=bogus")]
     [InlineData("yearFrom=abc")]
     [InlineData("language=telugu")]
+    [InlineData("releasedFrom=2024-01-01&releasedTo=2020-01-01")]
+    [InlineData("releasedTo=yesterday")]
     public async Task List_items_rejects_invalid_input_with_400(string query)
     {
         var response = await _client.GetAsync($"/api/catalog/items?{query}");

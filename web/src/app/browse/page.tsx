@@ -13,6 +13,7 @@ import {
   type TaxonomyTerm,
 } from "@/lib/api/catalog";
 import { languages } from "@/lib/languages";
+import { describeFilters } from "./describe";
 import { browseHref, parseFilters } from "./filters";
 
 export const metadata: Metadata = { title: "Browse" };
@@ -20,8 +21,7 @@ export const metadata: Metadata = { title: "Browse" };
 export default function BrowsePage(props: PageProps<"/browse">) {
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Browse</h1>
-      {/* searchParams are request-time data, so everything that depends on them streams in behind this boundary. */}
+      {/* searchParams are request-time data, so everything that depends on them (including the heading) streams in here. */}
       <Suspense fallback={<BrowseSkeleton />}>
         <BrowseContent searchParams={props.searchParams} />
       </Suspense>
@@ -37,9 +37,52 @@ async function BrowseContent({ searchParams }: Pick<PageProps<"/browse">, "searc
     getVocabularyTerms("genre"),
   ]);
 
+  const { title, chips, hasFilters } = describeFilters(filters, genres, kinds);
+  const href = browseHref(filters);
+
   return (
     <>
-      <FilterBar filters={filters} kinds={kinds} genres={genres} />
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+          {result.ok && (
+            <p className="text-sm text-muted">
+              {result.data.totalCount.toLocaleString("en-US")} {result.data.totalCount === 1 ? "title" : "titles"}
+            </p>
+          )}
+        </div>
+        {chips.length > 0 && (
+          <ul aria-label="Active filters" className="flex flex-wrap items-center gap-2">
+            {chips.map((chip) => (
+              <li key={chip.label}>
+                <Link
+                  href={chip.removeHref}
+                  aria-label={`Remove filter: ${chip.label}`}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-3 py-1 text-sm text-fg hover:border-accent"
+                >
+                  {chip.label}
+                  <span aria-hidden className="text-muted">×</span>
+                </Link>
+              </li>
+            ))}
+            <li>
+              <Link href="/browse" className="px-2 text-sm text-muted hover:text-accent">
+                Clear all
+              </Link>
+            </li>
+          </ul>
+        )}
+      </header>
+
+      {/* Arriving from a category: results first, the full filter form folded away. Plain /browse: form open. */}
+      <details key={href} open={!hasFilters} className="group rounded-xl border border-border bg-surface/50">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
+          <span aria-hidden className="transition-transform group-open:rotate-90">›</span>
+          Filters &amp; sort
+        </summary>
+        <FilterBar filters={filters} kinds={kinds} genres={genres} />
+      </details>
+
       {result.ok ? (
         <Results filters={filters} data={result.data} />
       ) : (
@@ -55,7 +98,10 @@ const fieldClass =
 function FilterBar({ filters, kinds, genres }: { filters: CatalogItemFilters; kinds: ContentKind[]; genres: TaxonomyTerm[] }) {
   return (
     // key: remount on navigation so the uncontrolled fields pick up the new URL values.
-    <Form key={browseHref(filters)} action="/browse" className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface/50 p-4">
+    <Form key={browseHref(filters)} action="/browse" className="flex flex-wrap items-end gap-3 border-t border-border p-4">
+      {/* Release-date limits come from home-page rows; keep them when other filters change. */}
+      {filters.releasedFrom && <input type="hidden" name="releasedFrom" value={filters.releasedFrom} />}
+      {filters.releasedTo && <input type="hidden" name="releasedTo" value={filters.releasedTo} />}
       <Field label="Search" className="min-w-48 flex-1">
         <input name="q" type="search" defaultValue={filters.q} placeholder="Title…" className={`${fieldClass} w-full`} />
       </Field>
@@ -147,14 +193,9 @@ function Results({ filters, data }: { filters: CatalogItemFilters; data: PagedCa
   }
 
   const totalPages = Math.max(1, Math.ceil(data.totalCount / data.pageSize));
-  const from = (data.page - 1) * data.pageSize + 1;
-  const to = from + data.items.length - 1;
 
   return (
-    <section className="space-y-6">
-      <p className="text-sm text-muted">
-        {from}–{to} of {data.totalCount} titles
-      </p>
+    <section aria-label="Results" className="space-y-6">
       <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
         {data.items.map((item) => (
           <li key={item.id}>
@@ -208,7 +249,8 @@ function InvalidFilters({ errors }: { errors: Record<string, string[]> }) {
 function BrowseSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading titles">
-      <div className="h-[74px] animate-pulse rounded-xl bg-surface" />
+      <div className="h-8 w-64 animate-pulse rounded bg-surface" />
+      <div className="h-11 animate-pulse rounded-xl bg-surface" />
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
         {Array.from({ length: 12 }, (_, i) => (
           <div key={i} className="space-y-2">
