@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+    "/api/markets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the supported markets (countries) and their focus languages. */
+        get: operations["Reference_GetMarkets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/items": {
         parameters: {
             query?: never;
@@ -92,10 +109,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/availability/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists where a title can be watched in a country (subscription, free, ads, rent, buy).
+         * @description An empty offers list means no known offers in that country. 404 means the title is unknown.
+         */
+        get: operations["Availability_GetItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/availability/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists the streaming providers in a country and the access types they offer. */
+        get: operations["Availability_GetProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/availability/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists titles added to or leaving providers in a country.
+         * @description type: added | leaving (default both). since (yyyy-MM-dd) filters on the effective date and defaults to 30 days ago, so upcoming departures are always included. Leaving-only lists are soonest first; otherwise newest first.
+         */
+        get: operations["Availability_GetChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {unknown} */
+        AccessType: "subscription" | "free" | "ads" | "rent" | "buy";
+        AvailabilityChange: {
+            /** Format: uuid */
+            itemId: string;
+            title: string;
+            providerId: string;
+            providerName: string;
+            changeType: components["schemas"]["AvailabilityChangeType"];
+            /** Format: date */
+            effectiveDate: string;
+            dateKind: components["schemas"]["ChangeDateKind"];
+            /** Format: date-time */
+            observedAt: string;
+        };
+        /** @enum {unknown} */
+        AvailabilityChangeType: "added" | "leaving";
+        /** @enum {unknown} */
+        AvailableFromKind: "published" | "firstObserved";
         CatalogItemDetails: {
             /** Format: uuid */
             id: string;
@@ -145,6 +238,8 @@ export interface components {
             /** Format: double */
             confidence: number;
         };
+        /** @enum {unknown} */
+        ChangeDateKind: "published" | "firstObserved" | "confirmed" | "predicted";
         ContentKindDto: {
             code: string;
             displayName: string;
@@ -160,7 +255,50 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        ItemAvailability: {
+            /** Format: uuid */
+            itemId: string;
+            country: string;
+            offers: components["schemas"]["Offer"][];
+        };
         JsonObject: Record<string, never>;
+        /** @enum {unknown} */
+        LeavingKind: "confirmed" | "predicted" | null;
+        Market: {
+            country: string;
+            name: string;
+            languages: string[];
+        };
+        Offer: {
+            providerId: string;
+            providerName: string;
+            accessType: components["schemas"]["AccessType"];
+            /** Format: double */
+            price: null | number;
+            currency: null | string;
+            quality: null | components["schemas"]["VideoQuality"];
+            deepLink: string;
+            /** Format: date */
+            availableFrom: null | string;
+            availableFromKind: components["schemas"]["AvailableFromKind"];
+            /** Format: date */
+            leavingOn: null | string;
+            leavingKind: null | components["schemas"]["LeavingKind"];
+            source: string;
+            /** Format: date-time */
+            lastVerifiedAt: string;
+        };
+        PagedResultOfAvailabilityChange: {
+            items: components["schemas"]["AvailabilityChange"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         PagedResultOfCatalogItemSummary: {
             items: components["schemas"]["CatalogItemSummary"][];
             /** Format: int32 */
@@ -172,12 +310,20 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ProviderDto: {
+            id: string;
+            name: string;
+            logoPath: null | string;
+            accessTypes: components["schemas"]["AccessType"][];
+        };
         TaxonomyTermDto: {
             code: string;
             displayName: string;
         };
         /** @enum {unknown} */
         TermSource: "provider" | "ai" | "editor";
+        /** @enum {unknown} */
+        VideoQuality: "sd" | "hd" | "uhd" | null;
         VocabularyDto: {
             code: string;
             displayName: string;
@@ -192,6 +338,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    Reference_GetMarkets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Market"][];
+                };
+            };
+        };
+    };
     Catalog_SearchItems: {
         parameters: {
             query?: {
@@ -327,6 +493,112 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Availability_GetItem: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemAvailability"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Availability_GetProviders: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDto"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Availability_GetChanges: {
+        parameters: {
+            query?: {
+                country?: string;
+                since?: string;
+                type?: string;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagedResultOfAvailabilityChange"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

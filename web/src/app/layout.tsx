@@ -24,6 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/browse" className="text-sm text-muted hover:text-fg">
               Browse
             </Link>
+            <Link href="/new-and-leaving" className="text-sm text-muted hover:text-fg">
+              New &amp; leaving
+            </Link>
           </nav>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>

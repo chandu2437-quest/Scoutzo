@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ComingSoon } from "@/components/coming-soon";
 import { Poster } from "@/components/poster";
+import { WhereToWatch } from "@/components/where-to-watch";
+import { getItemAvailability } from "@/lib/api/availability";
 import { getCatalogItem, getVocabularies, type CatalogItemDetails, type CatalogItemTerm, type Vocabulary } from "@/lib/api/catalog";
+import { getMarkets, resolveMarket } from "@/lib/api/reference";
 import { formatDate, formatRating, formatRuntime, titleCase } from "@/lib/format";
 import { languageName } from "@/lib/languages";
 
@@ -17,12 +19,12 @@ export async function generateMetadata(props: PageProps<"/title/[id]">): Promise
 export default function TitlePage(props: PageProps<"/title/[id]">) {
   return (
     <Suspense fallback={<TitleSkeleton />}>
-      <TitleContent params={props.params} />
+      <TitleContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }
 
-async function TitleContent({ params }: Pick<PageProps<"/title/[id]">, "params">) {
+async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id]">, "params" | "searchParams">) {
   const { id } = await params;
   const [item, vocabularies] = await Promise.all([getCatalogItem(id), getVocabularies()]);
   if (!item) notFound();
@@ -79,9 +81,10 @@ async function TitleContent({ params }: Pick<PageProps<"/title/[id]">, "params">
 
           {item.overview && <p className="max-w-3xl leading-relaxed">{item.overview}</p>}
 
-          <ComingSoon title="Where to watch">
-            Streaming, rent and buy options for your country appear here once the Availability module is live.
-          </ComingSoon>
+          {/* Its own boundary: switching country re-renders only this section. */}
+          <Suspense fallback={<div className="h-48 animate-pulse rounded-xl bg-surface" aria-label="Loading where to watch" />}>
+            <WhereToWatchSection itemId={item.id} searchParams={searchParams} />
+          </Suspense>
         </div>
       </div>
 
@@ -90,6 +93,25 @@ async function TitleContent({ params }: Pick<PageProps<"/title/[id]">, "params">
         <Facts item={item} releaseDate={releaseDate} />
       </div>
     </article>
+  );
+}
+
+async function WhereToWatchSection({ itemId, searchParams }: { itemId: string } & Pick<PageProps<"/title/[id]">, "searchParams">) {
+  const { country } = await searchParams;
+  const markets = await getMarkets();
+  const market = resolveMarket(markets, country);
+  if (!market) return null;
+
+  const availability = await getItemAvailability(itemId, market.country);
+  if (!availability) return null;
+
+  return (
+    <WhereToWatch
+      availability={availability}
+      market={market}
+      markets={markets}
+      hrefFor={(c) => `/title/${itemId}?country=${c}`}
+    />
   );
 }
 

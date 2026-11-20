@@ -32,4 +32,8 @@ The API URL defaults to `http://localhost:5080`. To change it, copy `.env.exampl
 |---|---|
 | `/` | Static landing page; feed rows are placeholders until Discovery exists |
 | `/browse` | `GET /api/catalog/items`, `/kinds`, `/vocabularies/genre/terms`. Filters, sort and page live in the URL |
-| `/title/[id]` | `GET /api/catalog/items/{id}`, `/vocabularies`. "Where to watch" is a placeholder until Availability exists |
+| `/title/[id]?country=` | `GET /api/catalog/items/{id}`, `/vocabularies`; "Where to watch" from `GET /api/availability/items/{id}` and `/api/markets` |
+| `/new-and-leaving?country=&type=` | `GET /api/availability/changes` (additions in the last 30 days and upcoming departures) |
+
+`country` defaults to the first configured market (US) until user preferences exist. Offers whose `source` is `stub`
+are labelled as sample data.

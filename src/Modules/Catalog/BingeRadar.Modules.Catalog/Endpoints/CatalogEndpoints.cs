@@ -67,12 +67,7 @@ internal static class CatalogEndpoints
             errors["minRating"] = ["minRating must be between 0 and 10."];
         }
 
-        var sortOrder = CatalogSort.Popularity;
-        if (sort is not null &&
-            (!Enum.TryParse(sort, ignoreCase: true, out sortOrder) || !Enum.IsDefined(sortOrder)))
-        {
-            errors["sort"] = ["sort must be one of: popularity, rating, newest, title."];
-        }
+        var sortOrder = QueryValues.ParseEnum<CatalogSort>(sort, "sort", errors) ?? CatalogSort.Popularity;
 
         if (language is not null && language.Length != 2)
         {

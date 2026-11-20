@@ -41,7 +41,10 @@ export default function HomePage() {
       <div className="grid gap-4 sm:grid-cols-3">
         <ComingSoon title="Trending near you">The personalised home feed arrives with the Discovery module.</ComingSoon>
         <ComingSoon title="New on your services">Needs your streaming services (Users) and availability data.</ComingSoon>
-        <ComingSoon title="Leaving soon">Shown only from confirmed or clearly labelled predicted dates (Availability).</ComingSoon>
+        <Link href="/new-and-leaving?type=leaving" className="group rounded-xl border border-border bg-surface p-5 hover:border-accent">
+          <h2 className="text-sm font-semibold group-hover:text-accent">Leaving soon →</h2>
+          <p className="mt-1 text-sm text-muted">Titles about to leave services in your country, with confirmed and estimated dates labelled.</p>
+        </Link>
       </div>
     </div>
   );

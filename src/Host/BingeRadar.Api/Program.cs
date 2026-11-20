@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using BingeRadar.BuildingBlocks.Markets;
 using BingeRadar.BuildingBlocks.Modules;
+using BingeRadar.BuildingBlocks.Security;
 using BingeRadar.Modules.Availability;
 using BingeRadar.Modules.Catalog;
 using BingeRadar.Modules.Discovery;
@@ -28,6 +30,8 @@ IModule[] modules =
     new NotificationsModule(),
     // </modules>
 ];
+builder.Services.AddBingeRadarMarkets(builder.Configuration);
+builder.Services.AddBingeRadarSecurity();
 builder.Services.AddBingeRadarModules(builder.Configuration, modules);
 
 builder.Services.ConfigureHttpJsonOptions(o =>
@@ -62,6 +66,7 @@ if (app.Environment.IsDevelopment())
 await app.InitializeBingeRadarModulesAsync();
 
 app.MapHealthChecks("/health");
+app.MapMarketsEndpoint();
 app.MapBingeRadarModules();
 
 app.Run();
