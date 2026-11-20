@@ -8,7 +8,8 @@ import { OccasionCards, OccasionCardsSkeleton } from "@/components/occasion-card
 import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
-import { getOccasions, listExperiences } from "@/lib/api/experiences";
+import { recommend } from "@/lib/api/discovery";
+import { getOccasions } from "@/lib/api/experiences";
 import { getReleaseCalendar } from "@/lib/api/releases";
 import { getCurrentUser, sessionFetch, type CollectionDetails, type CollectionSummary } from "@/lib/api/session";
 import { formatShortDate } from "@/lib/format";
@@ -62,12 +63,16 @@ async function Occasions() {
   return occasions.length > 0 ? <OccasionCards occasions={occasions} /> : null;
 }
 
-/** Ideas that fit the viewer's local day and time (weekday evening → Tonight, weekend → Weekend, late → Stay In). */
+/**
+ * Ideas that fit the viewer's local day and time (weekday evening → Tonight, weekend → Weekend, late → Stay In),
+ * ranked by the recommender (personalised when signed in).
+ */
 async function RightNow() {
   const location = await getViewerLocation();
   const time = await getViewerTime(location.country);
   const { occasion, heading } = occasionForNow(time);
-  const ideas = await listExperiences({ occasion, country: location.country, pageSize: 8 });
+  const ranked = await recommend({ occasion, country: location.country, timeZone: time.browserZone, limit: 8 });
+  if (!ranked || ranked.results.length === 0) return null;
 
   return (
     <section aria-labelledby="right-now" className="space-y-3">
@@ -86,9 +91,9 @@ async function RightNow() {
         </Link>
       </div>
       <ScrollRow label={heading}>
-        {ideas.items.map((e) => (
-          <li key={e.id} className="w-64 shrink-0 snap-start sm:w-72">
-            <ExperienceCard experience={e} occasion={occasion} />
+        {ranked.results.map((r) => (
+          <li key={r.experience.id} className="w-64 shrink-0 snap-start sm:w-72">
+            <ExperienceCard experience={r.experience} occasion={occasion} reasons={r.matchReasons} saved={r.isSaved} />
           </li>
         ))}
       </ScrollRow>

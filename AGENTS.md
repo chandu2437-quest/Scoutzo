@@ -16,8 +16,9 @@ merged with this codebase (module mapping, data model, endpoints, scoring, sprin
 separate solution. The core product is a reusable **Plan**; the homepage becomes **occasion-first** (one tap, results
 immediately, optional chips, no mandatory search/questionnaire). Movies and series stay as one kind of experience (Movie Night).
 Done so far: accounts (Users), saving (Collections), and Sprint 1: the Experiences module with seeded editorial ideas, occasion cards
-first on the homepage, `/discover/[occasion]` with optional chips, `/experiences/[id]`, saving ideas, CI. Next: Sprint 2 in §12 of that doc
-(`POST /api/discovery/recommend` with deterministic scoring and `matchReasons`, time zone in the location cookie), then Plans.
+first on the homepage, `/discover/[occasion]` with optional chips, `/experiences/[id]`, saving ideas, CI. Sprint 2 is done too: `POST /api/discovery/recommend`
+(deterministic `Scoring` with `matchReasons` and listed assumptions; must-haves only on known data), used by `/discover/[occasion]`
+and the home row; `IPlacesProvider` exists but is not configured. Next: Sprint 3 (Plans: create/schedule/reorder, My Plans).
 **Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
 
 BingeRadar is a global discovery platform for movies and series. It helps users find:
@@ -90,7 +91,7 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Releases | `releases` | Theatrical and OTT release events per country; calendars |
 | Ingestion | `ingestion` | Adapters for TMDB, Watchmode, ...; writes to other modules only via their Contracts |
 | Enrichment | `enrichment` | AI tagging and embeddings |
-| Discovery | `discovery` | Search, natural-language search, recommendations |
+| Discovery | `discovery` | Recommendations (occasion → ranked ideas with reasons); later search and natural-language search |
 | Users | `users` | Profiles, preferences, markets, owned streaming services |
 | Collections | `collections` | Saved items in named collections (default Watchlist) for titles and experiences |
 | Experiences | `experiences` | Things to do (editorial ideas now; places/events from licensed providers later) tagged by occasion, category and who they suit; the occasion list |

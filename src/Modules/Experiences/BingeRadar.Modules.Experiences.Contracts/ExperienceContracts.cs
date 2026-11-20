@@ -63,9 +63,26 @@ public sealed record ExperienceSummary(
     string? CountryCode,
     string? LocationName);
 
+/// <summary>A code with its display name (an occasion, a category or a good-for value).</summary>
+public sealed record VocabularyItem(string Code, string Name);
+
+/// <summary>The fixed codes experiences are tagged with, in display order.</summary>
+public sealed record ExperienceVocabulary(
+    IReadOnlyList<VocabularyItem> Occasions,
+    IReadOnlyList<VocabularyItem> Categories,
+    IReadOnlyList<VocabularyItem> GoodFor);
+
 /// <summary>Read side of the Experiences module for other modules.</summary>
 public interface IExperienceQueries
 {
     /// <returns>Summaries of the published experiences among <paramref name="ids"/>, in no particular order. Unknown ids are skipped.</returns>
     Task<IReadOnlyList<ExperienceSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Published experiences for an occasion (all occasions when null) that work in <paramref name="country"/>
+    /// (or anywhere), in editorial order. Ranking is the caller's job.
+    /// </summary>
+    Task<IReadOnlyList<ExperienceSummary>> GetCandidatesAsync(string? occasion, string? country, CancellationToken cancellationToken);
+
+    ExperienceVocabulary GetVocabulary();
 }

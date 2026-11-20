@@ -10,15 +10,28 @@ type CardExperience = {
   title: string;
   summary: string;
   /** Omitted when unknown (e.g. a saved item), so no label is guessed. */
-  setting?: "atHome" | "out" | "either";
+  setting?: "atHome" | "out" | "either" | null;
   durationMinutes?: number | null;
   costLevel?: "free" | "low" | "medium" | "high" | null;
   occasions: string[];
   categories: string[];
 };
 
-/** A card for an editorial idea. Duration and cost are estimates, so they are shown as plain hints, never as prices. */
-export function ExperienceCard({ experience, occasion }: { experience: CardExperience; occasion?: string }) {
+/**
+ * A card for an editorial idea. Duration and cost are estimates, so they are shown as plain hints, never as prices.
+ * `reasons` are the recommender's match reasons (the first two are shown).
+ */
+export function ExperienceCard({
+  experience,
+  occasion,
+  reasons = [],
+  saved = false,
+}: {
+  experience: CardExperience;
+  occasion?: string;
+  reasons?: readonly string[];
+  saved?: boolean;
+}) {
   const meta = [experience.setting ? settingLabel(experience.setting) : null, durationLabel(experience.durationMinutes), costLabel(experience.costLevel)].filter(
     (m): m is string => !!m,
   );
@@ -49,7 +62,20 @@ export function ExperienceCard({ experience, occasion }: { experience: CardExper
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="font-semibold leading-snug group-hover:text-accent">{experience.title}</h3>
         <p className="text-sm text-muted">{experience.summary}</p>
-        <p className="mt-auto pt-2 text-xs text-muted">{meta.join(" · ")}</p>
+        {reasons.length > 0 && (
+          <ul className="space-y-1 text-xs" aria-label="Why it matches">
+            {reasons.slice(0, 2).map((r) => (
+              <li key={r} className="flex gap-1.5 text-fg/90">
+                <span aria-hidden className="text-accent">✓</span>
+                {r}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-auto flex items-center gap-2 pt-2 text-xs text-muted">
+          <span className="min-w-0 flex-1">{meta.join(" · ")}</span>
+          {saved && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 font-medium text-accent">Saved</span>}
+        </p>
       </div>
     </Link>
   );

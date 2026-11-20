@@ -98,7 +98,7 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
         </div>
 
         <aside className="space-y-4 rounded-xl border border-border bg-surface p-5 text-sm">
-          <Fact label="Where">{settingLabel(e.setting)}</Fact>
+          {e.setting && <Fact label="Where">{settingLabel(e.setting)}</Fact>}
           {duration && <Fact label="How long">{duration} (typical)</Fact>}
           {cost && <Fact label="Cost">{cost} (estimate)</Fact>}
           {details.price && (

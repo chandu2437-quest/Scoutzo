@@ -59,9 +59,9 @@ and no microservices. That is what this repo already is, so **we keep the existi
 | Catalog (generic experiences) | `Experiences` module (schema `experiences`) | ✅ 34 seeded editorial ideas, occasions, browse/detail API |
 | Movies | `Catalog` (titles) + `Releases` | ✅ real TMDB data, per-country theatrical/OTT dates |
 | Offers & Availability | `Availability` (stub), generalised to offers for any experience | 🟡 stub only; needs a licensed OTT source |
-| Places | `Experiences` (place-type experiences) + `IPlacesProvider` adapter in Ingestion, mock first | ⬜ Sprint 2 (own module only if a real provider needs it) |
+| Places | `Experiences` (place-type experiences) + `IPlacesProvider` adapter in Ingestion | 🟡 interface + not-configured adapter (returns nothing; UI says so). Needs a licensed provider |
 | Travel | new `Travel` module (routes, flights, cars) | ⬜ Phase 2–3 |
-| Discovery + Recommendations | `Discovery` (occasion → criteria → ranked candidates) | 🟡 stub; Sprint 2 |
+| Discovery + Recommendations | `Discovery` (occasion → criteria → ranked candidates) | ✅ `POST /api/discovery/recommend` (Sprint 2) |
 | Planning | **new `Plans`** module | ⬜ Sprint 3 |
 | Collaboration | inside `Plans` first (participants, invite tokens), split out later if it grows | ⬜ Sprint 4 |
 | Notifications | `Notifications` (reminders, email) | 🟡 empty; Sprint 4 |
@@ -90,8 +90,10 @@ AI only for free-text intent extraction and, later, richer itineraries.
 7. Return explanation (`matchReasons`), estimated cost, **verified vs estimated** status and actionable links.
 8. Log anonymised funnel metrics; allow save or dismiss.
 
-Starting score weights (deterministic, tune with real engagement): preference/interest fit 35%, occasion fit 20%,
-budget fit 15%, travel time 15%, quality 10%, freshness 5%. Missing data never counts as a match.
+Score weights as implemented (`Discovery/Application/Scoring.cs`, deterministic, tune with real engagement): interests 35,
+occasion + local time of day 20, budget 15, time available 15, who it suits 10, similarity to saved ideas 5. Setting, who,
+budget and time are must-haves when chosen. Travel time and quality join when places data exists. Missing data never counts
+as a match and never produces a reason.
 
 AI never invents real-world facts: availability, fares, showtimes, theatre amenities and booking claims come only
 from an authorised provider (same rule as AGENTS.md §2).
@@ -138,7 +140,7 @@ or participant role checked on every plan query (another user's plan is a 404).
 | v3 endpoint | Here | Notes |
 |---|---|---|
 | GET /api/occasions | ✅ `GET /api/experiences/occasions` (+ `GET /api/experiences/tags`) | Kept under the owning module's URL segment |
-| POST /api/discovery/recommend | `POST /api/discovery/recommend` | Body below; anonymous allowed, personalised when signed in |
+| POST /api/discovery/recommend | ✅ `POST /api/discovery/recommend` | Body below (budget is a cost level `maxCost`, time is `maxMinutes`; no distance until a places provider); anonymous allowed, personalised when signed in |
 | GET /api/experiences/{id} | ✅ `GET /api/experiences/{id}`, `GET /api/experiences?occasion&category&setting&goodFor&country&q` | Detail with provenance; offers later |
 | POST /api/saved-experiences | ✅ `POST /api/collections/{id}/items` `{ itemType: "experience", itemId }` | Keep the Collections API |
 | GET /api/me/saved | ✅ `GET /api/collections`, `GET /api/collections/{id}` | |
@@ -184,7 +186,7 @@ provider contract tests, one end-to-end happy path.
 | Sprint | v3 scope | Status here |
 |---|---|---|
 | 1 Foundation | Solution, Next.js shell, migrations, module contracts, seed catalog, Identity, CI, local SQL Server. *Accept: app starts locally, homepage shows occasion cards without login.* | ✅ Done (2026-11-20): occasion cards first on `/`, `/discover/[occasion]` (with chips), `/experiences/[id]`, saving ideas, `.github/workflows/ci.yml` |
-| 2 Discovery | Occasion → criteria → ranked sample experiences; chips for budget/time/distance; location fallback; Places adapter interface. *Accept: Tonight shows meaningful results in one click, no typing.* | ⬜ location fallback ✅ (add time zone) |
+| 2 Discovery | Occasion → criteria → ranked sample experiences; chips for budget/time/distance; location fallback; Places adapter interface. *Accept: Tonight shows meaningful results in one click, no typing.* | ✅ Done (2026-11-20): recommend API with reasons and assumptions, Budget/Time/With/Where/Into chips, browser time zone, `IPlacesProvider`. Distance waits for a places provider |
 | 3 Planning | Save, Plan, PlanItem, My Plans, schedule/reorder, time zones. *Accept: Weekend → add two experiences → save Saturday date/time → reopen.* | 🟡 Save ✅; Plans ⬜ |
 | 4 Share + reminders | Private sharing, roles, worker reminder jobs, email, retries. *Accept: invitee sees the plan with the right permissions; opted-in user gets a reminder.* | ⬜ |
 | 5+ Real content | Movie metadata ✅, streaming availability, theatres, routes, vacation providers. *Accept: movie night separates streaming vs cinema, verified links only, missing data shown honestly.* | 🟡 TMDB + release dates done early |

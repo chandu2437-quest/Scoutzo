@@ -54,6 +54,24 @@ internal sealed class ExperiencesService(IExperienceSource source, TimeProvider 
         return [.. (await source.Published().Where(e => list.Contains(e.Id)).ToListSafeAsync(cancellationToken)).Select(ToSummary)];
     }
 
+    /// <summary>Upper bound on candidates handed to ranking; the curated catalog is far smaller.</summary>
+    private const int CandidateLimit = 500;
+
+    public async Task<IReadOnlyList<ExperienceSummary>> GetCandidatesAsync(string? occasion, string? country, CancellationToken cancellationToken)
+    {
+        var query = new ExperienceQuery(occasion, null, null, null, country, null, 1, CandidateLimit);
+        var items = await Filter(source.Published(), query, ignoreOccasion: occasion is null)
+            .OrderBy(e => e.EditorialRank).ThenBy(e => e.Title)
+            .Take(CandidateLimit)
+            .ToListSafeAsync(cancellationToken);
+        return [.. items.Select(ToSummary)];
+    }
+
+    public ExperienceVocabulary GetVocabulary() => new(
+        [.. ReferenceData.Occasions.Select(o => new VocabularyItem(o.Code, o.Name))],
+        [.. ReferenceData.Categories.Select(c => new VocabularyItem(c.Code, c.Name))],
+        [.. ReferenceData.GoodFor.Select(g => new VocabularyItem(g.Code, g.Name))]);
+
     private static IQueryable<Experience> Filter(IQueryable<Experience> items, ExperienceQuery query, bool ignoreOccasion)
     {
         if (query.Occasion is { } occasion && !ignoreOccasion)

@@ -5,11 +5,14 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard, ExperienceGridSkeleton } from "@/components/experience-card";
 import { OccasionCards } from "@/components/occasion-cards";
+import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
 import { searchCatalogItems } from "@/lib/api/catalog";
-import { getExperienceTags, getOccasions, listExperiences, type ExperienceFilters, type TagValue } from "@/lib/api/experiences";
+import { recommend } from "@/lib/api/discovery";
+import { getExperienceTags, getOccasions } from "@/lib/api/experiences";
 import { getReleaseCalendar } from "@/lib/api/releases";
 import { formatShortDate } from "@/lib/format";
+import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
 
@@ -34,35 +37,69 @@ const settings = [
   { code: "out", name: "Going out" },
 ] as const;
 
+/** Budget chips: the most the viewer wants to spend, as a cost level (estimates, never prices). */
+const budgets = [
+  { code: "free", name: "Free" },
+  { code: "low", name: "Low cost" },
+  { code: "medium", name: "Up to mid-range" },
+] as const;
+
+/** Time chips: how long the viewer has, in minutes. */
+const times = [
+  { code: "60", name: "Up to 1 h" },
+  { code: "120", name: "Up to 2 h" },
+  { code: "180", name: "Up to 3 h" },
+] as const;
+
+type Chip = { code: string; name: string };
+
 function one(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
 async function Discover({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
   const [{ occasion: code }, query, location] = await Promise.all([params, searchParams, getViewerLocation()]);
-  const [occasions, tags] = await Promise.all([getOccasions(), getExperienceTags()]);
+  const [occasions, tags, time] = await Promise.all([getOccasions(), getExperienceTags(), getViewerTime(location.country)]);
   const occasion = occasions.find((o) => o.code === code);
   if (!occasion) notFound();
 
   // Only known values reach the API; anything else is ignored rather than shown as an error.
   const setting = settings.find((s) => s.code === one(query.setting))?.code;
   const goodFor = tags.goodFor.find((g) => g.code === one(query.goodFor))?.code;
-  const category = tags.categories.find((c) => c.code === one(query.category))?.code;
-  const active = { setting, goodFor, category };
-  const filters: ExperienceFilters = { occasion: occasion.code, country: location.country, ...active, pageSize: 24 };
-  const result = await listExperiences(filters);
+  const budget = budgets.find((b) => b.code === one(query.budget))?.code;
+  const minutes = times.find((m) => m.code === one(query.time))?.code;
+  const requested = (one(query.into) ?? one(query.category) ?? "").split(",");
+  const into = tags.categories.filter((c) => requested.includes(c.code)).map((c) => c.code);
 
-  const hrefWith = (key: keyof typeof active, value: string | undefined) => {
+  const result = await recommend({
+    occasion: occasion.code,
+    country: location.country,
+    timeZone: time.browserZone,
+    setting: setting ?? null,
+    goodFor: goodFor ?? null,
+    maxCost: budget ?? null,
+    maxMinutes: minutes ? Number(minutes) : null,
+    interests: into.length > 0 ? into : null,
+    limit: 24,
+  });
+
+  const state = { setting, goodFor, budget, time: minutes, into: into.join(",") || undefined };
+  const hrefWith = (key: keyof typeof state, value: string | undefined) => {
     const next = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...active, [key]: value })) if (v) next.set(k, v);
+    for (const [k, v] of Object.entries({ ...state, [key]: value })) if (v) next.set(k, v);
     const qs = next.toString();
     return `/discover/${occasion.code}${qs ? `?${qs}` : ""}`;
   };
-  const anyFilter = Object.values(active).some(Boolean);
-  const place = location.city ? `${location.city}, ${location.countryName}` : location.countryName;
+  const toggleInterest = (c: string) => {
+    const list = into.includes(c) ? into.filter((x) => x !== c) : [...into, c];
+    return hrefWith("into", list.join(",") || undefined);
+  };
+  const anyFilter = Object.values(state).some(Boolean);
+  const single = (key: keyof typeof state, current: string | undefined) => (c: string) => hrefWith(key, c === current ? undefined : c);
 
   return (
     <div className="space-y-8">
+      <TimeZoneSync current={time.browserZone} />
       <nav className="text-sm text-muted">
         <Link href="/" className="hover:text-accent">
           ← Home
@@ -72,19 +109,31 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
       <header className="space-y-2">
         <h1 className="text-3xl font-semibold tracking-tight">{occasion.name}</h1>
         <p className="text-muted">{occasion.tagline}</p>
-        <p className="text-xs text-muted">
-          Ideas that work in {place}. Times and costs are typical estimates; Quest doesn&apos;t list venues, hours or prices until it has a
-          licensed source for them.
-        </p>
+        {result && (
+          <ul className="space-y-0.5 text-xs text-muted">
+            {result.assumptions.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+            <li>{result.places.note}</li>
+          </ul>
+        )}
       </header>
 
       <section aria-label="Refine" className="space-y-3">
-        <ChipGroup label="Where" values={settings} current={setting} href={(v) => hrefWith("setting", v)} />
-        <ChipGroup label="With" values={tags.goodFor} current={goodFor} href={(v) => hrefWith("goodFor", v)} />
-        <ChipGroup label="Into" values={tags.categories} current={category} href={(v) => hrefWith("category", v)} />
+        <ChipGroup label="Where" values={settings} isOn={(c) => c === setting} href={single("setting", setting)} />
+        <ChipGroup label="With" values={tags.goodFor} isOn={(c) => c === goodFor} href={single("goodFor", goodFor)} />
+        <ChipGroup label="Budget" values={budgets} isOn={(c) => c === budget} href={single("budget", budget)} />
+        {/* Vacation ideas span days, so an hours filter would only hide nothing or everything. */}
+        {occasion.code !== "vacation" && <ChipGroup label="Time" values={times} isOn={(c) => c === minutes} href={single("time", minutes)} />}
+        <ChipGroup label="Into" values={tags.categories} isOn={(c) => into.includes(c)} href={toggleInterest} />
       </section>
 
-      {result.items.length === 0 ? (
+      {!result ? (
+        <div className="rounded-xl border border-border bg-surface p-10 text-center">
+          <p className="font-medium">Ideas couldn&apos;t be loaded right now.</p>
+          <p className="mt-1 text-sm text-muted">Please try again in a moment.</p>
+        </div>
+      ) : result.results.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-10 text-center">
           <p className="font-medium">No ideas match all of those.</p>
           {anyFilter && (
@@ -94,13 +143,23 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
           )}
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {result.items.map((e) => (
-            <li key={e.id}>
-              <ExperienceCard experience={e} occasion={occasion.code} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {result.results.map((r) => (
+              <li key={r.experience.id}>
+                <ExperienceCard experience={r.experience} occasion={occasion.code} reasons={r.matchReasons} saved={r.isSaved} />
+              </li>
+            ))}
+          </ul>
+          {result.excludedCount > 0 && (
+            <p className="text-sm text-muted">
+              {result.excludedCount} more {result.excludedCount === 1 ? "idea doesn't" : "ideas don't"} fit your filters.{" "}
+              <Link href={`/discover/${occasion.code}`} className="text-accent hover:underline">
+                Clear the filters
+              </Link>
+            </p>
+          )}
+        </>
       )}
 
       {occasion.code === "movie-night" && (
@@ -122,23 +181,23 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
 function ChipGroup({
   label,
   values,
-  current,
+  isOn,
   href,
 }: {
   label: string;
-  values: readonly TagValue[];
-  current: string | undefined;
-  href: (value: string | undefined) => string;
+  values: readonly Chip[];
+  isOn: (code: string) => boolean;
+  href: (code: string) => string;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="w-12 shrink-0 text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
+      <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
       {values.map((v) => {
-        const on = v.code === current;
+        const on = isOn(v.code);
         return (
           <Link
             key={v.code}
-            href={href(on ? undefined : v.code)}
+            href={href(v.code)}
             aria-pressed={on}
             scroll={false}
             className={`rounded-full border px-3 py-1 text-sm transition ${

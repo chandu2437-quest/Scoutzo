@@ -257,6 +257,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ranks ideas for an occasion, with the reasons each one matches.
+         * @description Deterministic scoring: interests 35, occasion and time of day 20, budget 15, time available 15, who it suits 10, similarity to saved ideas 5 (signed in). Setting, who, budget and time are must-haves when given. Works signed out; signed in, saved ideas personalise the order.
+         */
+        post: operations["Discovery_Recommend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -611,7 +631,7 @@ export interface components {
             source: components["schemas"]["ExperienceSource"];
         };
         /** @enum {unknown} */
-        ExperienceSetting: "atHome" | "out" | "either";
+        ExperienceSetting: "atHome" | "out" | "either" | null;
         ExperienceSource: {
             provider: string;
             externalId: null | string;
@@ -776,6 +796,11 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PlacesStatus: {
+            available: boolean;
+            provider: null | string;
+            note: string;
+        };
         PriceRange: {
             /** Format: double */
             min: null | number;
@@ -788,6 +813,34 @@ export interface components {
             name: string;
             logoPath: null | string;
             accessTypes: components["schemas"]["AccessType"][];
+        };
+        Recommendation: {
+            experience: components["schemas"]["ExperienceSummary"];
+            /** Format: int32 */
+            score: number;
+            matchReasons: string[];
+            isSaved: boolean;
+        };
+        RecommendRequest: {
+            occasion: null | string;
+            country: null | string;
+            timeZone: null | string;
+            setting: null | string;
+            goodFor: null | string;
+            maxCost: null | string;
+            /** Format: int32 */
+            maxMinutes: null | number;
+            interests: null | string[];
+            /** Format: int32 */
+            limit: null | number;
+        };
+        RecommendResponse: {
+            criteria: components["schemas"]["ResolvedCriteria"];
+            assumptions: string[];
+            results: components["schemas"]["Recommendation"][];
+            /** Format: int32 */
+            excludedCount: number;
+            places: components["schemas"]["PlacesStatus"];
         };
         RegisterRequest: {
             email: null | string;
@@ -821,6 +874,20 @@ export interface components {
         ReleaseConfidence: "confirmed" | "tentative";
         RenameCollectionRequest: {
             name: null | string;
+        };
+        ResolvedCriteria: {
+            occasion: string;
+            country: string;
+            timeZone: string;
+            timeZoneFromBrowser: boolean;
+            /** Format: date-time */
+            localTime: string;
+            setting: null | components["schemas"]["ExperienceSetting"];
+            goodFor: null | string;
+            maxCost: null | components["schemas"]["CostLevel"];
+            /** Format: int32 */
+            maxMinutes: null | number;
+            interests: string[];
         };
         SavedItem: {
             itemType: components["schemas"]["SavedItemType"];
@@ -1405,6 +1472,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Discovery_Recommend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecommendResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

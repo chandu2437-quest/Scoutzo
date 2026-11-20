@@ -1,7 +1,9 @@
 using System.Net.Http.Headers;
 using BingeRadar.BuildingBlocks.Modules;
 using BingeRadar.Modules.Ingestion.Application;
+using BingeRadar.Modules.Ingestion.Contracts;
 using BingeRadar.Modules.Ingestion.Endpoints;
+using BingeRadar.Modules.Ingestion.Infrastructure.Places;
 using BingeRadar.Modules.Ingestion.Infrastructure.Tmdb;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -30,6 +32,9 @@ public sealed class IngestionModule : IModule
             })
             .AddStandardResilienceHandler();
         services.AddScoped<TmdbImportService>();
+
+        // Places: no licensed provider yet (plan v3 §6). Swap in a real adapter here; nothing else changes.
+        services.AddSingleton<IPlacesProvider, NotConfiguredPlacesProvider>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
