@@ -39,6 +39,9 @@ internal sealed class ExperiencesDbContext(DbContextOptions<ExperiencesDbContext
             e.Property(x => x.Currency).HasMaxLength(3).IsFixedLength();
             e.Property(x => x.CountryCode).HasMaxLength(2).IsFixedLength();
             e.Property(x => x.LocationName).HasMaxLength(200);
+            e.Property(x => x.PlaceSearch).HasMaxLength(80);
+            e.Property(x => x.StepsJson).HasMaxLength(1000);
+            e.Ignore(x => x.Steps);
             e.Property(x => x.SourceProvider).HasMaxLength(32);
             e.Property(x => x.SourceExternalId).HasMaxLength(128);
             e.Property(x => x.SourceUrl).HasMaxLength(512);

@@ -14,6 +14,7 @@ const explore: MenuItem[] = [
 ];
 
 const account: MenuItem[] = [
+  { href: "/plans", label: "My plans", Icon: CalendarIcon },
   { href: "/saved", label: "Saved", Icon: BookmarkIcon },
   { href: "/account", label: "Account", Icon: UserIcon },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },

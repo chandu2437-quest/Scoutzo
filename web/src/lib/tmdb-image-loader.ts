@@ -21,6 +21,11 @@ const widths = {
 export type TmdbImageKind = keyof typeof widths;
 
 export default function tmdbImageLoader({ src, width, quality }: { src: string; width: number; quality?: number }): string {
+  // Place photos go through our /place-photo redirect (the provider key stays on the server).
+  if (src.startsWith("/place-photo?")) {
+    return `${src}&w=${Math.min(width, 1200)}`;
+  }
+
   // Unsplash photos are hotlinked (their API guidelines) and resized by Unsplash's own image CDN.
   if (src.startsWith("https://images.unsplash.com/")) {
     const url = new URL(src);

@@ -122,7 +122,7 @@ internal sealed class ExperiencesService(IExperienceSource source, TimeProvider 
         Ordered(e.TagCodes(TagVocabularies.Occasion), ReferenceData.Occasions.Select(o => o.Code)),
         Ordered(e.TagCodes(TagVocabularies.Category), ReferenceData.Categories.Select(c => c.Code)),
         Ordered(e.TagCodes(TagVocabularies.GoodFor), ReferenceData.GoodFor.Select(g => g.Code)),
-        e.CountryCode, e.LocationName);
+        e.CountryCode, e.LocationName, e.PlaceSearch, e.Steps);
 
     private static ExperienceDetails ToDetails(Experience e) => new(
         ToSummary(e),

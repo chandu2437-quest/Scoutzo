@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Backdrop, Poster } from "@/components/poster";
+import { AddToPlanSlot } from "@/components/add-to-plan-slot";
 import { SaveButton } from "@/components/save-button";
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { WhereToWatch } from "@/components/where-to-watch";
@@ -73,7 +74,10 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
           </header>
 
           <Suspense fallback={<div className="h-10 w-32 animate-pulse rounded-lg bg-surface" />}>
-            <SaveSection titleId={item.id} />
+            <div className="flex flex-wrap items-start gap-3">
+              <SaveSection titleId={item.id} />
+              <AddToPlanSlot item={{ type: "title", id: item.id }} occasion="movie-night" returnTo={`/title/${item.id}`} />
+            </div>
           </Suspense>
 
           {item.genres.length > 0 && (

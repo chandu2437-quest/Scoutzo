@@ -17,6 +17,8 @@ public sealed class DiscoveryModule : IModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<RecommendationService>();
+        services.AddScoped<NearbyPlacesService>();
+        services.AddScoped<EveningPlanner>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

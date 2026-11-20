@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\BingeRadar.BuildingBlocks\BingeRadar.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\BingeRadar.Modules.Plans.Contracts\BingeRadar.Modules.Plans.Contracts.csproj" />
+    <!-- Plan items reference ideas and titles only through those modules' public contracts. -->
+    <ProjectReference Include="..\..\Experiences\BingeRadar.Modules.Experiences.Contracts\BingeRadar.Modules.Experiences.Contracts.csproj" />
+    <ProjectReference Include="..\..\Catalog\BingeRadar.Modules.Catalog.Contracts\BingeRadar.Modules.Catalog.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BingeRadar.Api.Tests" />
+  </ItemGroup>
+</Project>

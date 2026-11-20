@@ -1,4 +1,6 @@
+using BingeRadar.BuildingBlocks.Security;
 using BingeRadar.Modules.Discovery.Application;
+using BingeRadar.Modules.Ingestion.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -19,7 +21,78 @@ internal static class DiscoveryEndpoints
                              "who it suits 10, similarity to saved ideas 5 (signed in). Setting, who, budget and time are " +
                              "must-haves when given. Works signed out; signed in, saved ideas personalise the order.");
 
+        group.MapPost("/places", Places)
+            .WithName("Discovery_Places")
+            .WithSummary("Real places for an idea from the licensed places provider, with distances from the viewer's shared position.")
+            .WithDescription("POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. " +
+                             "Without a configured provider, available is false and no places are returned. Rate limited (paid provider).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/combination", Combination)
+            .WithName("Discovery_Combination")
+            .WithSummary("Real venue combinations for multi-step ideas (e.g. a restaurant near a cinema) with a suggested timeline.")
+            .WithDescription("Travel times are estimated from distance; showtimes are not known and the response says so. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/places/extras", Extras)
+            .WithName("Discovery_PlaceExtras")
+            .WithSummary("Reviews, description and features of one place, fetched only when the viewer opens it (billed at a higher tier).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapGet("/places/photo", Photo)
+            .WithName("Discovery_PlacePhoto")
+            .WithSummary("A short-lived image URL for a place photo returned by /places (the provider key never reaches browsers).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         return endpoints;
+    }
+
+    private static async Task<Results<Ok<CombinationResponse>, NotFound, ValidationProblem>> Combination(
+        CombinationRequest request, EveningPlanner planner, CancellationToken cancellationToken)
+    {
+        var errors = planner.Validate(request);
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        return await planner.PlanAsync(request, cancellationToken) is { } response ? TypedResults.Ok(response) : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<PlaceExtras>, NotFound, ValidationProblem>> Extras(
+        PlaceExtrasRequest request, NearbyPlacesService places, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.PlaceId) || request.PlaceId.Length > 300)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["placeId"] = ["placeId (a place's externalId from /places) is required."] });
+        }
+
+        return await places.ExtrasAsync(request.PlaceId, cancellationToken) is { } extras ? TypedResults.Ok(extras) : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<PlacePhotoResponse>, NotFound, ValidationProblem>> Photo(
+        NearbyPlacesService places, CancellationToken cancellationToken, string? name = null, int maxWidth = 480)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 1400 || maxWidth is < 100 or > 1600)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["name (a photo name from /places) and maxWidth 100–1600 are required."] });
+        }
+
+        return await places.PhotoAsync(name, maxWidth, cancellationToken) is { } uri
+            ? TypedResults.Ok(new PlacePhotoResponse(uri))
+            : TypedResults.NotFound();
+    }
+
+    private static async Task<Results<Ok<NearbyPlacesResponse>, NotFound, ValidationProblem>> Places(
+        NearbyPlacesRequest request, NearbyPlacesService places, CancellationToken cancellationToken)
+    {
+        var errors = places.Validate(request);
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        return await places.FindAsync(request, cancellationToken) is { } response ? TypedResults.Ok(response) : TypedResults.NotFound();
     }
 
     private static async Task<Results<Ok<RecommendResponse>, ValidationProblem>> Recommend(

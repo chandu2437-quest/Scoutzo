@@ -69,6 +69,9 @@ internal sealed class Experience
 
     public string? LocationName { get; private set; }
 
+    /// <summary>Editorial search phrase for nearby places (e.g. "rooftop restaurant"); null when places don't apply.</summary>
+    public string? PlaceSearch { get; private set; }
+
     public double? Latitude { get; private set; }
 
     public double? Longitude { get; private set; }
@@ -95,6 +98,17 @@ internal sealed class Experience
 
     public IEnumerable<string> TagCodes(string vocabulary) =>
         _tags.Where(t => t.Vocabulary == vocabulary).Select(t => t.Code);
+
+    /// <summary>Combination steps as JSON (see <see cref="IdeaStep"/>); null for single-step ideas.</summary>
+    public string? StepsJson { get; private set; }
+
+    public void SetPlaceSearch(string? phrase) => PlaceSearch = phrase;
+
+    public void SetSteps(IReadOnlyList<IdeaStep>? steps) =>
+        StepsJson = steps is { Count: > 0 } ? System.Text.Json.JsonSerializer.Serialize(steps) : null;
+
+    public IReadOnlyList<IdeaStep> Steps =>
+        StepsJson is null ? [] : System.Text.Json.JsonSerializer.Deserialize<List<IdeaStep>>(StepsJson) ?? [];
 
     public void AddTag(string vocabulary, string code) => _tags.Add(new ExperienceTag(Id, vocabulary, code));
 }

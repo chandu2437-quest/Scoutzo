@@ -2,7 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { connection } from "next/server";
-import { isValidTimeZone, timeZoneCookie } from "./time-zone";
+import { canonicalTimeZone, isValidTimeZone, timeZoneCookie } from "./time-zone";
 
 /** Used until the browser has sent its time zone. A guess, and labelled as one. */
 const defaultZones: Record<string, string> = { IN: "Asia/Kolkata", US: "America/New_York" };
@@ -22,7 +22,7 @@ export type ViewerTime = {
 export async function getViewerTime(country: string): Promise<ViewerTime> {
   await connection();
   const cookie = (await cookies()).get(timeZoneCookie)?.value;
-  const decoded = cookie ? decodeURIComponent(cookie) : null;
+  const decoded = cookie ? canonicalTimeZone(decodeURIComponent(cookie)) : null;
   const browserZone = isValidTimeZone(decoded) ? decoded : null;
   const timeZone = browserZone ?? defaultZones[country] ?? "UTC";
 

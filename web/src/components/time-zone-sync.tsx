@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { isValidTimeZone, timeZoneCookie } from "@/lib/time-zone";
+import { canonicalTimeZone, isValidTimeZone, timeZoneCookie } from "@/lib/time-zone";
 
 /**
  * Stores the browser's time zone in a cookie (no location, just e.g. "Asia/Kolkata") and re-renders once
@@ -11,7 +11,7 @@ import { isValidTimeZone, timeZoneCookie } from "@/lib/time-zone";
 export function TimeZoneSync({ current }: { current: string | null }) {
   const router = useRouter();
   useEffect(() => {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone = canonicalTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
     if (!isValidTimeZone(zone) || zone === current) return;
     document.cookie = `${timeZoneCookie}=${encodeURIComponent(zone)}; path=/; max-age=31536000; samesite=lax`;
     router.refresh();

@@ -29,9 +29,11 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 ["ConnectionStrings:BingeRadar"] = _container.GetConnectionString() + ";Database=QuestTests",
                 ["Database:MigrateOnStartup"] = "true",
                 ["Tmdb:ReadAccessToken"] = "",
+                ["GooglePlaces:ApiKey"] = "",
                 ["Admin:ApiKey"] = "test-admin-key",
                 ["RateLimits:AuthPerMinute"] = "1000",
                 ["Collections:Limits:MaxCollections"] = "4",
+                ["Plans:Limits:MaxItemsPerPlan"] = "5",
             })));
 
         // Creating a client starts the host, which applies the migrations.

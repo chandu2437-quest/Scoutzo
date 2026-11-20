@@ -33,6 +33,7 @@ tests/
 | Discovery | Search, natural-language search, recommendations |
 | Users | Accounts (ASP.NET Core Identity), profiles, preferences |
 | Collections | Saved titles and experiences in named collections |
+| Plans | Plans with dated, ordered steps (ideas, titles, your own) |
 | Experiences | Things to do, tagged by occasion (After Work, Weekend, Movie Night, ...) |
 | Notifications | Alert rules and delivery |
 

@@ -1,0 +1,22 @@
+import "server-only";
+
+import type { Schemas } from "./client";
+import { getCurrentUser, sessionFetch } from "./session";
+
+export type PlanSummary = Schemas["PlanSummary"];
+export type PlanDetails = Schemas["PlanDetails"];
+export type PlanItemView = Schemas["PlanItemView"];
+export type PlanStatus = Schemas["PlanStatus"];
+export type PlanView = "all" | "upcoming" | "drafts" | "past";
+
+/** The signed-in user's plans; empty when signed out. Personal data: never cached. */
+export async function listPlans(view: PlanView = "all"): Promise<PlanSummary[]> {
+  if (!(await getCurrentUser())) return [];
+  const result = await sessionFetch<PlanSummary[]>(`/api/plans?view=${view}`);
+  return result.ok ? result.data : [];
+}
+
+export async function getPlan(id: string): Promise<PlanDetails | null> {
+  const result = await sessionFetch<PlanDetails>(`/api/plans/${encodeURIComponent(id)}`);
+  return result.ok ? result.data : null;
+}

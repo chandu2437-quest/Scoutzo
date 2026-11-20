@@ -14,4 +14,10 @@ internal sealed class NotConfiguredPlacesProvider : IPlacesProvider
 
     public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PlaceCandidate>>([]);
+
+    public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) =>
+        Task.FromResult<PlaceExtras?>(null);
+
+    public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) =>
+        Task.FromResult<string?>(null);
 }

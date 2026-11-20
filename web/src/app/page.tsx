@@ -5,11 +5,13 @@ import { ExperienceCard } from "@/components/experience-card";
 import { ItemCard } from "@/components/item-card";
 import { LocationPrompt } from "@/components/location-prompt";
 import { OccasionCards, OccasionCardsSkeleton } from "@/components/occasion-cards";
+import { PlanCard } from "@/components/plan-card";
 import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
 import { recommend } from "@/lib/api/discovery";
 import { getOccasions } from "@/lib/api/experiences";
+import { listPlans } from "@/lib/api/plans";
 import { getReleaseCalendar } from "@/lib/api/releases";
 import { getCurrentUser, sessionFetch, type CollectionDetails, type CollectionSummary } from "@/lib/api/session";
 import { formatShortDate } from "@/lib/format";
@@ -39,6 +41,10 @@ export default function HomePage() {
 
       <Suspense fallback={<RowSkeleton />}>
         <RightNow />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <YourPlans />
       </Suspense>
 
       <Suspense fallback={null}>
@@ -97,6 +103,33 @@ async function RightNow() {
           </li>
         ))}
       </ScrollRow>
+    </section>
+  );
+}
+
+/** Signed-in viewers: upcoming plans first, then drafts to continue (plan v3's "Upcoming" / "Continue planning"). */
+async function YourPlans() {
+  const [upcoming, drafts] = await Promise.all([listPlans("upcoming"), listPlans("drafts")]);
+  const plans = [...upcoming, ...drafts].slice(0, 3);
+  if (plans.length === 0) return null;
+
+  return (
+    <section aria-labelledby="your-plans" className="space-y-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="your-plans" className="text-lg font-semibold tracking-tight">
+          {upcoming.length > 0 ? "Your upcoming plans" : "Continue planning"}
+        </h2>
+        <Link href="/plans" className="shrink-0 text-sm text-muted hover:text-accent">
+          All plans →
+        </Link>
+      </div>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {plans.map((p) => (
+          <li key={p.id}>
+            <PlanCard plan={p} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

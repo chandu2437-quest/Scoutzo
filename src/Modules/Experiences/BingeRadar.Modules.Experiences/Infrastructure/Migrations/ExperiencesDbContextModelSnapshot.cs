@@ -69,6 +69,10 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                     b.Property<double?>("Longitude")
                         .HasColumnType("float");
 
+                    b.Property<string>("PlaceSearch")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<decimal?>("PriceMax")
                         .HasPrecision(12, 2)
                         .HasColumnType("decimal(12,2)");
@@ -102,6 +106,10 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                     b.Property<string>("SourceUrl")
                         .HasMaxLength(512)
                         .HasColumnType("nvarchar(512)");
+
+                    b.Property<string>("StepsJson")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("Summary")
                         .IsRequired()
@@ -151,11 +159,13 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 240,
                             EditorialRank = 10,
                             IsPublished = true,
+                            PlaceSearch = "restaurants",
                             Setting = "Out",
                             Slug = "dinner-and-a-movie",
                             SourceExternalId = "dinner-and-a-movie",
                             SourceProvider = "quest",
                             SourceUpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            StepsJson = "[{\"Label\":\"Dinner\",\"PlaceSearch\":\"restaurant\",\"Minutes\":60},{\"Label\":\"Movie\",\"PlaceSearch\":\"movie theater\",\"Minutes\":150}]",
                             Summary = "A relaxed dinner out, then a film on the big screen.",
                             Title = "Dinner and a movie",
                             Type = "Idea",
@@ -189,6 +199,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 30,
                             IsPublished = true,
+                            PlaceSearch = "movie theater",
                             Setting = "Out",
                             Slug = "new-release-in-theatres",
                             SourceExternalId = "new-release-in-theatres",
@@ -208,11 +219,13 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 90,
                             EditorialRank = 40,
                             IsPublished = true,
+                            PlaceSearch = "dessert shop",
                             Setting = "Out",
                             Slug = "dessert-and-a-walk",
                             SourceExternalId = "dessert-and-a-walk",
                             SourceProvider = "quest",
                             SourceUpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            StepsJson = "[{\"Label\":\"Dessert\",\"PlaceSearch\":\"dessert shop\",\"Minutes\":30},{\"Label\":\"Walk\",\"PlaceSearch\":\"park\",\"Minutes\":45}]",
                             Summary = "Something sweet, then a slow walk to talk it all over.",
                             Title = "Dessert and an evening walk",
                             Type = "Idea",
@@ -227,6 +240,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 75,
                             EditorialRank = 50,
                             IsPublished = true,
+                            PlaceSearch = "street food",
                             Setting = "Out",
                             Slug = "street-food-snack-run",
                             SourceExternalId = "street-food-snack-run",
@@ -246,6 +260,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 45,
                             EditorialRank = 60,
                             IsPublished = true,
+                            PlaceSearch = "tea and snacks cafe",
                             Setting = "Out",
                             Slug = "tea-and-evening-snacks",
                             SourceExternalId = "tea-and-evening-snacks",
@@ -284,11 +299,13 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 80,
                             IsPublished = true,
+                            PlaceSearch = "bowling alley",
                             Setting = "Out",
                             Slug = "activity-then-food",
                             SourceExternalId = "activity-then-food",
                             SourceProvider = "quest",
                             SourceUpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            StepsJson = "[{\"Label\":\"Bowling\",\"PlaceSearch\":\"bowling alley\",\"Minutes\":60},{\"Label\":\"Food\",\"PlaceSearch\":\"restaurant\",\"Minutes\":60}]",
                             Summary = "Bowling, climbing or mini-golf, followed by a casual bite.",
                             Title = "Activity, then food",
                             Type = "Idea",
@@ -341,6 +358,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 120,
                             EditorialRank = 110,
                             IsPublished = true,
+                            PlaceSearch = "park",
                             Setting = "Out",
                             Slug = "sunset-picnic",
                             SourceExternalId = "sunset-picnic",
@@ -360,6 +378,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 120,
                             IsPublished = true,
+                            PlaceSearch = "live music venue",
                             Setting = "Out",
                             Slug = "live-music-night",
                             SourceExternalId = "live-music-night",
@@ -379,6 +398,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 150,
                             EditorialRank = 130,
                             IsPublished = true,
+                            PlaceSearch = "comedy club",
                             Setting = "Out",
                             Slug = "stand-up-comedy",
                             SourceExternalId = "stand-up-comedy",
@@ -398,6 +418,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 240,
                             EditorialRank = 140,
                             IsPublished = true,
+                            PlaceSearch = "hiking trail",
                             Setting = "Out",
                             Slug = "morning-hike",
                             SourceExternalId = "morning-hike",
@@ -417,11 +438,13 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 150,
                             IsPublished = true,
+                            PlaceSearch = "farmers market",
                             Setting = "Out",
                             Slug = "market-and-brunch",
                             SourceExternalId = "market-and-brunch",
                             SourceProvider = "quest",
                             SourceUpdatedAt = new DateTimeOffset(new DateTime(2026, 11, 20, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            StepsJson = "[{\"Label\":\"Market\",\"PlaceSearch\":\"farmers market\",\"Minutes\":60},{\"Label\":\"Brunch\",\"PlaceSearch\":\"brunch restaurant\",\"Minutes\":60}]",
                             Summary = "Browse a local market, then sit down for brunch.",
                             Title = "Market morning and brunch",
                             Type = "Idea",
@@ -436,6 +459,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 160,
                             IsPublished = true,
+                            PlaceSearch = "museum",
                             Setting = "Out",
                             Slug = "museum-afternoon",
                             SourceExternalId = "museum-afternoon",
@@ -474,6 +498,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 150,
                             EditorialRank = 180,
                             IsPublished = true,
+                            PlaceSearch = "bicycle rental",
                             Setting = "Out",
                             Slug = "scenic-bike-ride",
                             SourceExternalId = "scenic-bike-ride",
@@ -531,6 +556,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 75,
                             EditorialRank = 210,
                             IsPublished = true,
+                            PlaceSearch = "yoga studio",
                             Setting = "Out",
                             Slug = "drop-in-class",
                             SourceExternalId = "drop-in-class",
@@ -550,6 +576,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 220,
                             IsPublished = true,
+                            PlaceSearch = "cooking class",
                             Setting = "Out",
                             Slug = "cooking-class",
                             SourceExternalId = "cooking-class",
@@ -569,6 +596,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 150,
                             EditorialRank = 230,
                             IsPublished = true,
+                            PlaceSearch = "rooftop restaurant",
                             Setting = "Out",
                             Slug = "dinner-with-a-view",
                             SourceExternalId = "dinner-with-a-view",
@@ -588,6 +616,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 180,
                             EditorialRank = 240,
                             IsPublished = true,
+                            PlaceSearch = "observatory",
                             Setting = "Out",
                             Slug = "stargazing",
                             SourceExternalId = "stargazing",
@@ -607,6 +636,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 150,
                             EditorialRank = 250,
                             IsPublished = true,
+                            PlaceSearch = "karaoke",
                             Setting = "Out",
                             Slug = "karaoke-night",
                             SourceExternalId = "karaoke-night",
@@ -683,6 +713,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 90,
                             EditorialRank = 290,
                             IsPublished = true,
+                            PlaceSearch = "bookstore cafe",
                             Setting = "Out",
                             Slug = "coffee-and-a-bookshop",
                             SourceExternalId = "coffee-and-a-bookshop",
@@ -721,6 +752,7 @@ namespace BingeRadar.Modules.Experiences.Infrastructure.Migrations
                             DurationMinutes = 360,
                             EditorialRank = 310,
                             IsPublished = true,
+                            PlaceSearch = "amusement park",
                             Setting = "Out",
                             Slug = "family-fun-day",
                             SourceExternalId = "family-fun-day",

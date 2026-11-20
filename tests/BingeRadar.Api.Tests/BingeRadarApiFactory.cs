@@ -6,7 +6,7 @@ namespace BingeRadar.Api.Tests;
 
 /// <summary>
 /// The API host for endpoint tests: always on the in-memory sample data and never calling TMDB, even when
-/// the developer's user-secrets configure a real database and token.
+/// the developer's user-secrets configure a real database, TMDB token or Google Places key.
 /// </summary>
 public sealed class BingeRadarApiFactory : WebApplicationFactory<Program>
 {
@@ -17,6 +17,7 @@ public sealed class BingeRadarApiFactory : WebApplicationFactory<Program>
         {
             ["ConnectionStrings:BingeRadar"] = "",
             ["Tmdb:ReadAccessToken"] = "",
+            ["GooglePlaces:ApiKey"] = "",
             ["Admin:ApiKey"] = AdminKey,
         }));
 }

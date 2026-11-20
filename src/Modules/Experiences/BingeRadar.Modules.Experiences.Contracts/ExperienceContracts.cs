@@ -48,6 +48,8 @@ public static class OccasionCodes
 /// <summary>An experience as other modules (Discovery, Collections, Plans) see it.</summary>
 /// <param name="DurationMinutes">Typical duration, an editorial estimate.</param>
 /// <param name="CountryCode">ISO 3166-1 alpha-2, or null when the experience works anywhere.</param>
+/// <param name="Steps">For combination ideas (e.g. dinner, then a movie): the steps in order, each with what to search for nearby.</param>
+/// <param name="PlaceSearch">What to search a places provider for to do this idea nearby (e.g. "street food"); null for ideas done at home or far away.</param>
 public sealed record ExperienceSummary(
     Guid Id,
     string Slug,
@@ -61,7 +63,13 @@ public sealed record ExperienceSummary(
     IReadOnlyList<string> Categories,
     IReadOnlyList<string> GoodFor,
     string? CountryCode,
-    string? LocationName);
+    string? LocationName,
+    string? PlaceSearch,
+    IReadOnlyList<IdeaStep> Steps);
+
+/// <summary>One step of a combination idea, e.g. ("Dinner", "restaurant", 60).</summary>
+/// <param name="Minutes">Typical time to allow for it (an editorial estimate).</param>
+public sealed record IdeaStep(string Label, string PlaceSearch, int Minutes);
 
 /// <summary>A code with its display name (an occasion, a category or a good-for value).</summary>
 public sealed record VocabularyItem(string Code, string Name);

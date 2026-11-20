@@ -59,10 +59,10 @@ and no microservices. That is what this repo already is, so **we keep the existi
 | Catalog (generic experiences) | `Experiences` module (schema `experiences`) | ✅ 34 seeded editorial ideas, occasions, browse/detail API |
 | Movies | `Catalog` (titles) + `Releases` | ✅ real TMDB data, per-country theatrical/OTT dates |
 | Offers & Availability | `Availability` (stub), generalised to offers for any experience | 🟡 stub only; needs a licensed OTT source |
-| Places | `Experiences` (place-type experiences) + `IPlacesProvider` adapter in Ingestion | 🟡 interface + not-configured adapter (returns nothing; UI says so). Needs a licensed provider |
+| Places | `IPlacesProvider` in Ingestion; Google Places (New) adapter; `POST /api/discovery/places` | ✅ adapter + idea-page "Places near you" (distance, rating, reviews, cuisine, hours, highlights). Needs `GooglePlaces:ApiKey` |
 | Travel | new `Travel` module (routes, flights, cars) | ⬜ Phase 2–3 |
 | Discovery + Recommendations | `Discovery` (occasion → criteria → ranked candidates) | ✅ `POST /api/discovery/recommend` (Sprint 2) |
-| Planning | **new `Plans`** module | ⬜ Sprint 3 |
+| Planning | `Plans` module (schema `plans`) | ✅ Sprint 3 |
 | Collaboration | inside `Plans` first (participants, invite tokens), split out later if it grows | ⬜ Sprint 4 |
 | Notifications | `Notifications` (reminders, email) | 🟡 empty; Sprint 4 |
 | Provider Integrations | `Ingestion` (one folder per provider, typed adapters) | ✅ TMDB |
@@ -123,8 +123,8 @@ Currency, Region, AvailabilityStatus, RawProviderReference`. Mock adapters first
 | Experience | Id, Type, Title, Description, Location, CanonicalSource, Categories (+ v1: price range, currency, duration, lat/lng, IsPublished) | `experiences` ✅ (`Experiences` + `ExperienceTags` for occasion/category/good-for) |
 | ProviderListing / Offer | ExperienceId, ProviderId, ExternalId, Price, Currency, AvailableFrom/To, RetrievedAt, BookingUrl, Terms | `availability` (generalise) ⬜ |
 | SavedExperience / Collection | UserId, ExperienceId, CollectionId, CreatedAt | `collections` ✅ (`SavedItemType` Title/Experience) |
-| Plan | Id, OwnerId, Occasion, Title, Start/End, TimeZoneId, Budget + Currency, Status, Visibility, RowVersion | `plans` ⬜ |
-| PlanItem | Id, PlanId, ExperienceId?, ItemType (experience/title/custom), CustomTitle, Start/End, Sequence, OfferSnapshot (JSON), EstimatedCost, Notes | `plans` ⬜ |
+| Plan | Id, OwnerId, Occasion, Title, Start/End, TimeZoneId, Budget + Currency, Status, Visibility, RowVersion | `plans` ✅ (Visibility arrives with sharing in Sprint 4) |
+| PlanItem | Id, PlanId, ExperienceId?, ItemType (experience/title/custom), CustomTitle, Start/End, Sequence, OfferSnapshot (JSON), EstimatedCost, Notes | `plans` ✅ local + UTC times, title snapshot (OfferSnapshot waits for offers) |
 | PlanParticipant / Invite | PlanId, Invitee, Role (read/comment/edit), InviteTokenHash, ExpiresAt, RevokedAt, ResponseStatus | `plans` ⬜ |
 | Reminder | PlanId, ItemId, RecipientId, TriggerAtUtc, Channel, Status, Attempts, IdempotencyKey | `notifications` ⬜ |
 | ExperienceFeedback | UserId, ExperienceId, Rating, CompletedAt, OptionalReview | `plans` or `discovery` ⬜ |
@@ -144,8 +144,8 @@ or participant role checked on every plan query (another user's plan is a 404).
 | GET /api/experiences/{id} | ✅ `GET /api/experiences/{id}`, `GET /api/experiences?occasion&category&setting&goodFor&country&q` | Detail with provenance; offers later |
 | POST /api/saved-experiences | ✅ `POST /api/collections/{id}/items` `{ itemType: "experience", itemId }` | Keep the Collections API |
 | GET /api/me/saved | ✅ `GET /api/collections`, `GET /api/collections/{id}` | |
-| POST /api/plans, GET /api/plans/{id} | same (+ `GET /api/plans`, `PATCH`/`DELETE /api/plans/{id}`) | |
-| POST /api/plans/{id}/items, PATCH …/items/{itemId} | same (+ `DELETE`; reorder via `PATCH` with sequence, transactional) | |
+| POST /api/plans, GET /api/plans/{id} | ✅ same (+ `GET /api/plans?view=upcoming\|drafts\|past`, `PATCH`/`DELETE /api/plans/{id}`) | |
+| POST /api/plans/{id}/items, PATCH …/items/{itemId} | ✅ `POST`, `PUT …/items/{itemId}` (replaces the item's fields), `DELETE`, `POST …/items/reorder` (transactional) | |
 | POST /api/plans/{id}/share | same (+ `DELETE` to revoke) | Hashed, expiring tokens; role per link |
 | POST /api/plans/{id}/reminders | same | Opt-in only |
 | GET /api/providers/{type}/offers | same | Verified offers only, with freshness |
@@ -187,7 +187,7 @@ provider contract tests, one end-to-end happy path.
 |---|---|---|
 | 1 Foundation | Solution, Next.js shell, migrations, module contracts, seed catalog, Identity, CI, local SQL Server. *Accept: app starts locally, homepage shows occasion cards without login.* | ✅ Done (2026-11-20): occasion cards first on `/`, `/discover/[occasion]` (with chips), `/experiences/[id]`, saving ideas, `.github/workflows/ci.yml` |
 | 2 Discovery | Occasion → criteria → ranked sample experiences; chips for budget/time/distance; location fallback; Places adapter interface. *Accept: Tonight shows meaningful results in one click, no typing.* | ✅ Done (2026-11-20): recommend API with reasons and assumptions, Budget/Time/With/Where/Into chips, browser time zone, `IPlacesProvider`. Distance waits for a places provider |
-| 3 Planning | Save, Plan, PlanItem, My Plans, schedule/reorder, time zones. *Accept: Weekend → add two experiences → save Saturday date/time → reopen.* | 🟡 Save ✅; Plans ⬜ |
+| 3 Planning | Save, Plan, PlanItem, My Plans, schedule/reorder, time zones. *Accept: Weekend → add two experiences → save Saturday date/time → reopen.* | ✅ Done (2026-11-20): verified by API tests and a browser run of exactly that flow |
 | 4 Share + reminders | Private sharing, roles, worker reminder jobs, email, retries. *Accept: invitee sees the plan with the right permissions; opted-in user gets a reminder.* | ⬜ |
 | 5+ Real content | Movie metadata ✅, streaming availability, theatres, routes, vacation providers. *Accept: movie night separates streaming vs cinema, verified links only, missing data shown honestly.* | 🟡 TMDB + release dates done early |
 

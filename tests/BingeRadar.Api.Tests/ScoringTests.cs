@@ -17,7 +17,7 @@ public class ScoringTests
         string title = "Idea", ExperienceSetting setting = ExperienceSetting.Out, int? minutes = 60, CostLevel? cost = CostLevel.Low,
         string[]? categories = null, string[]? goodFor = null, string[]? occasions = null) =>
         new(Guid.NewGuid(), title.ToLowerInvariant(), ExperienceType.Idea, title, "summary", setting, minutes, cost,
-            occasions ?? ["tonight"], categories ?? ["food"], goodFor ?? ["couple", "friends"], null, null);
+            occasions ?? ["tonight"], categories ?? ["food"], goodFor ?? ["couple", "friends"], null, null, null, []);
 
     private static ResolvedCriteria Criteria(
         ExperienceSetting? setting = null, string? goodFor = null, CostLevel? maxCost = null, int? maxMinutes = null,

@@ -39,6 +39,10 @@
     <Project Path="src/Modules/Notifications/BingeRadar.Modules.Notifications.Contracts/BingeRadar.Modules.Notifications.Contracts.csproj" />
     <Project Path="src/Modules/Notifications/BingeRadar.Modules.Notifications/BingeRadar.Modules.Notifications.csproj" />
   </Folder>
+  <Folder Name="/Modules/Plans/">
+    <Project Path="src/Modules/Plans/BingeRadar.Modules.Plans.Contracts/BingeRadar.Modules.Plans.Contracts.csproj" />
+    <Project Path="src/Modules/Plans/BingeRadar.Modules.Plans/BingeRadar.Modules.Plans.csproj" />
+  </Folder>
   <Folder Name="/Modules/Releases/">
     <Project Path="src/Modules/Releases/BingeRadar.Modules.Releases.Contracts/BingeRadar.Modules.Releases.Contracts.csproj" />
     <Project Path="src/Modules/Releases/BingeRadar.Modules.Releases/BingeRadar.Modules.Releases.csproj" />

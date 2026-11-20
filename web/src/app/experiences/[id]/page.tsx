@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { OccasionIcon } from "@/components/occasion-icon";
+import { AddToPlanSlot } from "@/components/add-to-plan-slot";
+import { IdeaPlaces } from "@/components/idea-places";
 import { SaveButton } from "@/components/save-button";
 import { getExperience, getExperienceTags, getOccasions } from "@/lib/api/experiences";
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
-import { categoryWashClass, costLabel, durationLabel, settingLabel } from "@/lib/experience-format";
+import { costLabel, durationLabel } from "@/lib/experience-format";
+import { getViewerLocation } from "@/lib/location";
 import { experiencePhoto, withReferral } from "@/lib/photos";
 
 type Props = PageProps<"/experiences/[id]">;
@@ -27,7 +28,7 @@ export default function ExperiencePage(props: Props) {
 }
 
 async function ExperienceContent({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const [{ id }, query, location] = await Promise.all([params, searchParams, getViewerLocation()]);
   const [details, occasions, tags] = await Promise.all([getExperience(id), getOccasions(), getExperienceTags()]);
   if (!details) notFound();
   const { experience: e } = details;
@@ -39,45 +40,54 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
   const isMovie = e.categories.includes("movies");
   const photo = experiencePhoto(e);
 
+  const signedIn = (await getCurrentUser()) !== null;
+
   return (
-    <article className="space-y-8">
-      <nav className="text-sm text-muted">
-        <Link href={from ? `/discover/${from.code}` : "/"} className="hover:text-accent">
-          ← {from ? from.name : "Home"}
-        </Link>
-      </nav>
-
-      {photo && (
-        <figure className="space-y-1.5">
-          <div className="relative aspect-[5/2] overflow-hidden rounded-2xl border border-border bg-surface-2">
-            <Image src={photo.src} alt={photo.alt} fill priority sizes="(min-width: 1280px) 1232px, 100vw" className="object-cover" />
-          </div>
-          <figcaption className="text-right text-xs text-muted">
-            Photo by{" "}
-            <a href={withReferral(photo.photographerUrl)} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
-              {photo.photographer}
-            </a>{" "}
-            on{" "}
-            <a href={withReferral(photo.pageUrl)} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
-              {photo.provider}
-            </a>
-          </figcaption>
-        </figure>
-      )}
-
-      <header className={`space-y-4 rounded-2xl border border-border bg-gradient-to-br ${categoryWashClass(e.categories)} to-surface p-6 sm:p-10`}>
-        {!photo && <OccasionIcon code={from?.code ?? e.occasions[0] ?? "surprise-me"} className="size-9 text-fg/80" />}
-        <h1 className="max-w-3xl text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{e.title}</h1>
-        <p className="max-w-2xl text-lg text-muted">{e.summary}</p>
+    <article className="space-y-5">
+      {/* One compact header row: the places are what matter here. */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 max-w-3xl">
+          <p className="text-xs text-muted">
+            <Link href={from ? `/discover/${from.code}` : "/"} className="hover:text-accent">
+              ← {from ? from.name : "Home"}
+            </Link>
+          </p>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{e.title}</h1>
+          <p className="truncate text-sm text-muted">
+            {[e.summary, duration ? `${duration} (typical)` : null, cost ? `${cost} (estimate)` : null].filter(Boolean).join(" · ")}
+          </p>
+        </div>
         <Suspense fallback={<div className="h-10 w-28 animate-pulse rounded-lg bg-surface-2" />}>
-          <SaveSection experienceId={e.id} />
+          <div className="flex flex-wrap items-start gap-3">
+            <SaveSection experienceId={e.id} />
+            <AddToPlanSlot item={{ type: "experience", id: e.id }} occasion={from?.code ?? e.occasions[0] ?? null} returnTo={`/experiences/${e.id}`} />
+          </div>
         </Suspense>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
-        <div className="space-y-6">
-          <p className="max-w-3xl leading-relaxed">{details.description}</p>
+      {e.placeSearch ? (
+        <IdeaPlaces
+          experienceId={e.id}
+          ideaTitle={e.title}
+          occasion={from?.code ?? e.occasions[0] ?? null}
+          country={location.country}
+          city={location.city ?? null}
+          searchLabel={e.placeSearch}
+          steps={e.steps}
+          signedIn={signedIn}
+        />
+      ) : (
+        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+          You can do this at home or anywhere, so there&apos;s no particular place to pick.
+        </p>
+      )}
 
+      <section aria-labelledby="about" className="grid gap-8 border-t border-border pt-8 lg:grid-cols-[1fr_18rem]">
+        <div className="space-y-4">
+          <h2 id="about" className="text-lg font-semibold tracking-tight">
+            About this idea
+          </h2>
+          <p className="max-w-3xl leading-relaxed">{details.description}</p>
           {isMovie && (
             <div className="flex flex-wrap gap-3">
               <Link href="/releases?when=now" className="rounded-lg border border-border px-4 py-2 text-sm hover:border-accent">
@@ -88,19 +98,28 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
               </Link>
             </div>
           )}
-
-          <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+          <p className="text-xs text-muted">
             {details.isEditorial
-              ? "This is a Quest idea, not a specific venue. Quest will suggest real places and events once it has licensed sources for them, with their hours and prices shown alongside where the data came from."
+              ? "A Quest idea, not a specific venue; places come from a licensed places provider, with their source."
               : `From ${details.source.provider}, updated ${new Date(details.source.updatedAt).toLocaleDateString("en")}.`}
+            {photo && (
+              <>
+                {" "}
+                Card photo by{" "}
+                <a href={withReferral(photo.photographerUrl)} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
+                  {photo.photographer}
+                </a>{" "}
+                on{" "}
+                <a href={withReferral(photo.pageUrl)} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
+                  {photo.provider}
+                </a>
+                .
+              </>
+            )}
           </p>
-          <p className="text-sm text-muted">Adding ideas to a plan with a date and time is coming soon.</p>
         </div>
 
         <aside className="space-y-4 rounded-xl border border-border bg-surface p-5 text-sm">
-          {e.setting && <Fact label="Where">{settingLabel(e.setting)}</Fact>}
-          {duration && <Fact label="How long">{duration} (typical)</Fact>}
-          {cost && <Fact label="Cost">{cost} (estimate)</Fact>}
           {details.price && (
             <Fact label="Price">
               {details.price.min ?? "?"}–{details.price.max ?? "?"} {details.price.currency}
@@ -124,7 +143,7 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
             <p className="mt-1">{e.categories.map((c) => names.get(c) ?? c).join(", ")}</p>
           </div>
         </aside>
-      </div>
+      </section>
     </article>
   );
 }

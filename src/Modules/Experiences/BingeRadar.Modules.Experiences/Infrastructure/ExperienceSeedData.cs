@@ -140,6 +140,43 @@ internal static class ExperienceSeedData
             Out, null, CostLevel.High, [Vacation], ["wellness", "travel"], ["solo", "couple"]),
     ];
 
+    /// <summary>
+    /// What to look for nearby (via the places provider) to do an idea. Ideas done at home, or far away, have none.
+    /// Phrases are plain search terms, never venue names.
+    /// </summary>
+    private static readonly Dictionary<string, string> PlaceSearches = new()
+    {
+        ["dinner-and-a-movie"] = "restaurants",
+        ["new-release-in-theatres"] = "movie theater",
+        ["dessert-and-a-walk"] = "dessert shop",
+        ["street-food-snack-run"] = "street food",
+        ["tea-and-evening-snacks"] = "tea and snacks cafe",
+        ["activity-then-food"] = "bowling alley",
+        ["sunset-picnic"] = "park",
+        ["live-music-night"] = "live music venue",
+        ["stand-up-comedy"] = "comedy club",
+        ["morning-hike"] = "hiking trail",
+        ["market-and-brunch"] = "farmers market",
+        ["museum-afternoon"] = "museum",
+        ["scenic-bike-ride"] = "bicycle rental",
+        ["drop-in-class"] = "yoga studio",
+        ["cooking-class"] = "cooking class",
+        ["dinner-with-a-view"] = "rooftop restaurant",
+        ["stargazing"] = "observatory",
+        ["karaoke-night"] = "karaoke",
+        ["coffee-and-a-bookshop"] = "bookstore cafe",
+        ["family-fun-day"] = "amusement park",
+    };
+
+    /// <summary>Combination ideas: steps in order, each searched near the next (e.g. a restaurant near the cinema).</summary>
+    private static readonly Dictionary<string, IdeaStep[]> Steps = new()
+    {
+        ["dinner-and-a-movie"] = [new("Dinner", "restaurant", 60), new("Movie", "movie theater", 150)],
+        ["activity-then-food"] = [new("Bowling", "bowling alley", 60), new("Food", "restaurant", 60)],
+        ["dessert-and-a-walk"] = [new("Dessert", "dessert shop", 30), new("Walk", "park", 45)],
+        ["market-and-brunch"] = [new("Market", "farmers market", 60), new("Brunch", "brunch restaurant", 60)],
+    };
+
     /// <summary>Complete experiences with their tags, for the in-memory source.</summary>
     public static IReadOnlyList<Experience> Experiences() => [.. Rows.Select((row, i) => Build(row, i, withTags: true))];
 
@@ -159,6 +196,8 @@ internal static class ExperienceSeedData
     {
         var experience = new Experience(IdFor(row.Slug), row.Slug, ExperienceType.Idea, row.Title, row.Summary, row.Description,
             row.Setting, row.Minutes, row.Cost, (index + 1) * 10, Provider, SeedTime);
+        experience.SetPlaceSearch(PlaceSearches.GetValueOrDefault(row.Slug));
+        experience.SetSteps(Steps.GetValueOrDefault(row.Slug));
         if (withTags)
         {
             foreach (var code in row.Occasions)

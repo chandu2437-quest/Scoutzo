@@ -11,6 +11,7 @@ using BingeRadar.Modules.Enrichment;
 using BingeRadar.Modules.Experiences;
 using BingeRadar.Modules.Ingestion;
 using BingeRadar.Modules.Notifications;
+using BingeRadar.Modules.Plans;
 using BingeRadar.Modules.Releases;
 using BingeRadar.Modules.Users;
 
@@ -30,6 +31,7 @@ IModule[] modules =
     new NotificationsModule(),
     new CollectionsModule(),
     new ExperiencesModule(),
+    new PlansModule(),
     // </modules>
 ];
 builder.Services.AddBingeRadarMarkets(builder.Configuration);

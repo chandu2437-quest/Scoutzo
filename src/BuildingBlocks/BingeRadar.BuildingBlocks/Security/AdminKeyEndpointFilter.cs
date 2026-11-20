@@ -90,6 +90,16 @@ public static class AdminEndpointExtensions
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0,
                 }));
+            // Paid external lookups (e.g. Google Places searches and photos): a cost guard. Config RateLimits:PlacesPerMinute, default 300
+            // (the web app's server makes these calls, so the partition is effectively per web server).
+            options.AddPolicy(RateLimitPolicies.Places, context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = context.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimits:PlacesPerMinute", 300),
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                }));
         });
         return services;
     }
@@ -99,4 +109,7 @@ public static class RateLimitPolicies
 {
     /// <summary>Config RateLimits:AuthPerMinute (default 10) requests per minute per IP. For authentication endpoints.</summary>
     public const string Auth = "auth";
+
+    /// <summary>Config RateLimits:PlacesPerMinute (default 300) per IP. For endpoints that call a paid places provider.</summary>
+    public const string Places = "places";
 }

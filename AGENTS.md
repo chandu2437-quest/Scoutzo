@@ -18,7 +18,9 @@ immediately, optional chips, no mandatory search/questionnaire). Movies and seri
 Done so far: accounts (Users), saving (Collections), and Sprint 1: the Experiences module with seeded editorial ideas, occasion cards
 first on the homepage, `/discover/[occasion]` with optional chips, `/experiences/[id]`, saving ideas, CI. Sprint 2 is done too: `POST /api/discovery/recommend`
 (deterministic `Scoring` with `matchReasons` and listed assumptions; must-haves only on known data), used by `/discover/[occasion]`
-and the home row; `IPlacesProvider` exists but is not configured. Next: Sprint 3 (Plans: create/schedule/reorder, My Plans).
+and the home row; `IPlacesProvider` exists but is not configured. Sprint 3 is done: the `Plans` module (local time + UTC instant per
+item from the plan's IANA zone; DST gaps rejected; owner-only, 404 otherwise; `Plans:Limits`), "Add to plan" on idea and
+title pages, `/plans` (Upcoming/Drafts/Past) and `/plans/[id]` editor, home "Your plans". Next: Sprint 4 (sharing + reminders + Worker).
 **Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
 
 BingeRadar is a global discovery platform for movies and series. It helps users find:
@@ -94,10 +96,11 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Discovery | `discovery` | Recommendations (occasion → ranked ideas with reasons); later search and natural-language search |
 | Users | `users` | Profiles, preferences, markets, owned streaming services |
 | Collections | `collections` | Saved items in named collections (default Watchlist) for titles and experiences |
+| Plans | `plans` | Plans with ordered items (ideas, titles, custom), local times + UTC instants, budget, status |
 | Experiences | `experiences` | Things to do (editorial ideas now; places/events from licensed providers later) tagged by occasion, category and who they suit; the occasion list |
 | Notifications | `notifications` | Alert rules and delivery |
 
-Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): `Plans` (plans, items, participants/invites), then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
+Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
 A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
 
 ### Rules (enforced by tests/BingeRadar.ArchitectureTests; the build must stay green)
@@ -135,6 +138,25 @@ A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
   labelled per-country guess), "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital
   release dates, not a per-service ranking) and one "In theatres" row. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
   `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
+- **Nearby places** (idea pages): Google Places API (New) Text Search through `IPlacesProvider` (Ingestion,
+  `Infrastructure/Places/Google`), called by `POST /api/discovery/places` (Discovery; rate limited `RateLimitPolicies.Places`).
+  Each idea has an editorial `PlaceSearch` phrase (Experiences seed); at-home/far-away ideas have none. Key: user-secrets
+  `GooglePlaces:ApiKey`; without it the adapter returns nothing and the UI says so. The viewer's position is sent only per
+  request (POST body, never URLs/logs), rounded to 3 decimals, never stored. Show only provider-reported facts (no invented
+  specials/offers), credit review authors, link every place to Google Maps, show "Results from Google Maps", and don't store
+  Google content (only place ids may be kept, per Google's terms).
+  **Cost rules (keep them):** Google bills each request at the tier of the most expensive field in its field mask. Searches use
+  `SearchFieldMask` (Enterprise tier: rating, price, hours, website, photos; never reviews/summary/amenities). The Atmosphere
+  fields come only from `GetExtrasAsync` (Place Details) when the viewer opens "More". Filters run in the browser on the loaded
+  results (no new calls). Combinations make one search per step (anchor + one partner search around all anchors), not one per
+  option. The web keeps results in browser memory for 10 minutes per area/position (never on our servers). Photos load lazily.
+  Idea pages are places-first (compact header, area search, filters: open now / rating / price / distance). Place photos go
+  through `/place-photo` (Next route) → `GET /api/discovery/places/photo` → Google's short-lived URL, so the key stays server-side;
+  photographers are credited on the image. Combination ideas (Experiences `Steps`, e.g. dinner + movie) use
+  `POST /api/discovery/combination`: the longest step anchors (the cinema), the best-rated nearby place for each other step is
+  found around it, and a suggested timeline is built. Travel times are estimates from distance (labelled); showtimes are not
+  known (no licensed feed), so the movie step says "pick a show around …" and links to the cinema. "Add this evening to a plan"
+  saves it as a timed plan.
 - **Idea and occasion photos** come from Unsplash via its official API (`scripts/photos/fetch-photos.mjs`: `search` builds a
   contact sheet, a human/agent picks in `scripts/photos/choices.json`, `apply` records credits in `web/src/lib/photo-credits.json`
   and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
