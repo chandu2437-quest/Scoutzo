@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Scoutzo.Modules.Collections.Contracts\Scoutzo.Modules.Collections.Contracts.csproj" />
+    <!-- Saved titles are looked up through the Catalog's public contract. -->
+    <ProjectReference Include="..\..\Catalog\Scoutzo.Modules.Catalog.Contracts\Scoutzo.Modules.Catalog.Contracts.csproj" />
+    <!-- Saved experiences are looked up through the Experiences module's public contract. -->
+    <ProjectReference Include="..\..\Experiences\Scoutzo.Modules.Experiences.Contracts\Scoutzo.Modules.Experiences.Contracts.csproj" />
+  </ItemGroup>
+</Project>

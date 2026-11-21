@@ -14,12 +14,12 @@ export class ApiError extends Error {
     readonly problem: ValidationProblem | undefined,
     path: string,
   ) {
-    super(`BingeRadar API ${status} for ${path}${problem?.title ? `: ${problem.title}` : ""}`);
+    super(`Scoutzo API ${status} for ${path}${problem?.title ? `: ${problem.title}` : ""}`);
     this.name = "ApiError";
   }
 }
 
-const baseUrl = process.env.BINGERADAR_API_URL ?? "http://localhost:5080";
+const baseUrl = process.env.SCOUTZO_API_URL ?? "http://localhost:5080";
 
 export type Query = Record<string, string | number | undefined | null>;
 

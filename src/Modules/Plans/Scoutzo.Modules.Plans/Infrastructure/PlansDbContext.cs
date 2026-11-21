@@ -1,0 +1,74 @@
+using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.Modules.Plans.Domain;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace Scoutzo.Modules.Plans.Infrastructure;
+
+/// <summary>Plans and their items, in the <c>plans</c> schema. No other module reads them.</summary>
+internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) : DbContext(options)
+{
+    public const string Schema = "plans";
+
+    public DbSet<Plan> Plans => Set<Plan>();
+
+    public DbSet<PlanItem> Items => Set<PlanItem>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+
+        modelBuilder.Entity<Plan>(e =>
+        {
+            e.ToTable("Plans", t =>
+            {
+                t.HasCheckConstraint("CK_Plans_Dates", "[StartDate] IS NULL OR [EndDate] IS NULL OR [StartDate] <= [EndDate]");
+                t.HasCheckConstraint("CK_Plans_Budget", "[BudgetAmount] IS NULL OR [BudgetAmount] >= 0");
+            });
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedNever();
+            e.Property(p => p.Title).HasMaxLength(Limits.MaxTitleLength);
+            e.Property(p => p.Occasion).HasMaxLength(32);
+            e.Property(p => p.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(p => p.TimeZoneId).HasMaxLength(64);
+            e.Property(p => p.BudgetAmount).HasPrecision(12, 2);
+            e.Property(p => p.Currency).HasMaxLength(3).IsFixedLength();
+            e.Property(p => p.Notes).HasMaxLength(Limits.MaxNotesLength);
+            e.Property(p => p.RowVersion).IsRowVersion();
+            e.HasIndex(p => new { p.OwnerId, p.Status, p.StartDate });
+            e.HasMany(p => p.Items).WithOne().HasForeignKey(i => i.PlanId).OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(p => p.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+            e.Ignore(p => p.OrderedItems);
+        });
+
+        modelBuilder.Entity<PlanItem>(e =>
+        {
+            e.ToTable("PlanItems", t =>
+            {
+                t.HasCheckConstraint("CK_PlanItems_Reference", "([ItemType] = 'Custom') OR [ReferenceId] IS NOT NULL");
+                t.HasCheckConstraint("CK_PlanItems_Cost", "[EstimatedCost] IS NULL OR [EstimatedCost] >= 0");
+            });
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Id).ValueGeneratedNever();
+            e.Property(i => i.ItemType).HasConversion<string>().HasMaxLength(16);
+            e.Property(i => i.Title).HasMaxLength(Limits.MaxTitleLength);
+            e.Property(i => i.StartsAtLocal).HasColumnType("datetime2(0)");
+            e.Property(i => i.EndsAtLocal).HasColumnType("datetime2(0)");
+            e.Property(i => i.EstimatedCost).HasPrecision(12, 2);
+            e.Property(i => i.Notes).HasMaxLength(Limits.MaxNotesLength);
+            // Not unique: reorders rewrite every sequence in one transaction.
+            e.HasIndex(i => new { i.PlanId, i.Sequence });
+            // For reminders (Sprint 4): upcoming items by instant.
+            e.HasIndex(i => i.StartsAtUtc);
+        });
+    }
+}
+
+/// <summary>Lets <c>dotnet ef</c> build the model without running the host. The connection string is never used.</summary>
+internal sealed class PlansDbContextDesignTimeFactory : IDesignTimeDbContextFactory<PlansDbContext>
+{
+    public PlansDbContext CreateDbContext(string[] args) =>
+        new(new DbContextOptionsBuilder<PlansDbContext>()
+            .UseSqlServer("Server=design-time-only", sql => ModuleDatabase.ConfigureSqlServer(sql, PlansDbContext.Schema))
+            .Options);
+}

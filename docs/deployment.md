@@ -1,4 +1,4 @@
-# Deploying Quest to Azure
+# Deploying Scoutzo to Azure
 
 Region: **Central India** (`centralindia`). Resource group: `quest-rg`.
 
@@ -14,7 +14,7 @@ Browser ──HTTPS──► quest-web (Container App, public)  ──http──
 | Piece | Azure resource | Notes |
 |---|---|---|
 | Web app | Container App `quest-web` (public HTTPS) | Next.js standalone server (`web/Dockerfile`), scales 0–3 |
-| API | Container App `quest-api` (**internal** ingress) | .NET 10 (`src/Host/BingeRadar.Api/Dockerfile`), scales 0–2; only the web app can call it |
+| API | Container App `quest-api` (**internal** ingress) | .NET 10 (`src/Host/Scoutzo.Api/Dockerfile`), scales 0–2; only the web app can call it |
 | Database | Azure SQL Database, serverless `GP_S_Gen5`, free offer | Pauses after 60 min idle; migrations run when the API starts |
 | Secrets | Key Vault (RBAC) | `sql-connection-string`, `tmdb-token`, `google-places-key`, `admin-api-key`, `sql-admin-password` |
 | Images | Azure Container Registry (Basic) | Tagged with the commit SHA |

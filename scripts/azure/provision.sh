@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time (re-runnable) Azure setup for Quest. Needs: `az login`, `gh auth login`, Docker not required.
+# One-time (re-runnable) Azure setup for Scoutzo. Needs: `az login`, `gh auth login`, Docker not required.
 #
 #   scripts/azure/provision.sh
 #
@@ -15,9 +15,9 @@ set -euo pipefail
 RG="${RG:-quest-rg}"
 LOCATION="${LOCATION:-centralindia}"
 PREFIX="${PREFIX:-quest}"
-REPO="${REPO:-chandu2437-quest/Quest}"
+REPO="${REPO:-chandu2437-quest/Scoutzo}"
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-API_PROJECT="$ROOT/src/Host/BingeRadar.Api"
+API_PROJECT="$ROOT/src/Host/Scoutzo.Api"
 TMP="$(mktemp -d)"
 chmod 700 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
@@ -91,7 +91,7 @@ step "Building the first images locally (linux/amd64) and pushing them to the re
 TAG="initial-$(git -C "$ROOT" rev-parse --short HEAD)"
 LOGIN_SERVER="$(out registryLoginServer)"
 az acr login -n "$REGISTRY" --output none
-docker buildx build --platform linux/amd64 -t "$LOGIN_SERVER/api:$TAG" -f "$ROOT/src/Host/BingeRadar.Api/Dockerfile" --push "$ROOT"
+docker buildx build --platform linux/amd64 -t "$LOGIN_SERVER/api:$TAG" -f "$ROOT/src/Host/Scoutzo.Api/Dockerfile" --push "$ROOT"
 docker buildx build --platform linux/amd64 -t "$LOGIN_SERVER/web:$TAG" --push "$ROOT/web"
 
 step "Container apps"

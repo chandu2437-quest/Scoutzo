@@ -23,7 +23,7 @@ const account: MenuItem[] = [
 
 const help: MenuItem[] = [
   { href: "/help", label: "Help", Icon: HelpIcon },
-  { href: "/about", label: "About Quest", Icon: InfoIcon },
+  { href: "/about", label: "About Scoutzo", Icon: InfoIcon },
 ];
 
 /** The header's menu button. Closes on outside click, Escape and choosing an item. */

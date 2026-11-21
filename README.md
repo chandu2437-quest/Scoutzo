@@ -1,4 +1,4 @@
-# Quest (codebase: BingeRadar)
+# Scoutzo
 
 Global movie & series discovery: where to watch by country, release calendars, alerts and AI-powered search.
 
@@ -11,16 +11,16 @@ Any module can later be extracted into its own service without rewriting the oth
 ```
 src/
 ├── BuildingBlocks/
-│   ├── BingeRadar.SharedKernel      tiny shared types (integration events, paging). No dependencies.
-│   └── BingeRadar.BuildingBlocks    plumbing: module system (IModule), later outbox, persistence, security
+│   ├── Scoutzo.SharedKernel      tiny shared types (integration events, paging). No dependencies.
+│   └── Scoutzo.BuildingBlocks    plumbing: module system (IModule), later outbox, persistence, security
 ├── Host/
-│   └── BingeRadar.Api               wires modules together. No business logic.
+│   └── Scoutzo.Api               wires modules together. No business logic.
 └── Modules/
     └── <Name>/
-        ├── BingeRadar.Modules.<Name>.Contracts   public: interfaces, DTOs, integration events
-        └── BingeRadar.Modules.<Name>             private: Domain/ Application/ Infrastructure/ Endpoints/
+        ├── Scoutzo.Modules.<Name>.Contracts   public: interfaces, DTOs, integration events
+        └── Scoutzo.Modules.<Name>             private: Domain/ Application/ Infrastructure/ Endpoints/
 tests/
-└── BingeRadar.ArchitectureTests     fails the build if a module reaches into another module's internals
+└── Scoutzo.ArchitectureTests     fails the build if a module reaches into another module's internals
 ```
 
 | Module | Responsibility |
@@ -37,7 +37,7 @@ tests/
 | Experiences | Things to do, tagged by occasion (After Work, Weekend, Movie Night, ...) |
 | Notifications | Alert rules and delivery |
 
-### Rules (enforced by `tests/BingeRadar.ArchitectureTests`)
+### Rules (enforced by `tests/Scoutzo.ArchitectureTests`)
 
 1. A module may reference another module's **Contracts** project, never its implementation project.
 2. Contracts projects depend only on SharedKernel and other Contracts (no EF Core, no ASP.NET).
@@ -68,7 +68,7 @@ Requires the .NET 10 SDK.
 ```bash
 dotnet build
 dotnet test
-dotnet run --project src/Host/BingeRadar.Api     # http://localhost:5080/health, /openapi/v1.json
+dotnet run --project src/Host/Scoutzo.Api     # http://localhost:5080/health, /openapi/v1.json
 ```
 
 Without a database the API serves built-in sample data. To use a real database and real titles:
@@ -77,8 +77,8 @@ Without a database the API serves built-in sample data. To use a real database a
 2. `scripts/dev-setup.sh`: creates `.env` (random SQL password, git-ignored) and stores the connection string
    and an admin key in .NET user-secrets (outside the repo).
 3. Get a TMDB "API Read Access Token" at <https://www.themoviedb.org/settings/api>, then
-   `dotnet user-secrets set Tmdb:ReadAccessToken "<token>" --project src/Host/BingeRadar.Api`.
-4. `docker compose up -d`, then `dotnet run --project src/Host/BingeRadar.Api` (migrations apply on startup).
+   `dotnet user-secrets set Tmdb:ReadAccessToken "<token>" --project src/Host/Scoutzo.Api`.
+4. `docker compose up -d`, then `dotnet run --project src/Host/Scoutzo.Api` (migrations apply on startup).
 5. `scripts/import-starter-catalog.sh` imports popular Telugu, Hindi, Tamil, Malayalam, Korean and English titles.
 
 Single titles: `POST /api/admin/ingestion/tmdb/{movie|tv}/{tmdbId}` with header `X-Admin-Key`.

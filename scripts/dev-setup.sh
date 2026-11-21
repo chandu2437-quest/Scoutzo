@@ -2,14 +2,14 @@
 # One-time local setup. Safe to re-run.
 #  - creates .env with a random SQL Server SA password (git-ignored, read by docker-compose.yml)
 #  - stores the API's local secrets with dotnet user-secrets (outside the repo):
-#      ConnectionStrings:BingeRadar   -> the local SQL Server container
+#      ConnectionStrings:Scoutzo   -> the local SQL Server container
 #      Admin:ApiKey                   -> random key for /api/admin/* (sent as the X-Admin-Key header)
 #  - tells you how to add the TMDB token if it is missing
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-API="src/Host/BingeRadar.Api"
+API="src/Host/Scoutzo.Api"
 
 if [[ ! -f .env ]]; then
   # Upper, lower, digit and symbol: satisfies SQL Server's password policy.
@@ -21,9 +21,9 @@ PASSWORD="$(sed -n 's/^MSSQL_SA_PASSWORD=//p' .env)"
 
 secrets() { dotnet user-secrets --project "$API" "$@"; }
 
-secrets set "ConnectionStrings:BingeRadar" \
-  "Server=localhost,1433;Database=BingeRadar;User Id=sa;Password=$PASSWORD;TrustServerCertificate=True;Encrypt=True" >/dev/null
-echo "Saved ConnectionStrings:BingeRadar in user-secrets."
+secrets set "ConnectionStrings:Scoutzo" \
+  "Server=localhost,1433;Database=Scoutzo;User Id=sa;Password=$PASSWORD;TrustServerCertificate=True;Encrypt=True" >/dev/null
+echo "Saved ConnectionStrings:Scoutzo in user-secrets."
 
 if ! secrets list | grep -q '^Admin:ApiKey = '; then
   secrets set "Admin:ApiKey" "$(openssl rand -hex 24)" >/dev/null

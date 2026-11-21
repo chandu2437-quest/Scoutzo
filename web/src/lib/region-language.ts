@@ -3,7 +3,7 @@
  * browser (GPS lookups), so it must stay free of server-only imports.
  */
 
-/** Indian states and union territories whose main language Quest supports (ISO 3166-2 subdivision codes). */
+/** Indian states and union territories whose main language Scoutzo supports (ISO 3166-2 subdivision codes). */
 const indianRegionLanguage: Record<string, string> = {
   TG: "te", // Telangana (current code)
   TS: "te", // Telangana (code still used by many geocoders)
@@ -41,4 +41,4 @@ export type SavedLocation = {
   source: "gps" | "manual";
 };
 
-export const locationCookie = "quest-location";
+export const locationCookie = "scoutzo-location";

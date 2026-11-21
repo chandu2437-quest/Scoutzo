@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Scoutzo.Modules.Discovery.Contracts\Scoutzo.Modules.Discovery.Contracts.csproj" />
+    <!-- Candidates, saved items and places come only through the other modules' public contracts. -->
+    <ProjectReference Include="..\..\Experiences\Scoutzo.Modules.Experiences.Contracts\Scoutzo.Modules.Experiences.Contracts.csproj" />
+    <ProjectReference Include="..\..\Collections\Scoutzo.Modules.Collections.Contracts\Scoutzo.Modules.Collections.Contracts.csproj" />
+    <ProjectReference Include="..\..\Ingestion\Scoutzo.Modules.Ingestion.Contracts\Scoutzo.Modules.Ingestion.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scoutzo.Api.Tests" />
+  </ItemGroup>
+</Project>

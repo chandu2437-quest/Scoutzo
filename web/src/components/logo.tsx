@@ -1,5 +1,5 @@
 /**
- * Quest's mark: a lens whose handle doubles as the tail of a "Q" (searching), with a play triangle inside (watching).
+ * Scoutzo's mark: a scout's lens (searching) with a play triangle inside (watching).
  * Drawn in currentColor so it follows the theme. The same shape is the favicon (src/app/icon.svg).
  */
 export function LogoMark({ className = "size-7" }: { className?: string }) {

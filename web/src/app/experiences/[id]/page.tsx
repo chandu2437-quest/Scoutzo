@@ -100,7 +100,7 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
           )}
           <p className="text-xs text-muted">
             {details.isEditorial
-              ? "A Quest idea, not a specific venue; places come from a licensed places provider, with their source."
+              ? "A Scoutzo idea, not a specific venue; places come from a licensed places provider, with their source."
               : `From ${details.source.provider}, updated ${new Date(details.source.updatedAt).toLocaleDateString("en")}.`}
             {photo && (
               <>

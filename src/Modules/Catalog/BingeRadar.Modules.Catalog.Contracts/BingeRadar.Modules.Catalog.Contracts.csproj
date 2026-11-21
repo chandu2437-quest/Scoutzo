@@ -1,7 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <!-- Public surface of the Catalog module: interfaces, DTOs and integration events.
-       Other modules may reference ONLY this project, never BingeRadar.Modules.Catalog itself. -->
-  <ItemGroup>
-    <ProjectReference Include="..\..\..\BuildingBlocks\BingeRadar.SharedKernel\BingeRadar.SharedKernel.csproj" />
-  </ItemGroup>
-</Project>

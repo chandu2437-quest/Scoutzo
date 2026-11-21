@@ -26,17 +26,17 @@ echo "==> Allowing $MY_IP to reach $SERVER for this run"
 az sql server firewall-rule create -g "$RG" -s "$SERVER" -n seed-from-laptop --start-ip-address "$MY_IP" --end-ip-address "$MY_IP" --output none
 
 echo "==> Starting the API locally against Azure SQL (applies migrations)"
-export ConnectionStrings__BingeRadar="$(az keyvault secret show --vault-name "$VAULT" --name sql-connection-string --query value -o tsv)"
+export ConnectionStrings__Scoutzo="$(az keyvault secret show --vault-name "$VAULT" --name sql-connection-string --query value -o tsv)"
 export Database__MigrateOnStartup=true
 export ADMIN_KEY="$(openssl rand -hex 16)"
 export Admin__ApiKey="$ADMIN_KEY"
 export ASPNETCORE_URLS="http://localhost:$PORT"
 # Development, so the TMDB token comes from this machine's user-secrets; the variables above still win over them.
 export ASPNETCORE_ENVIRONMENT=Development
-(cd "$ROOT" && dotnet run --project src/Host/BingeRadar.Api --no-launch-profile >/tmp/quest-seed-api.log 2>&1) &
+(cd "$ROOT" && dotnet run --project src/Host/Scoutzo.Api --no-launch-profile >/tmp/scoutzo-seed-api.log 2>&1) &
 API_PID=$!
 for _ in $(seq 1 120); do curl -s -o /dev/null "http://localhost:$PORT/health" && break; sleep 2; done
 
 echo "==> Importing the starter catalog from TMDB"
-BINGERADAR_API_URL="http://localhost:$PORT" BINGERADAR_ADMIN_KEY="$ADMIN_KEY" "$ROOT/scripts/import-starter-catalog.sh"
+SCOUTZO_API_URL="http://localhost:$PORT" SCOUTZO_ADMIN_KEY="$ADMIN_KEY" "$ROOT/scripts/import-starter-catalog.sh"
 echo "==> Done"

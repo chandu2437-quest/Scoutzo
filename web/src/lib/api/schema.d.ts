@@ -362,7 +362,7 @@ export interface paths {
         put?: never;
         /**
          * Creates an account and signs in (sets the HTTP-only auth cookie).
-         * @description Password: at least 10 characters. Requires the X-Quest-Csrf header.
+         * @description Password: at least 10 characters. Requires the X-Scoutzo-Csrf header.
          */
         post: operations["Auth_Register"];
         delete?: never;

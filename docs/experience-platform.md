@@ -4,7 +4,7 @@ Source: *Experience Platform Updated Development Plan v3* (20 November 2026). It
 (still in git history). This file keeps the v3 spec and adds **how it maps onto what is already built** in this repo,
 so it can be implemented without starting a separate solution.
 
-> Working brand: **Quest** (v3 leaves the brand open; see Open decisions). Code keeps the `BingeRadar` namespace.
+> Brand: **Scoutzo** (`scoutzo.app`), chosen 2026-11-21; code, projects and namespaces use `Scoutzo`.
 
 ---
 
@@ -71,7 +71,7 @@ and no microservices. That is what this repo already is, so **we keep the existi
 | Billing | planned `Monetization` | ⬜ Phase 4 |
 | — | `Watchlists` | removed (superseded by Collections) |
 
-**Worker:** add `src/Host/BingeRadar.Worker` (a second host registering the same modules' background parts) in Sprint 4
+**Worker:** add `src/Host/Scoutzo.Worker` (a second host registering the same modules' background parts) in Sprint 4
 for reminders, ETL and slow syncs. Reminders use durable SQL jobs (Hangfire on SQL Server, already the stack choice)
 plus the per-module outbox, with idempotency keys, retry/backoff and a dead-letter state.
 
@@ -119,7 +119,7 @@ Currency, Region, AvailabilityStatus, RawProviderReference`. Mock adapters first
 
 | Entity | Fields | Where / status |
 |---|---|---|
-| User / UserPreference | UserId, locale, time zone, home region, interests, consent | `users`: QuestUser has DisplayName, Country. **Add** TimeZoneId, Locale, HomeRegion, Interests, consent flags |
+| User / UserPreference | UserId, locale, time zone, home region, interests, consent | `users`: ScoutzoUser has DisplayName, Country. **Add** TimeZoneId, Locale, HomeRegion, Interests, consent flags |
 | Experience | Id, Type, Title, Description, Location, CanonicalSource, Categories (+ v1: price range, currency, duration, lat/lng, IsPublished) | `experiences` ✅ (`Experiences` + `ExperienceTags` for occasion/category/good-for) |
 | ProviderListing / Offer | ExperienceId, ProviderId, ExternalId, Price, Currency, AvailableFrom/To, RetrievedAt, BookingUrl, Terms | `availability` (generalise) ⬜ |
 | SavedExperience / Collection | UserId, ExperienceId, CollectionId, CreatedAt | `collections` ✅ (`SavedItemType` Title/Experience) |
@@ -177,7 +177,7 @@ are proven. Meter expensive AI/provider calls.
 Fast first screen (precomputed occasion cards, cached suggestions, progressive provider data); per-provider timeouts,
 circuit breakers and partial results (✅ `AddStandardResilienceHandler` on TMDB); secure cookies, CSRF, rate limits,
 per-plan authorisation, secrets out of git, audit logs (✅ except audit logs); consent-based location, no stored
-coordinates (✅ `quest-location` cookie), data export/deletion (⬜); WCAG 2.2 AA; structured logs and tracing;
+coordinates (✅ `scoutzo-location` cookie), data export/deletion (⬜); WCAG 2.2 AA; structured logs and tracing;
 provider terms respected, no scraping; tests: scoring unit tests, EF/scheduling integration tests (Testcontainers ✅),
 provider contract tests, one end-to-end happy path.
 
@@ -220,7 +220,7 @@ Build order for the slice:
 
 ## 14. Open decisions
 
-- Brand name and domain/trademark clearance (working name Quest).
+- Brand: ✅ Scoutzo, domain `scoutzo.app` bought; trademark search/filing (India classes 9 and 41) still to do.
 - First launch geography and languages: US first, or US + India together (the code supports both today).
 - Licensing and commercial access for places, streaming, theatre and flight providers.
 - Whether email reminders need registration or a magic link.

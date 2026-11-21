@@ -5,7 +5,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2025-latest
     # SQL Server images are x64 only; on Apple Silicon this runs under Rosetta (enable it in OrbStack / Docker Desktop).
     platform: linux/amd64
-    container_name: bingeradar-sql
+    container_name: scoutzo-sql
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
@@ -24,3 +24,5 @@ services:
 
 volumes:
   sqlserver-data:
+    # Fixed name, so the data survives renaming the project folder (created when the project was called BingeRadar).
+    name: bingeradar_sqlserver-data
