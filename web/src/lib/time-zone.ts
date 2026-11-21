@@ -1,7 +1,7 @@
 // The viewer's IANA time zone, sent by the browser in a cookie so the server can say "this evening" correctly.
 // Shared by the client component that sets it and the server code that reads it.
 
-export const timeZoneCookie = "quest-tz";
+export const timeZoneCookie = "scoutzo-tz";
 
 /** Old names some browsers still report (from ICU), mapped to the current IANA names. */
 const legacyZones: Record<string, string> = {

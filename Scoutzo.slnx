@@ -1,0 +1,58 @@
+<Solution>
+  <Folder Name="/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Scoutzo.BuildingBlocks/Scoutzo.BuildingBlocks.csproj" />
+    <Project Path="src/BuildingBlocks/Scoutzo.SharedKernel/Scoutzo.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/Host/">
+    <Project Path="src/Host/Scoutzo.Api/Scoutzo.Api.csproj" />
+  </Folder>
+  <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Availability/">
+    <Project Path="src/Modules/Availability/Scoutzo.Modules.Availability.Contracts/Scoutzo.Modules.Availability.Contracts.csproj" />
+    <Project Path="src/Modules/Availability/Scoutzo.Modules.Availability/Scoutzo.Modules.Availability.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Catalog/">
+    <Project Path="src/Modules/Catalog/Scoutzo.Modules.Catalog.Contracts/Scoutzo.Modules.Catalog.Contracts.csproj" />
+    <Project Path="src/Modules/Catalog/Scoutzo.Modules.Catalog/Scoutzo.Modules.Catalog.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Collections/">
+    <Project Path="src/Modules/Collections/Scoutzo.Modules.Collections.Contracts/Scoutzo.Modules.Collections.Contracts.csproj" />
+    <Project Path="src/Modules/Collections/Scoutzo.Modules.Collections/Scoutzo.Modules.Collections.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Discovery/">
+    <Project Path="src/Modules/Discovery/Scoutzo.Modules.Discovery.Contracts/Scoutzo.Modules.Discovery.Contracts.csproj" />
+    <Project Path="src/Modules/Discovery/Scoutzo.Modules.Discovery/Scoutzo.Modules.Discovery.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Enrichment/">
+    <Project Path="src/Modules/Enrichment/Scoutzo.Modules.Enrichment.Contracts/Scoutzo.Modules.Enrichment.Contracts.csproj" />
+    <Project Path="src/Modules/Enrichment/Scoutzo.Modules.Enrichment/Scoutzo.Modules.Enrichment.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Experiences/">
+    <Project Path="src/Modules/Experiences/Scoutzo.Modules.Experiences.Contracts/Scoutzo.Modules.Experiences.Contracts.csproj" />
+    <Project Path="src/Modules/Experiences/Scoutzo.Modules.Experiences/Scoutzo.Modules.Experiences.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Ingestion/">
+    <Project Path="src/Modules/Ingestion/Scoutzo.Modules.Ingestion.Contracts/Scoutzo.Modules.Ingestion.Contracts.csproj" />
+    <Project Path="src/Modules/Ingestion/Scoutzo.Modules.Ingestion/Scoutzo.Modules.Ingestion.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Notifications/">
+    <Project Path="src/Modules/Notifications/Scoutzo.Modules.Notifications.Contracts/Scoutzo.Modules.Notifications.Contracts.csproj" />
+    <Project Path="src/Modules/Notifications/Scoutzo.Modules.Notifications/Scoutzo.Modules.Notifications.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Plans/">
+    <Project Path="src/Modules/Plans/Scoutzo.Modules.Plans.Contracts/Scoutzo.Modules.Plans.Contracts.csproj" />
+    <Project Path="src/Modules/Plans/Scoutzo.Modules.Plans/Scoutzo.Modules.Plans.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Releases/">
+    <Project Path="src/Modules/Releases/Scoutzo.Modules.Releases.Contracts/Scoutzo.Modules.Releases.Contracts.csproj" />
+    <Project Path="src/Modules/Releases/Scoutzo.Modules.Releases/Scoutzo.Modules.Releases.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Users/">
+    <Project Path="src/Modules/Users/Scoutzo.Modules.Users.Contracts/Scoutzo.Modules.Users.Contracts.csproj" />
+    <Project Path="src/Modules/Users/Scoutzo.Modules.Users/Scoutzo.Modules.Users.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/Scoutzo.Api.Tests/Scoutzo.Api.Tests.csproj" />
+    <Project Path="tests/Scoutzo.ArchitectureTests/Scoutzo.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>

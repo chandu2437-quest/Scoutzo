@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Scoutzo.Modules.Plans.Contracts\Scoutzo.Modules.Plans.Contracts.csproj" />
+    <!-- Plan items reference ideas and titles only through those modules' public contracts. -->
+    <ProjectReference Include="..\..\Experiences\Scoutzo.Modules.Experiences.Contracts\Scoutzo.Modules.Experiences.Contracts.csproj" />
+    <ProjectReference Include="..\..\Catalog\Scoutzo.Modules.Catalog.Contracts\Scoutzo.Modules.Catalog.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scoutzo.Api.Tests" />
+  </ItemGroup>
+</Project>

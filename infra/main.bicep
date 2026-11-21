@@ -1,4 +1,4 @@
-// Quest on Azure (Central India by default).
+// Scoutzo on Azure (Central India by default).
 //
 //   Web (Next.js, public HTTPS) ──► API (.NET, internal only) ──► Azure SQL (serverless)
 //
@@ -189,7 +189,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
           image: apiImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
           env: [
-            { name: 'ConnectionStrings__BingeRadar', secretRef: 'sql-connection-string' }
+            { name: 'ConnectionStrings__Scoutzo', secretRef: 'sql-connection-string' }
             { name: 'Tmdb__ReadAccessToken', secretRef: 'tmdb-token' }
             { name: 'GooglePlaces__ApiKey', secretRef: 'google-places-key' }
             { name: 'Admin__ApiKey', secretRef: 'admin-api-key' }
@@ -235,7 +235,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
           name: 'web'
           image: webImage
           resources: { cpu: json('0.5'), memory: '1Gi' }
-          env: [{ name: 'BINGERADAR_API_URL', value: 'http://${names.api}' }]
+          env: [{ name: 'SCOUTZO_API_URL', value: 'http://${names.api}' }]
         }
       ]
       scale: { minReplicas: 0, maxReplicas: 3 }

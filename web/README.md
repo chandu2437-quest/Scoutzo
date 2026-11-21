@@ -1,12 +1,12 @@
-# Quest web
+# Scoutzo web
 
-Next.js frontend for Quest (the codebase and API projects are still named BingeRadar). Project-wide context and rules live in the repository's root `AGENTS.md`.
+Next.js frontend for Scoutzo. Project-wide context and rules live in the repository's root `AGENTS.md`.
 
 ## Run locally
 
 ```bash
 # 1. Start the API (from the repo root)
-dotnet run --project src/Host/BingeRadar.Api     # http://localhost:5080
+dotnet run --project src/Host/Scoutzo.Api     # http://localhost:5080
 
 # 2. Start the web app
 cd web

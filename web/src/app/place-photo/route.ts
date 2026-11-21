@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const baseUrl = process.env.BINGERADAR_API_URL ?? "http://localhost:5080";
+const baseUrl = process.env.SCOUTZO_API_URL ?? "http://localhost:5080";
 const photoName = /^places\/[A-Za-z0-9_-]{1,300}\/photos\/[A-Za-z0-9_-]{1,1000}$/;
 
 /**

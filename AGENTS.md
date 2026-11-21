@@ -1,4 +1,4 @@
-# BingeRadar: project context for AI coding assistants
+# Scoutzo: project context for AI coding assistants
 
 Read this whole file before making changes. It records the product, the decisions already made,
 the architecture rules, the current state and the spec for the next step.
@@ -7,9 +7,12 @@ the architecture rules, the current state and the spec for the next step.
 
 ## 1. Product
 
-**Product name: Quest** (shown in the UI). The codebase, projects and namespaces keep the working name `BingeRadar`.
+**Product name: Scoutzo** (shown in the UI; domain `scoutzo.app`). Projects, namespaces and folders use `Scoutzo` too
+(renamed from the working names Quest/BingeRadar on 2026-11-21). Kept on purpose: the Azure resource names (`quest-rg`,
+`quest-web`, `quest-api`, ...; Azure can't rename them), the editorial provider id `"quest"` and the `quest-experience:` seed-id
+prefix (stored data and stable idea ids), the local Docker volume `bingeradar_sqlserver-data`. The GitHub repo is `chandu2437-quest/Scoutzo`.
 
-**Direction (2026-11):** Quest is growing from movie/series discovery into an **experience discovery & planning platform**
+**Direction (2026-11):** Scoutzo is growing from movie/series discovery into an **experience discovery & planning platform**
 ("Make your free time count": after work, weekends, movie night, date night, stay in, vacations). The **plan v3** spec,
 merged with this codebase (module mapping, data model, endpoints, scoring, sprints, open decisions), is in
 `docs/experience-platform.md`; build it inside this modular monolith (new modules via `scripts/new-module.sh`), not as a
@@ -23,7 +26,7 @@ item from the plan's IANA zone; DST gaps rejected; owner-only, 404 otherwise; `P
 title pages, `/plans` (Upcoming/Drafts/Past) and `/plans/[id]` editor, home "Your plans". Next: Sprint 4 (sharing + reminders + Worker).
 **Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
 
-BingeRadar is a global discovery platform for movies and series. It helps users find:
+Scoutzo is a global discovery platform for movies and series. It helps users find:
 
 - what to watch (search, recommendations, natural-language "AI" search),
 - where it is streaming **in their country** (subscription / rent / buy / free, with links),
@@ -69,16 +72,16 @@ newsletter sponsorships.
 ```
 src/
 ├── BuildingBlocks/
-│   ├── BingeRadar.SharedKernel      tiny shared types (IIntegrationEvent, PagedResult). No dependencies.
-│   └── BingeRadar.BuildingBlocks    plumbing: IModule system; later outbox, persistence helpers, admin auth
+│   ├── Scoutzo.SharedKernel      tiny shared types (IIntegrationEvent, PagedResult). No dependencies.
+│   └── Scoutzo.BuildingBlocks    plumbing: IModule system; later outbox, persistence helpers, admin auth
 ├── Host/
-│   └── BingeRadar.Api               wires modules together. NO business logic here.
+│   └── Scoutzo.Api               wires modules together. NO business logic here.
 └── Modules/<Name>/
-    ├── BingeRadar.Modules.<Name>.Contracts   PUBLIC: interfaces, DTOs, integration events for other modules
-    └── BingeRadar.Modules.<Name>             PRIVATE: Domain/ Application/ Infrastructure/ Endpoints/
+    ├── Scoutzo.Modules.<Name>.Contracts   PUBLIC: interfaces, DTOs, integration events for other modules
+    └── Scoutzo.Modules.<Name>             PRIVATE: Domain/ Application/ Infrastructure/ Endpoints/
 tests/
-├── BingeRadar.ArchitectureTests     enforces the rules below
-└── BingeRadar.Api.Tests             WebApplicationFactory integration tests, one per endpoint
+├── Scoutzo.ArchitectureTests     enforces the rules below
+└── Scoutzo.Api.Tests             WebApplicationFactory integration tests, one per endpoint
 scripts/
 └── new-module.sh                    creates a module from the template and registers it
 web/                                 Next.js frontend (see "Frontend" below)
@@ -101,9 +104,9 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Notifications | `notifications` | Alert rules and delivery |
 
 Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
-A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
+A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
 
-### Rules (enforced by tests/BingeRadar.ArchitectureTests; the build must stay green)
+### Rules (enforced by tests/Scoutzo.ArchitectureTests; the build must stay green)
 
 1. A module may reference another module's **Contracts** project, **never** its implementation project.
 2. Contracts projects depend only on SharedKernel and other Contracts. No EF Core, no ASP.NET, no logic.
@@ -122,19 +125,19 @@ A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
   from `/openapi/v1.json`. Commit the generated file so builds don't need the API. If a contract changes, regenerate,
   and let the type errors show what to fix.
 - All API calls happen **on the server** (`src/lib/api/*`, marked `server-only`), cached with `"use cache"` + `cacheLife`.
-  `BINGERADAR_API_URL` (default `http://localhost:5080`) configures the base URL; see `web/.env.example`.
+  `SCOUTZO_API_URL` (default `http://localhost:5080`) configures the base URL; see `web/.env.example`.
 - Request-time data (`searchParams`, `params`) is read **inside `<Suspense>`**, so every route keeps a static shell
   and `next build` never needs the API.
 - **Data rules apply to the UI too:** never show invented availability, providers or dates. Features whose
   backend module isn't built yet render a `ComingSoon` placeholder.
-- **Viewer location** (`src/lib/location.ts`): a `quest-location` cookie (country, state, city, language; never coordinates),
+- **Viewer location** (`src/lib/location.ts`): a `scoutzo-location` cookie (country, state, city, language; never coordinates),
   set from the header's 📍 picker (browser GPS → BigDataCloud client-side reverse geocoding, or a manual choice); otherwise
   guessed from `Accept-Language`, then the first market. The state picks the language shown first (`src/lib/region-language.ts`:
   Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
   first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
   because no per-location trending data exists.
 - **Home vs Movies** (owner's decision, 2026-11-20): `/` is occasion-first: occasion cards, a "right now" ideas row chosen by the
-  viewer's local day/time (`src/lib/local-time.ts`; the browser sends only its IANA zone in the `quest-tz` cookie, otherwise a
+  viewer's local day/time (`src/lib/local-time.ts`; the browser sends only its IANA zone in the `scoutzo-tz` cookie, otherwise a
   labelled per-country guess), "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital
   release dates, not a per-service ranking) and one "In theatres" row. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
   `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
@@ -160,7 +163,7 @@ A second host, `src/Host/BingeRadar.Worker`, will run reminders and slow syncs.
 - **Idea and occasion photos** come from Unsplash via its official API (`scripts/photos/fetch-photos.mjs`: `search` builds a
   contact sheet, a human/agent picks in `scripts/photos/choices.json`, `apply` records credits in `web/src/lib/photo-credits.json`
   and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
-  loader; never re-host), credit photographer + Unsplash with `utm_source=quest&utm_medium=referral` links (idea page, footer),
+  loader; never re-host), credit photographer + Unsplash with `utm_source=scoutzo&utm_medium=referral` links (idea page, footer),
   skip Unsplash+ photos. Key: user-secrets `Unsplash:AccessKey`. Demo keys allow 50 requests/hour.
 - **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
   (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
@@ -207,13 +210,13 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 - NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
 - Create new modules only with `scripts/new-module.sh <PascalName> "<purpose>"` (run it from Git Bash on Windows).
 - Secrets (TMDB token, Anthropic key, connection strings) go in user-secrets or environment variables, never in git.
-- **Auth & security** (do not weaken): ASP.NET Core Identity with the HTTP-only, SameSite=Lax `quest.auth` cookie;
+- **Auth & security** (do not weaken): ASP.NET Core Identity with the HTTP-only, SameSite=Lax `scoutzo.auth` cookie;
   personal endpoints use `.RequireAuthorization()` and `ICurrentUser.RequiredUserId`, and every query filters by that
-  user id (another user's data is a 404). Every state-changing `/api` request needs header `X-Quest-Csrf: 1`
+  user id (another user's data is a 404). Every state-changing `/api` request needs header `X-Scoutzo-Csrf: 1`
   (`CsrfHeaderMiddleware`). Auth endpoints are rate limited (`RateLimitPolicies.Auth`). The browser talks only to the
   Next.js app, which forwards the cookie server-side (`web/src/lib/api/session.ts`); personal data is never put in
   `"use cache"`. Per-user limits (e.g. `Collections:Limits`) are the hook for a future paid tier.
-- Database tests (`tests/BingeRadar.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
+- Database tests (`tests/Scoutzo.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
 
 - **Deployment:** `docs/deployment.md`. Merging to `main` → CI → `deploy.yml` builds images in ACR and rolls out
   `quest-api` then `quest-web`. Infra is `infra/main.bicep`; one-time setup `scripts/azure/provision.sh`; catalog load
@@ -224,13 +227,13 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 ```bash
 dotnet build
 dotnet test
-dotnet run --project src/Host/BingeRadar.Api      # http://localhost:5080/health, /openapi/v1.json
+dotnet run --project src/Host/Scoutzo.Api      # http://localhost:5080/health, /openapi/v1.json
 
 # Local database + real data (needs OrbStack or Docker Desktop)
 scripts/dev-setup.sh                 # once: .env SA password + user-secrets (connection string, admin key)
 docker compose up -d                 # SQL Server 2025 on localhost:1433; the API applies migrations on startup
 scripts/import-starter-catalog.sh    # popular te/hi/ta/ml/ko/en titles from TMDB (needs Tmdb:ReadAccessToken)
-dotnet ef migrations add <Name> -p src/Modules/Catalog/BingeRadar.Modules.Catalog -s src/Host/BingeRadar.Api -o Infrastructure/Migrations
+dotnet ef migrations add <Name> -p src/Modules/Catalog/Scoutzo.Modules.Catalog -s src/Host/Scoutzo.Api -o Infrastructure/Migrations
 
 cd web
 npm install
@@ -326,7 +329,7 @@ Per module:
 ### Layer 2 done when
 
 - All endpoints above appear in `/openapi/v1.json` with correct schemas.
-- An integration test project (`tests/BingeRadar.Api.Tests`, `WebApplicationFactory<Program>`) calls each endpoint once and checks status code and shape.
+- An integration test project (`tests/Scoutzo.Api.Tests`, `WebApplicationFactory<Program>`) calls each endpoint once and checks status code and shape.
 - `dotnet build` and `dotnet test` are green (architecture tests included).
 - Then **stop for review** before layer 3.
 

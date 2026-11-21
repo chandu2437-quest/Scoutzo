@@ -7,12 +7,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-API_URL="${BINGERADAR_API_URL:-http://localhost:5080}"
+API_URL="${SCOUTZO_API_URL:-http://localhost:5080}"
 PAGES="${1:-2}"
 LANGUAGES=(te hi ta ml ko en)
 
-KEY="${BINGERADAR_ADMIN_KEY:-$(dotnet user-secrets list --project "$ROOT/src/Host/BingeRadar.Api" | sed -n 's/^Admin:ApiKey = //p')}"
-[[ -n "$KEY" ]] || { echo "No admin key: run scripts/dev-setup.sh or set BINGERADAR_ADMIN_KEY." >&2; exit 1; }
+KEY="${SCOUTZO_ADMIN_KEY:-$(dotnet user-secrets list --project "$ROOT/src/Host/Scoutzo.Api" | sed -n 's/^Admin:ApiKey = //p')}"
+[[ -n "$KEY" ]] || { echo "No admin key: run scripts/dev-setup.sh or set SCOUTZO_ADMIN_KEY." >&2; exit 1; }
 
 MARKETS=(IN US)
 

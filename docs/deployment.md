@@ -1,4 +1,4 @@
-# Deploying Quest to Azure
+# Deploying Scoutzo to Azure
 
 Region: **Central India** (`centralindia`). Resource group: `quest-rg`.
 
@@ -14,7 +14,7 @@ Browser ──HTTPS──► quest-web (Container App, public)  ──http──
 | Piece | Azure resource | Notes |
 |---|---|---|
 | Web app | Container App `quest-web` (public HTTPS) | Next.js standalone server (`web/Dockerfile`), scales 0–3 |
-| API | Container App `quest-api` (**internal** ingress) | .NET 10 (`src/Host/BingeRadar.Api/Dockerfile`), scales 0–2; only the web app can call it |
+| API | Container App `quest-api` (**internal** ingress) | .NET 10 (`src/Host/Scoutzo.Api/Dockerfile`), scales 0–2; only the web app can call it |
 | Database | Azure SQL Database, serverless `GP_S_Gen5`, free offer | Pauses after 60 min idle; migrations run when the API starts |
 | Secrets | Key Vault (RBAC) | `sql-connection-string`, `tmdb-token`, `google-places-key`, `admin-api-key`, `sql-admin-password` |
 | Images | Azure Container Registry (Basic) | Tagged with the commit SHA |
@@ -59,5 +59,11 @@ The workflow reads these repository **variables** (not secrets), set by `provisi
 - **Admin endpoints** (TMDB imports) are only reachable inside the environment; use `seed-catalog.sh` for imports.
 - **Costs:** set a budget alert on the resource group. Use the Azure SQL free offer while it fits, and Container Apps'
   monthly free grant. Google Places calls are billed by Google separately.
-- **Custom domain (later):** add it to `quest-web` with a free managed certificate:
-  `az containerapp hostname add` + `az containerapp hostname bind --environment quest-env --validation-method CNAME`.
+- **Domain:** `scoutzo.app` and `www.scoutzo.app` (DNS at Cloudflare) point to `quest-web` with free Azure managed
+  certificates (renewed automatically). Records: `A @ → <environment static IP>`, `CNAME www → <quest-web FQDN>`, and
+  `TXT asuid` / `TXT asuid.www` = the app's `customDomainVerificationId`. Keep the Cloudflare proxy off ("DNS only")
+  while a certificate is issued or renewed; if you turn it on later, use SSL mode "Full (strict)". `.app` domains are
+  HTTPS-only. Bound with `az containerapp hostname add` + `hostname bind --environment quest-env`
+  (`--validation-method HTTP` for the root, `CNAME` for www).
+- **App settings** (env vars) are set by `infra/main.bicep` on first provisioning and re-applied by the deploy workflow
+  with each new image, so a renamed setting ships together with the code that reads it.

@@ -1,4 +1,4 @@
-# The Quest web app (Next.js standalone server). Build from web/:
+# The Scoutzo web app (Next.js standalone server). Build from web/:
 #   docker build web
 FROM node:24-alpine AS deps
 WORKDIR /app
@@ -25,5 +25,5 @@ COPY --from=build --chown=app:app /app/.next/static ./.next/static
 COPY --from=build --chown=app:app /app/public ./public
 USER app
 EXPOSE 3000
-# BINGERADAR_API_URL is set at run time (the API's internal address).
+# SCOUTZO_API_URL is set at run time (the API's internal address).
 CMD ["node", "server.js"]

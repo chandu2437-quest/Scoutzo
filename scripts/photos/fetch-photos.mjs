@@ -29,13 +29,13 @@ const creditsFile = join(root, "web", "src", "lib", "photo-credits.json");
 function accessKey() {
   if (process.env.UNSPLASH_ACCESS_KEY) return process.env.UNSPLASH_ACCESS_KEY.trim();
   try {
-    const out = execFileSync("dotnet", ["user-secrets", "list", "--project", join(root, "src", "Host", "BingeRadar.Api")], { encoding: "utf8" });
+    const out = execFileSync("dotnet", ["user-secrets", "list", "--project", join(root, "src", "Host", "Scoutzo.Api")], { encoding: "utf8" });
     const line = out.split("\n").find((l) => l.startsWith("Unsplash:AccessKey = "));
     if (line) return line.slice("Unsplash:AccessKey = ".length).trim();
   } catch {
     // fall through
   }
-  console.error('No Unsplash key. Set UNSPLASH_ACCESS_KEY, or: dotnet user-secrets set "Unsplash:AccessKey" "<key>" --project src/Host/BingeRadar.Api');
+  console.error('No Unsplash key. Set UNSPLASH_ACCESS_KEY, or: dotnet user-secrets set "Unsplash:AccessKey" "<key>" --project src/Host/Scoutzo.Api');
   process.exit(1);
 }
 
@@ -92,9 +92,9 @@ async function search(onlyKeys) {
 
 /** Experience ids by slug, from the running API, so the UI can find a photo from a saved item's id too. */
 async function experienceIds() {
-  const base = process.env.BINGERADAR_API_URL ?? "http://localhost:5080";
+  const base = process.env.SCOUTZO_API_URL ?? "http://localhost:5080";
   const response = await fetch(`${base}/api/experiences?pageSize=100`);
-  if (!response.ok) throw new Error(`API ${response.status}: start the API (dotnet run --project src/Host/BingeRadar.Api) first.`);
+  if (!response.ok) throw new Error(`API ${response.status}: start the API (dotnet run --project src/Host/Scoutzo.Api) first.`);
   return Object.fromEntries((await response.json()).items.map((e) => [e.slug, e.id]));
 }
 

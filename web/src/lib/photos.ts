@@ -34,7 +34,7 @@ export function experiencePhoto({ id, slug }: { id: string; slug?: string }): Ph
 
 /** Unsplash asks for these on every link back to it. */
 export function withReferral(url: string): string {
-  return `${url}${url.includes("?") ? "&" : "?"}utm_source=quest&utm_medium=referral`;
+  return `${url}${url.includes("?") ? "&" : "?"}utm_source=scoutzo&utm_medium=referral`;
 }
 
 /** Unsplash's home page, for the general credit. */

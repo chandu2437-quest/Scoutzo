@@ -48,7 +48,7 @@ export function AuthForm({ mode, next }: { mode: "signin" | "register"; next: st
       </button>
 
       <p className="text-center text-sm text-muted">
-        {isRegister ? "Already have an account? " : "New to Quest? "}
+        {isRegister ? "Already have an account? " : "New to Scoutzo? "}
         <Link href={`${isRegister ? "/login" : "/register"}?next=${encodeURIComponent(next)}`} className="text-fg underline hover:text-accent">
           {isRegister ? "Sign in" : "Create an account"}
         </Link>

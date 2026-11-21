@@ -13,7 +13,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Quest", template: "%s · Quest" },
+  title: { default: "Scoutzo", template: "%s · Scoutzo" },
   description: "Make your free time count: ideas for tonight, weekends, movie nights, dates and trips, and what to watch in your country.",
 };
 
@@ -24,9 +24,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
           {/* One row: logo, Movies, location + search, menu. The movie filters live on /movies. */}
           <div className="mx-auto flex h-14 max-w-7xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">
-            <Link href="/" className="flex h-14 shrink-0 items-center gap-2 font-semibold tracking-tight" aria-label="Quest home">
+            <Link href="/" className="flex h-14 shrink-0 items-center gap-2 font-semibold tracking-tight" aria-label="Scoutzo home">
               <LogoMark className="size-7 text-accent" />
-              <span className="hidden sm:inline">Quest</span>
+              <span className="hidden sm:inline">Scoutzo</span>
             </Link>
             <nav aria-label="Sections" className="flex shrink-0 items-center">
               <Link href="/movies" className="rounded-full px-2.5 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:px-3">
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
         <footer className="space-y-1 border-t border-border px-4 py-6 text-center text-xs text-muted">
-          <p>Quest · preview</p>
+          <p>Scoutzo · preview</p>
           <p>
             Title data and images from{" "}
             <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" className="underline hover:text-fg">

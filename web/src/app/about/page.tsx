@@ -4,7 +4,7 @@ import { LogoMark } from "@/components/logo";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "Quest helps you discover your next favourite story and where it's streaming in your country.",
+  description: "Scoutzo helps you discover your next favourite story and where it's streaming in your country.",
 };
 
 const available = [
@@ -25,7 +25,7 @@ const available = [
 const comingSoon = [
   {
     title: "Where to watch, in your country",
-    body: "Which streaming services carry a title in the US or India, and whether it's included in a subscription, free with ads, or to rent or buy. What's available in India isn't always available in the US, so Quest keeps the two apart.",
+    body: "Which streaming services carry a title in the US or India, and whether it's included in a subscription, free with ads, or to rent or buy. What's available in India isn't always available in the US, so Scoutzo keeps the two apart.",
   },
   {
     title: "Arriving and leaving",
@@ -50,9 +50,9 @@ export default function AboutPage() {
     <article className="mx-auto max-w-3xl space-y-12">
       <header className="space-y-4">
         <LogoMark className="size-12 text-accent" />
-        <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">About Quest</h1>
+        <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">About Scoutzo</h1>
         <p className="text-lg text-muted">
-          Quest helps you discover your next favourite story, and shows where you can watch it in your country. It brings movies and
+          Scoutzo helps you discover your next favourite story, and shows where you can watch it in your country. It brings movies and
           series from many languages into one place, so you spend less time searching across apps and more time watching.
         </p>
       </header>
@@ -70,16 +70,16 @@ export default function AboutPage() {
 
       <Section title="Information you can trust">
         <ul className="list-disc space-y-2 pl-5 text-fg/90">
-          <li>Streaming availability and release dates come only from licensed data providers. Quest never guesses them.</li>
+          <li>Streaming availability and release dates come only from licensed data providers. Scoutzo never guesses them.</li>
           <li>Every availability record shows its source and when it was last checked.</li>
-          <li>Dates a provider published are kept apart from dates Quest first noticed, and confirmed leaving dates from estimates.</li>
-          <li>Where Quest has no verified information, it says so instead of showing something that might be wrong.</li>
+          <li>Dates a provider published are kept apart from dates Scoutzo first noticed, and confirmed leaving dates from estimates.</li>
+          <li>Where Scoutzo has no verified information, it says so instead of showing something that might be wrong.</li>
         </ul>
       </Section>
 
       <Section title="Where we are">
         <p className="text-fg/90">
-          Quest is starting in the <strong>United States</strong> and <strong>India</strong>, with more countries to follow.
+          Scoutzo is starting in the <strong>United States</strong> and <strong>India</strong>, with more countries to follow.
           This is an early preview: features are being added step by step, and your feedback shapes what comes next.
         </p>
       </Section>

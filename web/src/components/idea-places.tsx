@@ -1283,7 +1283,7 @@ function Combinations({
           {movie && (
             <p className="text-xs text-muted">
               Whether {movie.title} is playing at a particular cinema isn&apos;t
-              confirmed: Quest has no showtime feed yet, so check the
+              confirmed: Scoutzo has no showtime feed yet, so check the
               cinema&apos;s site.
             </p>
           )}

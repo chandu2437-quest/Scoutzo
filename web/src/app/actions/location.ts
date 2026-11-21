@@ -11,7 +11,7 @@ export async function saveLocation(input: SavedLocation): Promise<SaveLocationRe
   const markets = await getMarkets();
   const market = markets.find((m) => m.country === input.country?.toUpperCase());
   if (!market) {
-    return { ok: false, error: "Quest isn't available in that country yet." };
+    return { ok: false, error: "Scoutzo isn't available in that country yet." };
   }
   if (!market.languages.includes(input.language)) {
     return { ok: false, error: "That language isn't available for this country." };

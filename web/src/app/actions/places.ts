@@ -76,7 +76,7 @@ export type NowShowing = { id: string; title: string; language: string; releaseD
 
 /**
  * Movies released in cinemas in the viewer's country in the last six weeks (real per-country release dates), their
- * language first. Not a per-cinema listing: Quest has no showtime feed yet.
+ * language first. Not a per-cinema listing: Scoutzo has no showtime feed yet.
  */
 export async function getNowShowing(): Promise<NowShowing[]> {
   const location = await getViewerLocation();

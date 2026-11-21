@@ -12,8 +12,8 @@ import { ApiError, type Schemas, type ValidationProblem } from "./client";
  * cached across requests: it is personal data.
  */
 
-export const authCookie = "quest.auth";
-const baseUrl = process.env.BINGERADAR_API_URL ?? "http://localhost:5080";
+export const authCookie = "scoutzo.auth";
+const baseUrl = process.env.SCOUTZO_API_URL ?? "http://localhost:5080";
 
 export type Me = Schemas["MeResponse"];
 
@@ -31,7 +31,7 @@ export async function sessionFetch<T>(path: string, init: { method?: string; bod
       Accept: "application/json",
       ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Cookie: `${authCookie}=${token}` } : {}),
-      ...(method !== "GET" ? { "X-Quest-Csrf": "1" } : {}),
+      ...(method !== "GET" ? { "X-Scoutzo-Csrf": "1" } : {}),
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });

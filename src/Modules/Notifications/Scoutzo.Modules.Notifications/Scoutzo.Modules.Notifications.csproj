@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Scoutzo.Modules.Notifications.Contracts\Scoutzo.Modules.Notifications.Contracts.csproj" />
+  </ItemGroup>
+</Project>

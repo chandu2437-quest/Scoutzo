@@ -44,7 +44,7 @@ export async function detectLocation(markets: MarketInfo[]): Promise<DetectResul
 
   const market = markets.find((m) => m.country === place.countryCode?.toUpperCase());
   if (!market) {
-    return { ok: false, error: `Quest isn't available in ${place.countryName ?? "your country"} yet. Choose a country below.` };
+    return { ok: false, error: `Scoutzo isn't available in ${place.countryName ?? "your country"} yet. Choose a country below.` };
   }
 
   const region = place.principalSubdivisionCode?.split("-")[1];
