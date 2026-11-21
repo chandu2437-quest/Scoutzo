@@ -6,7 +6,7 @@ import { apiGet, type Schemas } from "./client";
 export type ItemAvailability = Schemas["ItemAvailability"];
 export type Offer = Schemas["Offer"];
 export type AccessType = Schemas["AccessType"];
-export type Provider = Schemas["ProviderDto"];
+export type Provider = Schemas["Provider"];
 export type AvailabilityChange = Schemas["AvailabilityChange"];
 export type AvailabilityChangeType = Schemas["AvailabilityChangeType"];
 export type PagedAvailabilityChanges = Schemas["PagedResultOfAvailabilityChange"];

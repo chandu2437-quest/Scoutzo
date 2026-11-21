@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Users.Endpoints.Dtos;
+using Scoutzo.Modules.Users.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Users.Endpoints;
 
@@ -33,13 +35,13 @@ internal static class RecentSearchesEndpoints
         return endpoints;
     }
 
-    private static async Task<Ok<RecentSearchesResponse>> List(ICurrentUser current, RecentSearchesManager searches, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await searches.ListAsync(current.RequiredUserId, cancellationToken));
+    private static async Task<Ok<RecentSearchesResponseDto>> List(ICurrentUser current, RecentSearchesManager searches, CancellationToken cancellationToken) =>
+        TypedResults.Ok((await searches.ListAsync(current.RequiredUserId, cancellationToken)).ToDto());
 
     private static async Task<Results<NoContent, ValidationProblem>> Record(
-        RecordSearchRequest request, ICurrentUser current, RecentSearchesManager searches, CancellationToken cancellationToken)
+        RecordSearchRequestDto request, ICurrentUser current, RecentSearchesManager searches, CancellationToken cancellationToken)
     {
-        var errors = await searches.RecordFromRequestAsync(current.RequiredUserId, request, cancellationToken);
+        var errors = await searches.RecordFromRequestAsync(current.RequiredUserId, request.ToModel(), cancellationToken);
         return errors.Count > 0 ? TypedResults.ValidationProblem(errors) : TypedResults.NoContent();
     }
 

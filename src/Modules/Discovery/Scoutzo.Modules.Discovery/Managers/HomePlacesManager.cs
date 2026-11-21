@@ -29,28 +29,6 @@ internal sealed class HomePlacesManager(
     /// <summary>Recent searches count for this long.</summary>
     private static readonly TimeSpan RecentWindow = TimeSpan.FromDays(14);
 
-    /// <summary>Kinds of places to do things, the hours they suit (local, end exclusive, may pass midnight) and a heading noun.</summary>
-    private static readonly IReadOnlyList<(string Category, string Phrase, string Noun, int From, int To)> Activities =
-    [
-        ("outdoors", "park", "Parks", 6, 19),
-        ("culture", "museum", "Museums and galleries", 10, 18),
-        ("games", "bowling alley", "Games and bowling", 11, 23),
-        ("social", "board game cafe", "Board game cafés", 11, 23),
-        ("active", "sports complex", "Sports and fitness", 6, 21),
-        ("creative", "art workshop", "Art and craft workshops", 10, 20),
-        ("wellness", "spa", "Spas and wellness", 9, 21),
-        ("learning", "workshop", "Workshops and classes", 9, 20),
-        ("music", "live music venue", "Live music", 18, 24),
-        ("movies", "movie theater", "Cinemas", 10, 24),
-        ("nightlife", "lounge bar", "Nightlife", 19, 2),
-    ];
-
-    /// <summary>When nothing personal fits: what suits each part of the day.</summary>
-    private static readonly string[] DefaultMorning = ["outdoors", "active"];
-    private static readonly string[] DefaultDay = ["culture", "games", "outdoors"];
-    private static readonly string[] DefaultEvening = ["games", "movies", "music"];
-    private static readonly string[] DefaultLate = ["movies", "nightlife"];
-
     public Dictionary<string, string[]> Validate(HomePlacesRequest request)
     {
         var errors = new Dictionary<string, string[]>();
@@ -143,9 +121,15 @@ internal sealed class HomePlacesManager(
             .OrderBy(x => x.Place.DistanceMeters ?? int.MaxValue).ThenBy(x => x.Index)
             .Select(x => x.Place)
             .ToList();
+        // Picked for the viewer: nearest first. Otherwise the best rated of what's nearby leads (the heading says "Top rated").
+        var tag = search.Personal ? "For you" : "Top rated";
+        if (!search.Personal)
+        {
+            results = [.. results.OrderByDescending(p => p.Place.Rating ?? 0)];
+        }
 
         return new HomePlacesResponse(true, provider.ProviderName, title, search.Phrase, near, results, reasons,
-            results.Count == 0 ? "Nothing found nearby right now." : null);
+            results.Count == 0 ? "Nothing found nearby right now." : null, tag);
     }
 
     /// <summary>Somewhere to eat for the hour; restaurant meals take the cuisine when there is one.</summary>
@@ -162,7 +146,7 @@ internal sealed class HomePlacesManager(
 
         if (cuisine is { } c && CuisineSearch.Applies(phrase))
         {
-            return new HomeSearch($"{c.Cuisine.Name} {noun}", CuisineSearch.Apply(phrase, c.Cuisine), c.Reason);
+            return new HomeSearch($"{c.Cuisine.Name} {noun}", CuisineSearch.Apply(phrase, c.Cuisine), c.Reason, Personal: true);
         }
 
         return new HomeSearch(noun, phrase, reason);
@@ -173,22 +157,14 @@ internal sealed class HomePlacesManager(
     {
         foreach (var (category, reason) in personal)
         {
-            if (Activities.FirstOrDefault(a => a.Category == category && Suits(a, hour)) is { Phrase: not null } fit)
+            if (ActivityKinds.Find(category) is { } kind && kind.Suits(hour))
             {
-                return new HomeSearch(fit.Noun, fit.Phrase, reason);
+                return new HomeSearch(kind.Name, kind.Phrase, reason, Personal: true);
             }
         }
 
-        var defaults = hour switch
-        {
-            >= 6 and < 10 => DefaultMorning,
-            >= 10 and < 17 => DefaultDay,
-            >= 17 and < 22 => DefaultEvening,
-            _ => DefaultLate,
-        };
-        var pick = defaults.Select(c => Activities.First(a => a.Category == c)).FirstOrDefault(a => Suits(a, hour));
-        pick = pick.Phrase is null ? Activities.First(a => a.Category == "movies") : pick;
-        return new HomeSearch(pick.Noun, pick.Phrase, "A good fit for this time of day.");
+        var pick = ActivityKinds.DefaultFor(hour);
+        return new HomeSearch(pick.Name, pick.Phrase, "A good fit for this time of day.");
     }
 
     private async Task<HomeSearch> ActivityForAsync(int hour, Signals signals, ExperienceVocabulary vocabulary, CancellationToken ct)
@@ -240,9 +216,6 @@ internal sealed class HomePlacesManager(
             saved?.Cuisines ?? [],
             saved?.Interests ?? []);
     }
-
-    private static bool Suits((string Category, string Phrase, string Noun, int From, int To) activity, int hour) =>
-        activity.From < activity.To ? hour >= activity.From && hour < activity.To : hour >= activity.From || hour < activity.To;
 
     private static string Capitalise(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 

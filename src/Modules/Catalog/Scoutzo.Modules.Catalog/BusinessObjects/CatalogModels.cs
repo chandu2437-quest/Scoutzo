@@ -55,8 +55,8 @@ public sealed record CatalogItemDetails(
     IReadOnlyList<CatalogItemTerm> Terms,
     JsonObject? Attributes);
 
-public sealed record ContentKindDto(string Code, string DisplayName);
+public sealed record ContentKindItem(string Code, string DisplayName);
 
-public sealed record VocabularyDto(string Code, string DisplayName, string Description);
+public sealed record VocabularyItem(string Code, string DisplayName, string Description);
 
-public sealed record TaxonomyTermDto(string Code, string DisplayName);
+public sealed record TaxonomyTermItem(string Code, string DisplayName);

@@ -34,9 +34,11 @@ public class HomePlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoA
         Assert.Equal("lunch South Indian restaurant", lunch.Phrase);
         Assert.Equal("South Indian lunch", lunch.Noun);
         Assert.Equal("You recently looked for South Indian.", lunch.Reason);
+        Assert.True(lunch.Personal); // headed "For you"
 
         var breakfast = HomePlacesManager.FoodFor(8, (SouthIndian, "x"));
         Assert.Equal("breakfast", breakfast.Phrase);
+        Assert.False(breakfast.Personal); // the cuisine didn't apply: "Top rated"
     }
 
     [Fact]
@@ -80,6 +82,10 @@ public class HomePlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoA
         Assert.Null(fake.Last.City);
         Assert.Contains(near.GetProperty("reasons").EnumerateArray(), r => r.GetString()!.Length > 0);
         Assert.Equal(JsonValueKind.Number, near.GetProperty("places")[0].GetProperty("distanceMeters").ValueKind);
+        // Signed out, nothing personal: the heading's tag is "Top rated", and the best rated nearby leads.
+        Assert.Equal("Top rated", near.GetProperty("tag").GetString());
+        var ratings = near.GetProperty("places").EnumerateArray().Select(p => p.GetProperty("place").GetProperty("rating").GetDouble()).ToList();
+        Assert.Equal(ratings.OrderByDescending(r => r), ratings);
 
         // No time zone from the browser: a per-country guess, and the response says so.
         var guessed = await (await client.PostAsJsonAsync("/api/discovery/home-places", new { kind = "food", country = "IN", city = "Hyderabad" }))

@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Availability.Endpoints.Dtos;
+using Scoutzo.Modules.Availability.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Availability.Endpoints;
 
@@ -35,7 +37,7 @@ internal static class AvailabilityEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<ItemAvailability>, NotFound, ValidationProblem>> GetItemAvailability(
+    private static async Task<Results<Ok<ItemAvailabilityDto>, NotFound, ValidationProblem>> GetItemAvailability(
         Guid itemId, string? country, IMarkets markets, AvailabilityManager availability, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -46,7 +48,7 @@ internal static class AvailabilityEndpoints
         }
 
         return await availability.GetItemAvailabilityAsync(itemId, market, cancellationToken) is { } result
-            ? TypedResults.Ok(result)
+            ? TypedResults.Ok(result.ToDto())
             : TypedResults.NotFound();
     }
 
@@ -60,10 +62,10 @@ internal static class AvailabilityEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        return TypedResults.Ok(await availability.GetProvidersAsync(market, cancellationToken));
+        return TypedResults.Ok<IReadOnlyList<ProviderDto>>([.. (await availability.GetProvidersAsync(market, cancellationToken)).Select(p => p.ToDto())]);
     }
 
-    private static async Task<Results<Ok<PagedResult<AvailabilityChange>>, ValidationProblem>> GetChanges(
+    private static async Task<Results<Ok<PagedResult<AvailabilityChangeDto>>, ValidationProblem>> GetChanges(
         IMarkets markets,
         AvailabilityManager availability,
         CancellationToken cancellationToken,
@@ -84,6 +86,6 @@ internal static class AvailabilityEndpoints
         }
 
         var query = new AvailabilityChangeQuery(market!, since, changeType, page, pageSize);
-        return TypedResults.Ok(await availability.GetChangesAsync(query, cancellationToken));
+        return TypedResults.Ok((await availability.GetChangesAsync(query, cancellationToken)).Map(c => c.ToDto()));
     }
 }

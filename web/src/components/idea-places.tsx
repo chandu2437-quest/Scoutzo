@@ -17,7 +17,8 @@ import {
   type PlaceExtras,
 } from "@/app/actions/places";
 import { AddToPlan } from "./add-to-plan";
-import { CrosshairIcon, MapPinIcon, SearchIcon } from "./icons";
+import { MapPinIcon } from "./icons";
+import { noPlaceFilters, PlaceToolbar, type PlaceFilters } from "./place-toolbar";
 
 export type Place = NearbyPlacesResponse["places"][number];
 type PlanOption = {
@@ -28,22 +29,10 @@ type PlanOption = {
   endDate: string | null;
 };
 type Position = { latitude: number; longitude: number };
-type Filters = {
-  openNow: boolean;
-  minRating: number | null;
-  maxPriceLevel: number | null;
-  maxDistanceMeters: number | null;
-};
+type Filters = PlaceFilters;
 
-const noFilters: Filters = {
-  openNow: false,
-  minRating: null,
-  maxPriceLevel: null,
-  maxDistanceMeters: null,
-};
-
-const chip = (on: boolean) =>
-  `h-8 rounded-full border px-3 text-xs transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
+export const chip = (on: boolean) =>
+  `h-7 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
 
 /**
  * Browser-memory cache for this visit: going back to an area or position you already searched costs no new provider
@@ -73,7 +62,6 @@ export function IdeaPlaces({
   occasion,
   country,
   city,
-  searchLabel,
   steps,
   signedIn,
   cuisines = [],
@@ -84,7 +72,6 @@ export function IdeaPlaces({
   occasion: string | null;
   country: string;
   city: string | null;
-  searchLabel: string;
   steps: { label: string; placeSearch: string; minutes: number }[];
   signedIn: boolean;
   /** Offered only for restaurant ideas; empty otherwise. */
@@ -95,11 +82,11 @@ export function IdeaPlaces({
   const [position, setPosition] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
   const [ready, setReady] = useState(false);
-  const [areaInput, setAreaInput] = useState("");
   const [area, setArea] = useState<string | null>(null);
-  const [filters, setFilters] = useState<Filters>(noFilters);
+  const [filters, setFilters] = useState<Filters>(noPlaceFilters);
   // One cuisine at a time narrows the restaurant search (a new provider search, cached like any other).
   const [cuisine, setCuisine] = useState<string | null>(null);
+  const isCombination = steps.length >= 2;
   const cuisineName = cuisines.find((c) => c.code === cuisine)?.name ?? null;
 
   const locate = useCallback(() => {
@@ -114,7 +101,6 @@ export function IdeaPlaces({
           longitude: Math.round(p.coords.longitude * 1000) / 1000,
         });
         setArea(null);
-        setAreaInput("");
       },
       () => setLocating(false),
       { maximumAge: 10 * 60 * 1000, timeout: 15_000 },
@@ -139,135 +125,21 @@ export function IdeaPlaces({
   }, [locate]);
 
   const nearMe = position !== null && area === null;
-  const where = area ?? (nearMe ? "near you" : city ? `in ${city}` : null);
-  const set = (patch: Partial<Filters>) =>
-    setFilters((f) => ({ ...f, ...patch }));
+  const where = area ? `in ${area}` : nearMe ? "near you" : city ? `in ${city}` : null;
 
   return (
     <div className="space-y-6">
-      {/* One slim toolbar: where to look, and filters. */}
-      <section
-        aria-label="Where and filters"
-        className="sticky top-14 z-10 -mx-4 space-y-2 border-b border-border bg-bg/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6"
+      <PlaceToolbar
+        country={country}
+        area={area}
+        onArea={setArea}
+        nearMe={nearMe}
+        locating={locating}
+        onLocate={locate}
+        hasPosition={position !== null}
+        filters={filters}
+        onFilters={setFilters}
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <form
-            className="flex min-w-56 flex-1 items-center gap-1.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setArea(areaInput.trim() || null);
-            }}
-          >
-            <label className="flex h-9 flex-1 items-center gap-2 rounded-lg border border-border bg-surface px-3 focus-within:border-accent">
-              <SearchIcon className="size-4 text-muted" />
-              <input
-                value={areaInput}
-                onChange={(e) => setAreaInput(e.target.value)}
-                placeholder={`Search an area, e.g. ${country === "IN" ? "Gachibowli" : "Downtown"}`}
-                maxLength={100}
-                aria-label="Area to search in"
-                className="w-full bg-transparent text-sm outline-none"
-              />
-            </label>
-            <button
-              type="submit"
-              className="h-9 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg hover:opacity-90"
-            >
-              Go
-            </button>
-          </form>
-          <button
-            type="button"
-            onClick={locate}
-            disabled={locating}
-            className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm disabled:opacity-60 ${nearMe ? "border-accent text-accent" : "border-border hover:border-accent"}`}
-          >
-            <CrosshairIcon className="size-4" />
-            {locating ? "Locating…" : "Near me"}
-          </button>
-        </div>
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          aria-label="Filters"
-        >
-          <span className="mr-1 text-xs text-muted">
-            {area ? (
-              <>
-                In <span className="font-medium text-fg">{area}</span> ·{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setArea(null);
-                    setAreaInput("");
-                  }}
-                  className="text-accent hover:underline"
-                >
-                  clear
-                </button>
-              </>
-            ) : nearMe ? (
-              "Near you (location not stored)"
-            ) : city ? (
-              `In ${city}`
-            ) : (
-              "Pick an area or use Near me"
-            )}
-          </span>
-          <button
-            type="button"
-            aria-pressed={filters.openNow}
-            onClick={() => set({ openNow: !filters.openNow })}
-            className={chip(filters.openNow)}
-          >
-            Open now
-          </button>
-          <button
-            type="button"
-            aria-pressed={filters.minRating === 4}
-            onClick={() =>
-              set({ minRating: filters.minRating === 4 ? null : 4 })
-            }
-            className={chip(filters.minRating === 4)}
-          >
-            ★ 4+
-          </button>
-          {[
-            { level: 1, name: "Inexpensive" },
-            { level: 2, name: "≤ Moderate" },
-          ].map((p) => (
-            <button
-              key={p.level}
-              type="button"
-              aria-pressed={filters.maxPriceLevel === p.level}
-              onClick={() =>
-                set({
-                  maxPriceLevel:
-                    filters.maxPriceLevel === p.level ? null : p.level,
-                })
-              }
-              className={chip(filters.maxPriceLevel === p.level)}
-            >
-              {p.name}
-            </button>
-          ))}
-          {position &&
-            [1000, 3000].map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={filters.maxDistanceMeters === m}
-                onClick={() =>
-                  set({
-                    maxDistanceMeters:
-                      filters.maxDistanceMeters === m ? null : m,
-                  })
-                }
-                className={chip(filters.maxDistanceMeters === m)}
-              >
-                ≤ {distanceLabel(m, country)}
-              </button>
-            ))}
-        </div>
         {cuisines.length > 0 && (
           <CuisinePicker
             cuisines={cuisines}
@@ -277,7 +149,7 @@ export function IdeaPlaces({
             signedIn={signedIn}
           />
         )}
-      </section>
+      </PlaceToolbar>
 
       {ready && steps.length >= 2 && (
         <Combinations
@@ -294,17 +166,30 @@ export function IdeaPlaces({
         />
       )}
 
+      {/* Combination ideas (e.g. market, then brunch): every stop's places at once, side by side on wide screens. */}
       {ready && (
-        <PlacesList
-          experienceId={experienceId}
-          country={country}
-          city={city}
-          area={area}
-          position={position}
-          filters={filters}
-          cuisine={cuisine}
-          heading={`${cuisineName ? `${cuisineName} · ` : ""}${capitalise(steps.length >= 2 ? searchLabel : "places")} ${where ?? ""}`.trim()}
-        />
+        <div
+          className={
+            isCombination ? "grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6" : "contents"
+          }
+        >
+          {(isCombination ? steps : [null]).map((s, i) => (
+            <PlacesList
+              key={s?.label ?? "places"}
+              step={s ? i : null}
+              limit={s ? 6 : null}
+              footnote={i === Math.max(steps.length, 1) - 1}
+              experienceId={experienceId}
+              country={country}
+              city={city}
+              area={area}
+              position={position}
+              filters={filters}
+              cuisine={cuisine}
+              heading={`${s ? `${i + 1}. ${s.label} · ` : ""}${cuisineName && (!s || /restaurant/i.test(s.placeSearch)) ? `${cuisineName} · ` : ""}${capitalise(s ? plural(s.placeSearch) : "places")} ${where ?? ""}`.trim()}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
@@ -314,7 +199,7 @@ export function IdeaPlaces({
  * "Any" plus the viewer's favourite cuisines as chips, and every other cuisine in a menu. Picking one searches
  * restaurants of that cuisine (one provider search per cuisine, then cached in this tab).
  */
-function CuisinePicker({
+export function CuisinePicker({
   cuisines,
   favourites,
   value,
@@ -340,10 +225,7 @@ function CuisinePicker({
   const others = cuisines.filter((c) => !favourites.includes(c.code));
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5" aria-label="Cuisine">
-      <span className="mr-1 text-xs text-muted">
-        {favouriteChoices.length > 0 ? "Your cuisines:" : "Cuisine:"}
-      </span>
+    <>
       <button
         type="button"
         aria-pressed={value === null}
@@ -364,13 +246,17 @@ function CuisinePicker({
         </button>
       ))}
       <select
-        aria-label={favouriteChoices.length > 0 ? "Other cuisines" : "Choose a cuisine"}
+        aria-label={
+          favouriteChoices.length > 0 ? "Other cuisines" : "Choose a cuisine"
+        }
         value=""
         onChange={(e) => onChange(e.target.value || null)}
-        className="h-8 rounded-full border border-border bg-surface px-3 text-xs hover:border-accent"
+        className="h-7 shrink-0 rounded-full border border-border bg-surface px-3 text-xs hover:border-accent"
       >
         <option value="">
-          {favouriteChoices.length > 0 ? "Other cuisines…" : "Choose a cuisine…"}
+          {favouriteChoices.length > 0
+            ? "Other cuisines…"
+            : "Choose a cuisine…"}
         </option>
         {others.map((c) => (
           <option key={c.code} value={c.code}>
@@ -381,12 +267,12 @@ function CuisinePicker({
       {favouriteChoices.length === 0 && (
         <Link
           href={signedIn ? "/preferences" : "/login?next=/preferences"}
-          className="text-xs text-muted underline hover:text-accent"
+          className="shrink-0 whitespace-nowrap text-xs text-muted underline hover:text-accent"
         >
           Save your favourites
         </Link>
       )}
-    </div>
+    </>
   );
 }
 
@@ -399,6 +285,9 @@ function PlacesList({
   filters,
   heading,
   cuisine,
+  step,
+  limit,
+  footnote,
 }: {
   experienceId: string;
   country: string;
@@ -408,7 +297,17 @@ function PlacesList({
   filters: Filters;
   heading: string;
   cuisine: string | null;
+  step: number | null;
+  /** Show this many at first, with "Show all" for the rest (already loaded, so no new search); null shows all. */
+  limit: number | null;
+  /** The provider's "check before you go" line; once per page. */
+  footnote: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  // Half-width columns when a combination's stops sit side by side.
+  const grid = limit
+    ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
+    : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
   // Results remember which request they answer; while they don't match the current one, we're loading.
   const requestKey = JSON.stringify([
     "places",
@@ -418,6 +317,7 @@ function PlacesList({
     area,
     position,
     cuisine,
+    step,
   ]);
   const [answer, setAnswer] = useState<{
     key: string;
@@ -435,6 +335,7 @@ function PlacesList({
         latitude: position?.latitude ?? null,
         longitude: position?.longitude ?? null,
         cuisine,
+        step,
       }),
     ).then((r) => {
       if (!cancelled) setAnswer({ key: requestKey, result: r });
@@ -442,7 +343,7 @@ function PlacesList({
     return () => {
       cancelled = true;
     };
-  }, [requestKey, experienceId, country, city, area, position, cuisine]);
+  }, [requestKey, experienceId, country, city, area, position, cuisine, step]);
 
   const loading = answer?.key !== requestKey;
   const result = loading ? null : answer!.result;
@@ -470,25 +371,27 @@ function PlacesList({
   );
 
   return (
-    <section aria-labelledby="places" className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="places" className="text-base font-semibold tracking-tight">
+    <section aria-labelledby={`places-${step ?? "all"}`} className={limit ? "min-w-0 space-y-3 rounded-2xl border border-border bg-surface-2/60 p-3 sm:p-4" : "space-y-3"}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <h2
+          id={`places-${step ?? "all"}`}
+          className="text-base font-semibold tracking-tight"
+        >
           {heading}
         </h2>
         {result?.provider && (
           <p className="text-xs text-muted">
-            {shown.length} of {result.places.length} · Results from{" "}
-            {result.provider}
+            {shown.length === result.places.length
+              ? shown.length
+              : `${shown.length} of ${result.places.length}`}{" "}
+            · {result.provider}
           </p>
         )}
       </div>
 
       {loading ? (
-        <ul
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-          aria-label="Loading places"
-        >
-          {Array.from({ length: 10 }, (_, i) => (
+        <ul className={grid} aria-label="Loading places">
+          {Array.from({ length: limit ?? 10 }, (_, i) => (
             <li key={i} className="h-60 animate-pulse rounded-xl bg-surface" />
           ))}
         </ul>
@@ -499,13 +402,26 @@ function PlacesList({
       ) : (
         <>
           {shown.length > 0 ? (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {shown.map((p) => (
-                <li key={p.place.externalId}>
-                  <PlaceCard item={p} country={country} />
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className={grid}>
+                {(limit && !expanded ? shown.slice(0, limit) : shown).map(
+                  (p) => (
+                    <li key={p.place.externalId}>
+                      <PlaceCard item={p} country={country} />
+                    </li>
+                  ),
+                )}
+              </ul>
+              {limit && !expanded && shown.length > limit && (
+                <button
+                  type="button"
+                  onClick={() => setExpanded(true)}
+                  className="text-sm font-medium text-accent hover:underline"
+                >
+                  Show all {shown.length}
+                </button>
+              )}
+            </>
           ) : (
             result.places.length > 0 && (
               <p className="text-sm text-muted">
@@ -514,20 +430,32 @@ function PlacesList({
             )
           )}
           {result.note && <p className="text-sm text-muted">{result.note}</p>}
-          <p className="text-xs text-muted">
-            Details are as reported by {result.provider ?? "the provider"};
-            check with the place before you go. Offers and weekday specials
-            aren&apos;t supplied, so they aren&apos;t shown.
-          </p>
+          {footnote && (
+            <p className="text-xs text-muted">
+              Details are as reported by {result.provider ?? "the provider"};
+              check with the place before you go. Offers and weekday specials
+              aren&apos;t supplied, so they aren&apos;t shown.
+            </p>
+          )}
         </>
       )}
     </section>
   );
 }
 
-/** A compact place card: the key facts at a glance; reviews, description, features and weekly hours under "More". */
-/** One place: a compact tile; tapping it opens the details dialog (reviews and features load on demand). */
-export function PlaceCard({ item, country }: { item: Place; country: string }) {
+/**
+ * One place; tapping it opens the details dialog (reviews and features load on demand). Looks: "tile" (grid card),
+ * "row" (one line with a thumbnail, for compact lists) and "featured" (a large photo with the name over it).
+ */
+export function PlaceCard({
+  item,
+  country,
+  variant = "tile",
+}: {
+  item: Place;
+  country: string;
+  variant?: "tile" | "row" | "featured";
+}) {
   const p = item.place;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [extras, setExtras] = useState<PlaceExtras | null | "loading" | "idle">(
@@ -577,6 +505,95 @@ export function PlaceCard({ item, country }: { item: Place; country: string }) {
     if ((e.target as HTMLElement).closest("a")) return;
     openDetails();
   };
+
+  const dialog = (
+    <PlaceDialog
+      dialogRef={dialogRef}
+      item={item}
+      country={country}
+      extras={extras}
+      today={today}
+      status={status}
+      plans={plans}
+      returnTo={returnTo}
+    />
+  );
+  const facts = [
+    p.rating !== null ? `★ ${p.rating.toFixed(1)}` : null,
+    item.distanceMeters !== null
+      ? distanceLabel(item.distanceMeters, country)
+      : null,
+    status,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const photo = p.photo
+    ? `/place-photo?name=${encodeURIComponent(p.photo.name)}`
+    : null;
+
+  if (variant === "row") {
+    return (
+      <>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={openDetails}
+          className="flex w-full items-center gap-3 rounded-lg p-1.5 text-left transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <span className="relative size-12 shrink-0 overflow-hidden rounded-md bg-surface-2">
+            {photo && (
+              <Image
+                src={photo}
+                alt=""
+                fill
+                sizes="48px"
+                className="object-cover"
+              />
+            )}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{p.name}</span>
+            <span className="block truncate text-xs text-muted">
+              {[facts, p.category].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+        </button>
+        {dialog}
+      </>
+    );
+  }
+
+  if (variant === "featured") {
+    return (
+      <>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={openDetails}
+          className="group relative block aspect-[16/9] max-h-72 w-full overflow-hidden rounded-xl bg-surface-2 text-left xl:aspect-[2/1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          {photo && (
+            <Image
+              src={photo}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 400px, 90vw"
+              className="object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+            />
+          )}
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-3 pt-10 text-white">
+            <span className="block truncate text-base font-semibold">
+              {p.name}
+            </span>
+            <span className="block truncate text-xs text-white/85">
+              {[facts, p.category].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+        </button>
+        {dialog}
+      </>
+    );
+  }
 
   return (
     <>
@@ -681,16 +698,7 @@ export function PlaceCard({ item, country }: { item: Place; country: string }) {
         </div>
       </article>
       {/* Outside the tile, so clicks inside the dialog don't reach the tile's handler. */}
-      <PlaceDialog
-        dialogRef={dialogRef}
-        item={item}
-        country={country}
-        extras={extras}
-        today={today}
-        status={status}
-        plans={plans}
-        returnTo={returnTo}
-      />
+      {dialog}
     </>
   );
 }
@@ -1149,7 +1157,16 @@ function Combinations({
     return () => {
       cancelled = true;
     };
-  }, [requestKey, experienceId, country, city, area, position, startTime, cuisine]);
+  }, [
+    requestKey,
+    experienceId,
+    country,
+    city,
+    area,
+    position,
+    startTime,
+    cuisine,
+  ]);
 
   const loading = answer?.key !== requestKey;
   const result = loading ? null : answer!.result;
@@ -1433,7 +1450,7 @@ function priceLabel(level: number | null): string | null {
   return level === null ? null : (priceWords[level] ?? null);
 }
 
-function distanceLabel(meters: number, country: string): string {
+export function distanceLabel(meters: number, country: string): string {
   if (country === "US") {
     const miles = meters / 1609.344;
     return miles < 0.1
@@ -1453,6 +1470,11 @@ function compact(n: number): string {
 function formatClock(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
   return `${h % 12 === 0 ? 12 : h % 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** "brunch restaurant" → "brunch restaurants" (search phrases are simple English nouns). */
+function plural(phrase: string): string {
+  return phrase.endsWith("s") ? phrase : `${phrase}s`;
 }
 
 function capitalise(text: string): string {

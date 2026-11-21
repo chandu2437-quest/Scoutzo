@@ -119,7 +119,11 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
    logic) → Repositories (the only database code; return business objects) / ExternalServices (outside APIs). BusinessObjects
    are shared records; DataObjects (EF rows) never leave Repositories. Contract implementations are managers. One exception:
    Users managers use ASP.NET Identity's `ScoutzoUser` (Identity is the account store).
-8. **Contracts are remote-ready** (`ContractTests`): async methods only, no properties, records/enums/constants for data,
+8. **The API speaks DTOs only** (`ApiShapeTests`, `LayerTests.Dtos_never_expose_business_objects`): request/response records live
+   in `Endpoints/Dtos` (`…Dto`; the OpenAPI schema names drop the suffix, so the web's generated types keep their names), with
+   explicit `ToDto`/`ToModel` mappings in `Endpoints/Mappings`. Business objects are never serialized. Data access is EF Core
+   LINQ in repositories only: no SQL strings, no stored procedures (see `docs/architecture.md` → Data access).
+9. **Contracts are remote-ready** (`ContractTests`): async methods only, no properties, records/enums/constants for data,
    so any module can later become its own service behind the same interface.
 
 ### Frontend (`web/`)
@@ -144,15 +148,31 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
   first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
   because no per-location trending data exists.
-- **Home vs Movies** (owner's decisions, 2026-11-20 and 2026-11-21): `/` is occasion-first: occasion cards, then **Food near you**
-  and **Things to do** (`HomePlaces`: one places search each via `POST /api/discovery/home-places`, chosen by `HomePlacesManager`
-  from the viewer's local hour (food: breakfast → lunch → café → dinner → late-night; activities: kinds of places that suit the
-  hour) and, signed in, recent searches first, then saved preferences; the response lists its reasons), "Your plans" and
-  "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital release dates, not a
-  per-service ranking) and one "In theatres" row. **Light by design:** each places row fetches only when scrolled into view
-  (IntersectionObserver), uses the position only if the browser already allows it, and keeps the answer in the tab for
-  10 minutes, so at most 2 searches per visitor per visit. Local time comes from the browser's IANA zone (`scoutzo-tz` cookie,
-  `src/lib/local-time.ts`), otherwise a labelled per-country guess. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
+- **Home vs Movies** (owner's decisions, 2026-11-20/21): Home answers "what should I do now?", top to bottom:
+  1. **Hero** (`HomeHero`, accent panel): greeting with the first name, local time and city, and one ready-made two-stop plan
+     for the hour (brunch / activity + food / dinner + a movie / dessert + a walk) from `POST /api/discovery/combination` with
+     real places and a timeline, plus "Plan this" (the idea page) and "Other ideas".
+  2. **Next up** strip (signed in): the next upcoming plan, or a draft to finish.
+  3. **Quick actions** (`QuickActions`): Find food, Something to do, What to watch, Plan a day out.
+  4. **Occasion chips** (`OccasionChips`), compact; the big occasion cards are gone from Home.
+  5. **Food and things to do** (`HomePlaces`): two side-by-side panels, each one featured place and three one-line places
+     (`PlaceCard` variants `featured` / `row`, same details dialog), "See all" to `/restaurants` / `/activities`. One search
+     each via `POST /api/discovery/home-places` (`HomePlacesManager`: local hour, then recent searches and preferences when
+     signed in; the reasons are shown), fetched only when scrolled into view.
+  6. **What to watch** (`WatchTabs`): one row with In theatres / New on OTT tabs (real per-country release dates), 12 each.
+  7. Saved for later (signed in), 8 items.
+  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
+  "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer
+  why as its tooltip. Filters take one line: places pages share `PlaceToolbar` (area · Near me · a Filters menu, then one
+  scrolling row of cuisines/kinds); /movies has one row of Genre/Language/Type/Year menus; occasion pages (`/discover/[occasion]`) have a Filters
+  menu (`FilterMenu`: where, with, budget, time) beside one scrolling row of interests, and their small print sits behind an ⓘ;
+  `/releases` puts channel, window, country and languages on one scrolling line. Sections are 16px apart on phones and 24px on larger screens (`flex flex-col gap-4 sm:gap-6`). Local time comes from the
+  browser's IANA zone (`scoutzo-tz` cookie, `src/lib/local-time.ts`), otherwise a labelled per-country guess. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has logo, **Movies / Restaurants / Activities** (the last two in the ☰ menu on phones), location, search and the ☰ menu.
+  **Header search** (`HeaderSearch`) covers movies, restaurants and activities: the empty box cycles "Search movies… /
+  restaurants… / activities…"; while typing, a menu offers the three with the likeliest first (food words → Restaurants,
+  things to do → Activities, else Movies; Enter picks it). Movies go to `/browse?q=`; places to `/restaurants?q=` or
+  `/activities?q=`, which use a cuisine or kind when the words name one, otherwise search Google with the typed text
+  (`query` on `POST /api/discovery/places/browse`, max 60 characters, one search per query, browser-cached).
   `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
 - **Nearby places** (idea pages): Google Places API (New) Text Search through `IPlacesProvider` (Ingestion,
   `ExternalServices/GooglePlaces`, answered to other modules by `Managers/PlacesManager`), called by `POST /api/discovery/places` (Discovery; rate limited `RateLimitPolicies.Places`).
@@ -163,10 +183,17 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   Google content (only place ids may be kept, per Google's terms).
   **Cost rules (keep them):** Google bills each request at the tier of the most expensive field in its field mask. Searches use
   `SearchFieldMask` (Enterprise tier: rating, price, hours, website, photos; never reviews/summary/amenities). The Atmosphere
-  fields come only from `GetExtrasAsync` (Place Details) when the viewer opens "More". Filters run in the browser on the loaded
+  fields come only from `GetExtrasAsync` (Place Details) when the viewer opens "More". Searches for a clear kind of place (park, museum, bowling alley, cinema, …; `GooglePlacesClient.IncludedTypes`)
+  keep only that Google place type (no offices called "… Park"); around a point, results more than 3× the radius (min 25 km) away are dropped (`WithinReach`); only when none is near does one plain search follow. Home's
+  featured place is the first one with a photo. Filters run in the browser on the loaded
   results (no new calls). Combinations make one search per step (anchor + one partner search around all anchors), not one per
   option. The web keeps results in browser memory for 10 minutes per area/position (never on our servers). Photos load lazily.
   Idea pages are places-first (compact header, area search, filters: open now / rating / price / distance).
+  **Restaurants and Activities pages** (`/restaurants`, `/activities`, `PlacesBrowser`): `POST /api/discovery/places/browse`
+  (`BrowsePlacesManager`; one search per category + kind + area/position) with `GET /api/discovery/places/kinds` (cuisines from
+  the Experiences vocabulary; activity kinds from `ActivityKinds`, shared with Home's "Things to do", each with the hours it
+  suits). Restaurants take an optional cuisine (saved cuisines first); Activities start with a kind that suits the local hour.
+  Same filters, tab cache, position and Google rules as idea pages; cuisine and area searches are remembered when signed in.
   **Cuisines:** ideas whose place search (or a combination step) names a restaurant offer a cuisine picker ("Any", the viewer's
   saved cuisines as chips, the rest in a menu). `cuisine` on `/places` and `/combination` puts the cuisine's search term before
   "restaurant" (`CuisineSearch`: "rooftop restaurant" → "rooftop South Indian restaurant"); other searches are unchanged. Each
@@ -176,7 +203,9 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   `POST /api/discovery/combination`: the longest step anchors (the cinema), the best-rated nearby place for each other step is
   found around it, and a suggested timeline is built. Travel times are estimates from distance (labelled); showtimes are not
   known (no licensed feed), so the movie step says "pick a show around …" and links to the cinema. "Add this evening to a plan"
-  saves it as a timed plan.
+  saves it as a timed plan. Below the pairings, combination idea pages list every stop's places at once, side by side on wide screens (stacked on phones)
+  ("1. Market · Farmers markets", "2. Brunch · Brunch restaurants", 6 shown, "Show all" for the rest): `step` (0-based) on
+  `POST /api/discovery/places` searches that step's phrase; one search per stop (browser-cached).
 - **Idea and occasion photos** come from Unsplash via its official API (`scripts/photos/fetch-photos.mjs`: `search` builds a
   contact sheet, a human/agent picks in `scripts/photos/choices.json`, `apply` records credits in `web/src/lib/photo-credits.json`
   and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image

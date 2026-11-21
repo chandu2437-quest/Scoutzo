@@ -5,9 +5,9 @@ import { ApiError, apiGet, type Schemas, type ValidationProblem } from "./client
 
 export type CatalogItemSummary = Schemas["CatalogItemSummary"];
 export type CatalogItemTerm = Schemas["CatalogItemTerm"];
-export type ContentKind = Schemas["ContentKindDto"];
-export type Vocabulary = Schemas["VocabularyDto"];
-export type TaxonomyTerm = Schemas["TaxonomyTermDto"];
+export type ContentKind = Schemas["ContentKind"];
+export type Vocabulary = Schemas["Vocabulary"];
+export type TaxonomyTerm = Schemas["TaxonomyTerm"];
 export type PagedCatalogItems = Schemas["PagedResultOfCatalogItemSummary"];
 
 /**

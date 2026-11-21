@@ -1,0 +1,176 @@
+using Scoutzo.Modules.Experiences.Contracts;
+using Scoutzo.Modules.Ingestion.Contracts;
+
+namespace Scoutzo.Modules.Discovery.Endpoints.Dtos;
+
+// The Discovery API's request and response shapes. Business objects never reach the API: the endpoints map
+// to and from these (Endpoints/Mappings). Names end in "Dto"; the OpenAPI document drops the suffix.
+
+public sealed record CombinationOptionDto(
+    IReadOnlyList<CombinationStopDto> Stops);
+
+public sealed record CombinationRequestDto(
+    Guid? ExperienceId,
+    string? Country,
+    string? City,
+    string? Area,
+    double? Latitude,
+    double? Longitude,
+    string? StartTime,
+    int? Options,
+    string? Cuisine = null);
+
+public sealed record CombinationResponseDto(
+    bool Available,
+    string? Provider,
+    string? Near,
+    IReadOnlyList<IdeaStep> Steps,
+    IReadOnlyList<CombinationOptionDto> Options,
+    IReadOnlyList<string> Notes);
+
+public sealed record CombinationStopDto(
+    string Label,
+    NearbyPlaceDto Place,
+    string StartsAt,
+    string EndsAt,
+    TravelLegDto? TravelFromPrevious,
+    string? TimeNote);
+
+public enum HomePlacesKindDto
+{
+    Food = 0,
+    Activity = 1,
+}
+
+public sealed record HomePlacesRequestDto(
+    HomePlacesKindDto? Kind,
+    string? Country,
+    string? City,
+    double? Latitude,
+    double? Longitude,
+    string? TimeZone);
+
+public sealed record HomePlacesResponseDto(
+    bool Available,
+    string? Provider,
+    string Title,
+    string? Query,
+    string? Near,
+    IReadOnlyList<NearbyPlaceDto> Places,
+    IReadOnlyList<string> Reasons,
+    string? Note,
+    string Tag = "Top rated");
+
+public sealed record NearbyPlaceDto(
+    PlaceCandidate Place,
+    int? DistanceMeters);
+
+public sealed record NearbyPlacesRequestDto(
+    Guid? ExperienceId,
+    string? Country,
+    string? City,
+    double? Latitude,
+    double? Longitude,
+    int? Limit,
+    string? Area = null,
+    bool? OpenNow = null,
+    double? MinRating = null,
+    int? MaxPriceLevel = null,
+    int? MaxDistanceMeters = null,
+    string? Cuisine = null,
+    int? Step = null);
+
+public sealed record NearbyPlacesResponseDto(
+    bool Available,
+    string? Provider,
+    string? Query,
+    string? Near,
+    IReadOnlyList<NearbyPlaceDto> Places,
+    string? Note);
+
+public sealed record PlaceExtrasRequestDto(
+    string? PlaceId);
+
+public sealed record PlacePhotoResponseDto(
+    string Uri);
+
+public sealed record PlacesStatusDto(
+    bool Available,
+    string? Provider,
+    string Note);
+
+public sealed record RecommendationDto(
+    ExperienceSummary Experience,
+    int Score,
+    IReadOnlyList<string> MatchReasons,
+    bool IsSaved);
+
+public sealed record RecommendRequestDto(
+    string? Occasion,
+    string? Country,
+    string? TimeZone,
+    string? Setting,
+    string? GoodFor,
+    string? MaxCost,
+    int? MaxMinutes,
+    IReadOnlyList<string>? Interests,
+    int? Limit);
+
+public sealed record RecommendResponseDto(
+    ResolvedCriteriaDto Criteria,
+    IReadOnlyList<string> Assumptions,
+    IReadOnlyList<RecommendationDto> Results,
+    int ExcludedCount,
+    PlacesStatusDto Places);
+
+public sealed record ResolvedCriteriaDto(
+    string Occasion,
+    string Country,
+    string TimeZone,
+    bool TimeZoneFromBrowser,
+    DateTimeOffset LocalTime,
+    ExperienceSetting? Setting,
+    string? GoodFor,
+    CostLevel? MaxCost,
+    int? MaxMinutes,
+    IReadOnlyList<string> Interests);
+
+public sealed record TravelLegDto(
+    int DistanceMeters,
+    int Minutes,
+    string Mode);
+
+public enum PlacesCategoryDto
+{
+    Restaurants = 0,
+    Activities = 1,
+}
+
+public sealed record BrowsePlacesRequestDto(
+    PlacesCategoryDto? Category,
+    string? Kind,
+    string? Country,
+    string? City,
+    string? Area,
+    double? Latitude,
+    double? Longitude,
+    string? TimeZone,
+    string? Query = null);
+
+public sealed record BrowsePlacesResponseDto(
+    bool Available,
+    string? Provider,
+    string Title,
+    string? Kind,
+    string? Query,
+    string? Near,
+    IReadOnlyList<NearbyPlaceDto> Places,
+    string? Note);
+
+public sealed record PlaceKindOptionDto(
+    string Code,
+    string Name);
+
+public sealed record PlaceKindsResponseDto(
+    IReadOnlyList<PlaceKindOptionDto> Cuisines,
+    IReadOnlyList<PlaceKindOptionDto> Activities);

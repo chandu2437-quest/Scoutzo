@@ -37,7 +37,7 @@ export function PreferencesForm({ groups, onboarding, next }: { groups: Preferen
   }
 
   return (
-    <form action={action} onSubmit={() => setDirty(false)} className="space-y-8">
+    <form action={action} onSubmit={() => setDirty(false)} className="space-y-6">
       {onboarding && <input type="hidden" name="onboarding" value="1" />}
       {next && <input type="hidden" name="next" value={next} />}
 

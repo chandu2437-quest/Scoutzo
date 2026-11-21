@@ -38,7 +38,7 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
   const releaseDate = formatDate(item.releaseDate);
 
   return (
-    <article className="space-y-10">
+    <article className="flex flex-col gap-4 sm:gap-6">
       <Backdrop path={item.backdropPath} />
       <div className="grid gap-8 md:grid-cols-[260px_1fr]">
         <div className="mx-auto w-48 md:w-full">

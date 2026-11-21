@@ -12,12 +12,12 @@ internal interface ICatalogRepository
     /// <returns>The item, or null when no item has that id.</returns>
     Task<CatalogItemDetails?> GetItemAsync(Guid id, CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<ContentKindDto>> GetKindsAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<ContentKindItem>> GetKindsAsync(CancellationToken cancellationToken);
 
-    Task<IReadOnlyList<VocabularyDto>> GetVocabulariesAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<VocabularyItem>> GetVocabulariesAsync(CancellationToken cancellationToken);
 
     /// <returns>The vocabulary's terms, or null when the vocabulary does not exist.</returns>
-    Task<IReadOnlyList<TaxonomyTermDto>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TaxonomyTermItem>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken);
 
     /// <returns>Summaries of the known items among <paramref name="ids"/>, in no particular order.</returns>
     Task<IReadOnlyList<CatalogItemSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);

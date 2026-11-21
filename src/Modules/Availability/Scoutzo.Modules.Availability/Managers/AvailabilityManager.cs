@@ -14,7 +14,7 @@ internal sealed class AvailabilityManager(IAvailabilityRepository availability)
     public Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken) =>
         availability.GetItemAvailabilityAsync(itemId, country, cancellationToken);
 
-    public Task<IReadOnlyList<ProviderDto>> GetProvidersAsync(string country, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ProviderItem>> GetProvidersAsync(string country, CancellationToken cancellationToken) =>
         availability.GetProvidersAsync(country, cancellationToken);
 
     /// <summary>Additions and departures, newest effective date first.</summary>

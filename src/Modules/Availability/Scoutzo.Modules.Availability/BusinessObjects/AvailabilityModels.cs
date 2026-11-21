@@ -29,7 +29,7 @@ public sealed record Offer(
     string Source,
     DateTimeOffset LastVerifiedAt);
 
-public sealed record ProviderDto(string Id, string Name, string? LogoPath, IReadOnlyList<AccessType> AccessTypes);
+public sealed record ProviderItem(string Id, string Name, string? LogoPath, IReadOnlyList<AccessType> AccessTypes);
 
 /// <param name="Title">Denormalized for display, so change feeds need no Catalog round trip.</param>
 /// <param name="ObservedAt">When we detected the change in the feed.</param>

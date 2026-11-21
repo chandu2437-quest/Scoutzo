@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import { signOut } from "@/app/actions/auth";
-import { BookmarkIcon, CalendarIcon, GridIcon, HelpIcon, InfoIcon, LogOutIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon } from "./icons";
+import { BookmarkIcon, CalendarIcon, CompassIcon, GridIcon, HelpIcon, InfoIcon, LogOutIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon, UtensilsIcon } from "./icons";
 import { useDismiss } from "./use-dismiss";
 
 type MenuItem = { href: string; label: string; Icon: (p: { className?: string }) => React.ReactNode };
 
 const explore: MenuItem[] = [
+  { href: "/restaurants", label: "Restaurants", Icon: UtensilsIcon },
+  { href: "/activities", label: "Activities", Icon: CompassIcon },
   { href: "/browse", label: "Browse all titles", Icon: GridIcon },
   { href: "/new-and-leaving", label: "New & leaving", Icon: CalendarIcon },
 ];

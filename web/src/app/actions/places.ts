@@ -10,6 +10,7 @@ import { getViewerLocation } from "@/lib/location";
 export type NearbyPlacesResponse = Schemas["NearbyPlacesResponse"];
 export type CombinationResponse = Schemas["CombinationResponse"];
 export type HomePlacesResponse = Schemas["HomePlacesResponse"];
+export type BrowsePlacesResponse = Schemas["BrowsePlacesResponse"];
 
 const uuid = /^[0-9a-f-]{36}$/i;
 const cuisineCode = /^[a-z][a-z-]{0,39}$/;
@@ -30,8 +31,11 @@ export async function findPlaces(input: {
   longitude: number | null;
   /** Narrows a restaurant idea's search, e.g. "south-indian". One search per cuisine, cached in the browser. */
   cuisine?: string | null;
+  /** A combination idea's step (0-based), e.g. 1 = the brunch after the market. */
+  step?: number | null;
 }): Promise<NearbyPlacesResponse | null> {
   if (!uuid.test(input.experienceId) || (input.cuisine && !cuisineCode.test(input.cuisine))) return null;
+  if (input.step != null && !(Number.isInteger(input.step) && input.step >= 0 && input.step <= 9)) return null;
   try {
     const result = await sessionFetch<NearbyPlacesResponse>("/api/discovery/places", {
       method: "POST",
@@ -170,6 +174,44 @@ export async function findHomePlaces(input: { kind: "food" | "activity"; latitud
         kind: input.kind,
         country: location.country,
         city: location.city ?? null,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        timeZone: time.browserZone ?? null,
+      },
+    });
+    return result.ok ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The Restaurants and Activities pages: places near the viewer (position passed through for this request only) or in an area,
+ * optionally one cuisine or kind of activity. One provider search per call; the page filters the results itself. Null on failure.
+ */
+export async function browsePlaces(input: {
+  category: "restaurants" | "activities";
+  kind: string | null;
+  area: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  /** Free text from the header search, e.g. "pizza"; replaces the kind. */
+  query?: string | null;
+}): Promise<BrowsePlacesResponse | null> {
+  if ((input.category !== "restaurants" && input.category !== "activities") || (input.kind && !cuisineCode.test(input.kind))) return null;
+  const query = input.query?.replace(/\s+/g, " ").trim().slice(0, 60) || null;
+  try {
+    const location = await getViewerLocation();
+    const time = await getViewerTime(location.country);
+    const result = await sessionFetch<BrowsePlacesResponse>("/api/discovery/places/browse", {
+      method: "POST",
+      body: {
+        category: input.category,
+        kind: query ? null : input.kind,
+        query,
+        country: location.country,
+        city: location.city ?? null,
+        area: input.area?.trim() || null,
         latitude: input.latitude,
         longitude: input.longitude,
         timeZone: time.browserZone ?? null,

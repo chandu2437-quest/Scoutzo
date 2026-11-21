@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Users.Endpoints.Dtos;
+using Scoutzo.Modules.Users.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Users.Endpoints;
 
@@ -61,21 +63,21 @@ internal static class UsersEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Created<MeResponse>, ValidationProblem>> Register(
-        RegisterRequest request, AccountManager accounts, CancellationToken cancellationToken)
+    private static async Task<Results<Created<MeResponseDto>, ValidationProblem>> Register(
+        RegisterRequestDto request, AccountManager accounts, CancellationToken cancellationToken)
     {
-        var result = await accounts.RegisterAsync(request, cancellationToken);
+        var result = await accounts.RegisterAsync(request.ToModel(), cancellationToken);
         return result.Outcome == AccountOutcome.Ok
-            ? TypedResults.Created("/api/users/me", result.Value)
+            ? TypedResults.Created("/api/users/me", result.Value!.ToDto())
             : TypedResults.ValidationProblem(result.Errors!);
     }
 
-    private static async Task<Results<Ok<MeResponse>, ProblemHttpResult>> Login(LoginRequest request, AccountManager accounts)
+    private static async Task<Results<Ok<MeResponseDto>, ProblemHttpResult>> Login(LoginRequestDto request, AccountManager accounts)
     {
-        var result = await accounts.LoginAsync(request);
+        var result = await accounts.LoginAsync(request.ToModel());
         return result.Outcome switch
         {
-            AccountOutcome.Ok => TypedResults.Ok(result.Value),
+            AccountOutcome.Ok => TypedResults.Ok(result.Value!.ToDto()),
             AccountOutcome.LockedOut => TypedResults.Problem(
                 title: "Account temporarily locked",
                 detail: "Too many failed sign-in attempts. Try again in 15 minutes.",
@@ -90,18 +92,18 @@ internal static class UsersEndpoints
         return TypedResults.NoContent();
     }
 
-    private static async Task<Results<NoContent, ProblemHttpResult>> VerifyEmail(VerifyEmailRequest request, AccountManager accounts) =>
-        await accounts.VerifyEmailAsync(request) == AccountOutcome.Ok ? TypedResults.NoContent() : InvalidLink();
+    private static async Task<Results<NoContent, ProblemHttpResult>> VerifyEmail(VerifyEmailRequestDto request, AccountManager accounts) =>
+        await accounts.VerifyEmailAsync(request.ToModel()) == AccountOutcome.Ok ? TypedResults.NoContent() : InvalidLink();
 
-    private static async Task<Accepted> ForgotPassword(ForgotPasswordRequest request, AccountManager accounts, CancellationToken cancellationToken)
+    private static async Task<Accepted> ForgotPassword(ForgotPasswordRequestDto request, AccountManager accounts, CancellationToken cancellationToken)
     {
-        await accounts.ForgotPasswordAsync(request, cancellationToken);
+        await accounts.ForgotPasswordAsync(request.ToModel(), cancellationToken);
         return TypedResults.Accepted((string?)null);
     }
 
-    private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> ResetPassword(ResetPasswordRequest request, AccountManager accounts)
+    private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> ResetPassword(ResetPasswordRequestDto request, AccountManager accounts)
     {
-        var result = await accounts.ResetPasswordAsync(request);
+        var result = await accounts.ResetPasswordAsync(request.ToModel());
         return result.Outcome switch
         {
             AccountOutcome.Ok => TypedResults.NoContent(),
@@ -119,16 +121,16 @@ internal static class UsersEndpoints
             _ => TypedResults.Unauthorized(),
         };
 
-    private static async Task<Results<Ok<MeResponse>, UnauthorizedHttpResult>> GetMe(ICurrentUser current, AccountManager accounts) =>
-        await accounts.GetMeAsync(current.RequiredUserId) is { } me ? TypedResults.Ok(me) : TypedResults.Unauthorized();
+    private static async Task<Results<Ok<MeResponseDto>, UnauthorizedHttpResult>> GetMe(ICurrentUser current, AccountManager accounts) =>
+        await accounts.GetMeAsync(current.RequiredUserId) is { } me ? TypedResults.Ok(me.ToDto()) : TypedResults.Unauthorized();
 
-    private static async Task<Results<Ok<MeResponse>, ValidationProblem, UnauthorizedHttpResult>> UpdateMe(
-        UpdateMeRequest request, ICurrentUser current, AccountManager accounts)
+    private static async Task<Results<Ok<MeResponseDto>, ValidationProblem, UnauthorizedHttpResult>> UpdateMe(
+        UpdateMeRequestDto request, ICurrentUser current, AccountManager accounts)
     {
-        var result = await accounts.UpdateMeAsync(current.RequiredUserId, request);
+        var result = await accounts.UpdateMeAsync(current.RequiredUserId, request.ToModel());
         return result.Outcome switch
         {
-            AccountOutcome.Ok => TypedResults.Ok(result.Value),
+            AccountOutcome.Ok => TypedResults.Ok(result.Value!.ToDto()),
             AccountOutcome.Invalid => TypedResults.ValidationProblem(result.Errors!),
             _ => TypedResults.Unauthorized(),
         };

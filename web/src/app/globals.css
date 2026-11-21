@@ -110,3 +110,15 @@ body {
     animation: none;
   }
 }
+
+/* The header search's rotating hint: each word slides up into place. */
+@keyframes hint-in {
+  from {
+    transform: translateY(70%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}

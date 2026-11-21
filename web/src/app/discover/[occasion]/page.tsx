@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard, ExperienceGridSkeleton } from "@/components/experience-card";
+import { FilterMenu } from "@/components/filter-menu";
 import { OccasionCards } from "@/components/occasion-cards";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
@@ -98,7 +99,7 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
   const single = (key: keyof typeof state, current: string | undefined) => (c: string) => hrefWith(key, c === current ? undefined : c);
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <TimeZoneSync current={time.browserZone} />
       <nav className="text-sm text-muted">
         <Link href="/" className="hover:text-accent">
@@ -106,26 +107,81 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
         </Link>
       </nav>
 
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">{occasion.name}</h1>
-        <p className="text-muted">{occasion.tagline}</p>
+      <header className="flex items-center gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{occasion.name}</h1>
+        {/* The small print (what was assumed, where places come from) stays one tap away instead of three lines. */}
         {result && (
-          <ul className="space-y-0.5 text-xs text-muted">
-            {result.assumptions.map((a) => (
-              <li key={a}>{a}</li>
-            ))}
-            <li>{result.places.note}</li>
-          </ul>
+          <details className="group relative">
+            <summary
+              aria-label="How these ideas are picked"
+              className="grid size-6 cursor-pointer list-none place-items-center rounded-full border border-border text-xs text-muted hover:border-accent hover:text-accent [&::-webkit-details-marker]:hidden"
+            >
+              i
+            </summary>
+            <ul className="absolute top-full left-0 z-20 mt-1.5 w-[min(20rem,calc(100vw-2rem))] space-y-1 rounded-xl border border-border bg-bg p-3 text-xs text-muted shadow-lg">
+              <li className="font-medium text-fg">{occasion.tagline}</li>
+              {result.assumptions.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+              <li>{result.places.note}</li>
+            </ul>
+          </details>
         )}
       </header>
 
-      <section aria-label="Refine" className="space-y-3">
-        <ChipGroup label="Where" values={settings} isOn={(c) => c === setting} href={single("setting", setting)} />
-        <ChipGroup label="With" values={tags.goodFor} isOn={(c) => c === goodFor} href={single("goodFor", goodFor)} />
-        <ChipGroup label="Budget" values={budgets} isOn={(c) => c === budget} href={single("budget", budget)} />
-        {/* Vacation ideas span days, so an hours filter would only hide nothing or everything. */}
-        {occasion.code !== "vacation" && <ChipGroup label="Time" values={times} isOn={(c) => c === minutes} href={single("time", minutes)} />}
-        <ChipGroup label="Into" values={tags.categories} isOn={(c) => into.includes(c)} href={toggleInterest} />
+      {/* One line: Filters (where, with whom, budget, time) and the interests as a sideways-scrolling row. */}
+      <section aria-label="Refine" className="flex items-center gap-2">
+        <FilterMenu active={[setting, goodFor, budget, minutes].filter(Boolean).length} align="left">
+          <div className="w-full space-y-2.5">
+            <ChipGroup label="Where" values={settings} isOn={(c) => c === setting} href={single("setting", setting)} />
+            <ChipGroup label="With" values={tags.goodFor} isOn={(c) => c === goodFor} href={single("goodFor", goodFor)} />
+            <ChipGroup label="Budget" values={budgets} isOn={(c) => c === budget} href={single("budget", budget)} />
+            {/* Vacation ideas span days, so an hours filter would only hide nothing or everything. */}
+            {occasion.code !== "vacation" && <ChipGroup label="Time" values={times} isOn={(c) => c === minutes} href={single("time", minutes)} />}
+            {anyFilter && (
+              <Link href={`/discover/${occasion.code}`} scroll={false} className="block text-xs text-accent hover:underline">
+                Clear all
+              </Link>
+            )}
+          </div>
+        </FilterMenu>
+        <div className="-mr-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5 [scrollbar-width:none] sm:-mr-6 sm:pr-6">
+          {/* What's applied from the menu, removable right here. */}
+          {[
+            { key: "setting" as const, label: settings.find((s) => s.code === setting)?.name },
+            { key: "goodFor" as const, label: tags.goodFor.find((g) => g.code === goodFor)?.name },
+            { key: "budget" as const, label: budgets.find((b) => b.code === budget)?.name },
+            { key: "time" as const, label: times.find((m) => m.code === minutes)?.name },
+          ]
+            .filter((a) => a.label)
+            .map((a) => (
+              <Link
+                key={a.key}
+                href={hrefWith(a.key, undefined)}
+                scroll={false}
+                aria-label={`Remove ${a.label}`}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-medium whitespace-nowrap text-accent-fg"
+              >
+                {a.label} <span aria-hidden>×</span>
+              </Link>
+            ))}
+          {tags.categories.map((c) => {
+            const on = into.includes(c.code);
+            return (
+              <Link
+                key={c.code}
+                href={toggleInterest(c.code)}
+                aria-pressed={on}
+                scroll={false}
+                className={`shrink-0 rounded-full border px-3 py-1 text-xs whitespace-nowrap transition ${
+                  on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
+                }`}
+              >
+                {c.name}
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
       {!result ? (
@@ -168,7 +224,7 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
         </Suspense>
       )}
 
-      <section aria-labelledby="other-occasions" className="space-y-3 border-t border-border pt-8">
+      <section aria-labelledby="other-occasions" className="space-y-3 border-t border-border pt-6">
         <h2 id="other-occasions" className="text-lg font-semibold tracking-tight">
           Something else?
         </h2>
@@ -190,8 +246,8 @@ function ChipGroup({
   href: (code: string) => string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="w-16 shrink-0 text-xs font-medium uppercase tracking-wide text-muted">{label}</span>
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="w-full text-[11px] font-medium uppercase tracking-wide text-muted">{label}</span>
       {values.map((v) => {
         const on = isOn(v.code);
         return (
@@ -200,7 +256,7 @@ function ChipGroup({
             href={href(v.code)}
             aria-pressed={on}
             scroll={false}
-            className={`rounded-full border px-3 py-1 text-sm transition ${
+            className={`rounded-full border px-3 py-1 text-xs transition ${
               on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
             }`}
           >
@@ -225,11 +281,12 @@ async function MovieRows() {
   const picks = popular.ok ? popular.data.items : [];
 
   return (
-    <div className="space-y-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       {now.length > 0 && (
         <TitleRow
           title={`On the big screen in ${countryName}`}
-          subtitle="Released in cinemas in the last six weeks; check the cinema's own site for showtimes"
+          tag="Last 6 weeks"
+          hint="Released in cinemas in the last six weeks; check the cinema's own site for showtimes"
           href={`/releases?country=${country}&when=now`}
           items={now}
         />
@@ -237,7 +294,8 @@ async function MovieRows() {
       {picks.length > 0 && (
         <TitleRow
           title={`Popular in ${location.languageName}`}
-          subtitle="Open a title to see where it's streaming in your country"
+          tag="Popular"
+          hint="Open a title to see where it's streaming in your country"
           href={`/browse?language=${language}`}
           items={picks}
         />
@@ -248,8 +306,8 @@ async function MovieRows() {
 
 function DiscoverSkeleton() {
   return (
-    <div className="space-y-8">
-      <div className="h-24 animate-pulse rounded-xl bg-surface" />
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <div className="h-8 animate-pulse rounded-full bg-surface" />
       <ExperienceGridSkeleton />
     </div>
   );

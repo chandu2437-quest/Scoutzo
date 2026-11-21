@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Experiences.Endpoints.Dtos;
+using Scoutzo.Modules.Experiences.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Experiences.Endpoints;
 
@@ -16,11 +18,11 @@ internal static class ExperiencesEndpoints
     {
         var group = endpoints.MapGroup("/api/experiences").WithTags("Experiences");
 
-        group.MapGet("/occasions", () => TypedResults.Ok(ReferenceData.Occasions))
+        group.MapGet("/occasions", () => TypedResults.Ok<IReadOnlyList<OccasionDto>>([.. ReferenceData.Occasions.Select(o => o.ToDto())]))
             .WithName("Experiences_GetOccasions")
             .WithSummary("Lists the occasion cards shown on the homepage (Tonight, Weekend, ..., Surprise Me).");
 
-        group.MapGet("/tags", () => TypedResults.Ok(new ExperienceTags(ReferenceData.Categories, ReferenceData.GoodFor)))
+        group.MapGet("/tags", () => TypedResults.Ok(new ExperienceTags(ReferenceData.Categories, ReferenceData.GoodFor).ToDto()))
             .WithName("Experiences_GetTags")
             .WithSummary("Lists the category and good-for values used to filter experiences.");
 
@@ -93,9 +95,9 @@ internal static class ExperiencesEndpoints
             cancellationToken));
     }
 
-    private static async Task<Results<Ok<ExperienceDetails>, NotFound>> Get(
+    private static async Task<Results<Ok<ExperienceDetailsDto>, NotFound>> Get(
         Guid id, ExperiencesManager experiences, CancellationToken cancellationToken) =>
-        await experiences.GetAsync(id, cancellationToken) is { } details ? TypedResults.Ok(details) : TypedResults.NotFound();
+        await experiences.GetAsync(id, cancellationToken) is { } details ? TypedResults.Ok(details.ToDto()) : TypedResults.NotFound();
 
     private static string? Code(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
 }

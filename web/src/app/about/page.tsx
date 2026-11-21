@@ -47,7 +47,7 @@ const comingSoon = [
 
 export default function AboutPage() {
   return (
-    <article className="mx-auto max-w-3xl space-y-12">
+    <article className="mx-auto max-w-3xl space-y-8">
       <header className="space-y-4">
         <LogoMark className="size-12 text-accent" />
         <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">About Scoutzo</h1>
