@@ -1,0 +1,14 @@
+# API image build context (repository root): only sources are needed.
+**/bin/
+**/obj/
+**/.vs/
+web/
+.git/
+.github/
+docs/
+infra/
+scripts/
+tests/
+**/*.md
+.env
+.env.*

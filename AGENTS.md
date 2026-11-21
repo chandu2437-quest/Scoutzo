@@ -61,7 +61,7 @@ newsletter sponsorships.
 | LLM | Claude via the official Anthropic C# SDK (`Anthropic` NuGet), structured outputs, Batch API for bulk tagging |
 | Embeddings | Voyage AI (or Azure OpenAI embeddings), stored in SQL Server |
 | Observability | OpenTelemetry → Application Insights; log tokens/cost per LLM call |
-| Hosting | Azure App Service / Container Apps, GitHub Actions, Key Vault |
+| Hosting | **Azure Container Apps** (Central India): web public, API internal; Azure SQL serverless; Key Vault; ACR; GitHub Actions deploy with OIDC (see `docs/deployment.md`) |
 | Tests | xUnit, architecture tests, Testcontainers (SQL Server) for integration tests |
 
 ## 4. Architecture
@@ -214,6 +214,10 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   Next.js app, which forwards the cookie server-side (`web/src/lib/api/session.ts`); personal data is never put in
   `"use cache"`. Per-user limits (e.g. `Collections:Limits`) are the hook for a future paid tier.
 - Database tests (`tests/BingeRadar.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
+
+- **Deployment:** `docs/deployment.md`. Merging to `main` → CI → `deploy.yml` builds images in ACR and rolls out
+  `quest-api` then `quest-web`. Infra is `infra/main.bicep`; one-time setup `scripts/azure/provision.sh`; catalog load
+  `scripts/azure/seed-catalog.sh`. Never put secrets in the repo or workflow files (Key Vault + repo *variables* only).
 
 ### Commands
 

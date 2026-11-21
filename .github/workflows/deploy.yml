@@ -1,0 +1,76 @@
+# Deploys to Azure after CI passes on main (or by hand from the Actions tab).
+# Signs in with OIDC (no stored passwords): scripts/azure/provision.sh created the Azure app registration and set the
+# repository variables used below. Images are built on the runner and pushed to Azure Container Registry, tagged
+# with the commit SHA.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Azure (Central India)
+    # Only after a green CI run on a push to main (not on pull requests), or when started by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ACR: ${{ vars.ACR_NAME }}
+      API_APP: ${{ vars.API_APP }}
+      WEB_APP: ${{ vars.WEB_APP }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # Built on the runner and pushed (ACR Tasks / `az acr build` isn't available on every subscription).
+      - name: Build and push images
+        run: |
+          SERVER="$(az acr show -n "$ACR" --query loginServer -o tsv)"
+          az acr login -n "$ACR"
+          docker build -t "$SERVER/api:$SHA" -f src/Host/BingeRadar.Api/Dockerfile .
+          docker push "$SERVER/api:$SHA"
+          docker build -t "$SERVER/web:$SHA" web
+          docker push "$SERVER/web:$SHA"
+
+      - name: Roll out the API, then the web app
+        run: |
+          SERVER="$(az acr show -n "$ACR" --query loginServer -o tsv)"
+          az containerapp update -g "$RG" -n "$API_APP" --image "$SERVER/api:$SHA" --output none
+          az containerapp update -g "$RG" -n "$WEB_APP" --image "$SERVER/web:$SHA" --output none
+
+      - name: Smoke test
+        run: |
+          URL="https://$(az containerapp show -g "$RG" -n "$WEB_APP" --query properties.configuration.ingress.fqdn -o tsv)"
+          # Apps scale from zero and the database may be resuming from pause: allow a few minutes.
+          for i in $(seq 1 20); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$URL/")" || true
+            echo "Attempt $i: HTTP $code"
+            [ "$code" = "200" ] && { echo "Live at $URL"; exit 0; }
+            sleep 15
+          done
+          echo "The site didn't answer 200 in time" >&2
+          exit 1
