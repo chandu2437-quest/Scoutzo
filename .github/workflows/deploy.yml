@@ -59,8 +59,14 @@ jobs:
       - name: Roll out the API, then the web app
         run: |
           SERVER="$(az acr show -n "$ACR" --query loginServer -o tsv)"
-          az containerapp update -g "$RG" -n "$API_APP" --image "$SERVER/api:$SHA" --output none
-          az containerapp update -g "$RG" -n "$WEB_APP" --image "$SERVER/web:$SHA" --output none
+          # Settings are applied with the image (idempotent), so renamed settings never run ahead of or behind the code.
+          # The old BingeRadar-era names are removed once the new ones exist.
+          az containerapp update -g "$RG" -n "$API_APP" --image "$SERVER/api:$SHA" \
+            --set-env-vars "ConnectionStrings__Scoutzo=secretref:sql-connection-string" --output none
+          az containerapp update -g "$RG" -n "$API_APP" --remove-env-vars ConnectionStrings__BingeRadar --output none || true
+          az containerapp update -g "$RG" -n "$WEB_APP" --image "$SERVER/web:$SHA" \
+            --set-env-vars "SCOUTZO_API_URL=http://$API_APP" --output none
+          az containerapp update -g "$RG" -n "$WEB_APP" --remove-env-vars BINGERADAR_API_URL --output none || true
 
       - name: Smoke test
         run: |
