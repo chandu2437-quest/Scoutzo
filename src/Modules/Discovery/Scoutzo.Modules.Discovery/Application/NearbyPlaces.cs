@@ -12,6 +12,7 @@ namespace Scoutzo.Modules.Discovery.Application;
 /// <param name="MinRating">Only places rated at least this (1–5).</param>
 /// <param name="MaxPriceLevel">Only places at or below this price level (1 inexpensive … 4 very expensive).</param>
 /// <param name="MaxDistanceMeters">Only places within this distance of the viewer (needs a position).</param>
+/// <param name="Cuisine">A cuisine code, e.g. "south-indian": narrows a restaurant idea's search. Ignored for ideas that aren't about a restaurant.</param>
 public sealed record NearbyPlacesRequest(
     Guid? ExperienceId,
     string? Country,
@@ -23,7 +24,8 @@ public sealed record NearbyPlacesRequest(
     bool? OpenNow = null,
     double? MinRating = null,
     int? MaxPriceLevel = null,
-    int? MaxDistanceMeters = null);
+    int? MaxDistanceMeters = null,
+    string? Cuisine = null);
 
 public sealed record PlaceExtrasRequest(string? PlaceId);
 
@@ -106,6 +108,11 @@ internal sealed class NearbyPlacesService(
             errors["maxDistanceMeters"] = ["maxDistanceMeters must be between 200 and 50000."];
         }
 
+        if (request.Cuisine is not null && CuisineSearch.Find(experiences, request.Cuisine) is null)
+        {
+            errors["cuisine"] = [$"Unknown cuisine '{request.Cuisine}'."];
+        }
+
         if (request.Limit is < 1 or > 20)
         {
             errors["limit"] = ["limit must be between 1 and 20."];
@@ -127,6 +134,8 @@ internal sealed class NearbyPlacesService(
         {
             return new NearbyPlacesResponse(false, null, null, null, [], "This idea doesn't need a particular place.");
         }
+
+        search = CuisineSearch.Apply(search, CuisineSearch.Find(experiences, request.Cuisine));
 
         if (!places.IsConfigured)
         {

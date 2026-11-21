@@ -19,6 +19,8 @@ internal sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
+    public DbSet<UserPreferences> Preferences => Set<UserPreferences>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -26,9 +28,22 @@ internal sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
         builder.Entity<ScoutzoUser>(e =>
         {
             e.Property(u => u.DisplayName).HasMaxLength(64);
+            e.Property(u => u.FirstName).HasMaxLength(50);
+            e.Property(u => u.LastName).HasMaxLength(50);
             e.Property(u => u.Country).HasMaxLength(2).IsFixedLength();
         });
         builder.Entity<DataProtectionKey>().ToTable("DataProtectionKeys");
+        builder.Entity<UserPreferences>(e =>
+        {
+            e.ToTable("Preferences");
+            e.HasKey(p => p.UserId);
+            e.HasOne<ScoutzoUser>().WithOne().HasForeignKey<UserPreferences>(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+            // Short code lists, stored as JSON arrays.
+            e.PrimitiveCollection(p => p.Interests).HasMaxLength(1000);
+            e.PrimitiveCollection(p => p.Cuisines).HasMaxLength(1000);
+            e.PrimitiveCollection(p => p.MovieGenres).HasMaxLength(1000);
+            e.PrimitiveCollection(p => p.MovieLanguages).HasMaxLength(200);
+        });
     }
 }
 

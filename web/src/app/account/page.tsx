@@ -30,15 +30,23 @@ async function Profile() {
       <section className="space-y-5 rounded-xl border border-border bg-surface p-5">
         <ProfileForm displayName={user.displayName} />
         <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+          {user.firstName && (
+            <>
+              <dt className="text-muted">Name</dt>
+              <dd>
+                {user.firstName} {user.lastName}
+              </dd>
+            </>
+          )}
           <dt className="text-muted">Email</dt>
           <dd className="space-y-1">
             <span className="block break-all">{user.email}</span>
             {user.emailConfirmed ? (
               <span className="block text-xs text-muted">Confirmed</span>
             ) : (
-              <span className="block text-xs text-muted">
+              <div className="text-xs text-muted">
                 Not confirmed yet. <ResendVerificationButton />
-              </span>
+              </div>
             )}
           </dd>
           <dt className="text-muted">Member since</dt>

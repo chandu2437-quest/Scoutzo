@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { authCookie, sessionFetch, type Me } from "@/lib/api/session";
+import { registerValuesFrom, validateRegister } from "@/lib/register-validation";
 
 export type AuthFormState = { error?: string; fieldErrors?: Record<string, string[]>; email?: string; displayName?: string };
 
@@ -28,22 +29,39 @@ export async function signIn(_: AuthFormState, form: FormData): Promise<AuthForm
   redirect(safeNext(form.get("next")));
 }
 
-export async function register(_: AuthFormState, form: FormData): Promise<AuthFormState> {
-  const email = String(form.get("email") ?? "");
-  const displayName = String(form.get("displayName") ?? "");
+export type RegisterFormState = {
+  error?: string;
+  fieldErrors?: Record<string, string[]>;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+};
+
+/** Creates the account: every field is checked here first (same rules as the form), then by the API. */
+export async function register(_: RegisterFormState, form: FormData): Promise<RegisterFormState> {
+  const values = registerValuesFrom(form);
+  const kept = { firstName: values.firstName, lastName: values.lastName, email: values.email };
+  const errors = validateRegister(values);
+  if (Object.keys(errors).length > 0) {
+    return { ...kept, fieldErrors: Object.fromEntries(Object.entries(errors).map(([field, message]) => [field, [message]])) };
+  }
+
   const result = await sessionFetch<Me>("/api/auth/register", {
     method: "POST",
-    body: { email, password: String(form.get("password") ?? ""), displayName: displayName || undefined },
+    body: { firstName: values.firstName.trim(), lastName: values.lastName.trim(), email: values.email.trim(), password: values.password },
   });
   if (!result.ok) {
     return {
-      email,
-      displayName,
+      ...kept,
       fieldErrors: result.problem?.errors ?? undefined,
-      error: result.status === 429 ? "Too many attempts from this device. Wait a minute and try again." : result.status === 400 ? undefined : "We couldn't create your account right now.",
+      error:
+        result.status === 429 ? "Too many attempts from this device. Wait a minute and try again."
+        : result.status === 400 ? undefined
+        : "We couldn't create your account right now. Please try again.",
     };
   }
-  redirect(safeNext(form.get("next")));
+  // New accounts get a quick, skippable preferences step before going on.
+  redirect(`/welcome?next=${encodeURIComponent(safeNext(form.get("next")))}`);
 }
 
 export async function signOut() {

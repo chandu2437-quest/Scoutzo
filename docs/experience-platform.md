@@ -119,7 +119,7 @@ Currency, Region, AvailabilityStatus, RawProviderReference`. Mock adapters first
 
 | Entity | Fields | Where / status |
 |---|---|---|
-| User / UserPreference | UserId, locale, time zone, home region, interests, consent | `users`: ScoutzoUser has DisplayName, Country. **Add** TimeZoneId, Locale, HomeRegion, Interests, consent flags |
+| User / UserPreference | UserId, locale, time zone, home region, interests, consent | `users`: ScoutzoUser has FirstName, LastName, DisplayName, Country; ✅ Preferences (interests, cuisines, movie genres, languages). **Add** TimeZoneId, Locale, HomeRegion, consent flags |
 | Experience | Id, Type, Title, Description, Location, CanonicalSource, Categories (+ v1: price range, currency, duration, lat/lng, IsPublished) | `experiences` ✅ (`Experiences` + `ExperienceTags` for occasion/category/good-for) |
 | ProviderListing / Offer | ExperienceId, ProviderId, ExternalId, Price, Currency, AvailableFrom/To, RetrievedAt, BookingUrl, Terms | `availability` (generalise) ⬜ |
 | SavedExperience / Collection | UserId, ExperienceId, CollectionId, CreatedAt | `collections` ✅ (`SavedItemType` Title/Experience) |

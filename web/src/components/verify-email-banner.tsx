@@ -10,13 +10,13 @@ export async function VerifyEmailBanner() {
   return (
     <HideOnPaths paths={["/verify-email"]}>
       <div className="border-b border-border bg-accent/10">
-        <p className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:px-6">
-          <span>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:px-6">
+          <p>
             Please confirm your email: we sent a link to{" "}
             <strong className="break-all">{user.email}</strong>.
-          </span>
+          </p>
           <ResendVerificationButton />
-        </p>
+        </div>
       </div>
     </HideOnPaths>
   );

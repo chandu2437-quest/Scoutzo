@@ -50,11 +50,11 @@ internal sealed class AccountEmails(
 
         await SendAsync(new EmailMessage(
             user.Email!,
-            user.DisplayName,
+            FullName(user),
             "Confirm your email for Scoutzo",
             "Confirm your email",
             [
-                $"Hi {user.DisplayName ?? "there"}, thanks for joining Scoutzo.",
+                $"Hi {Greeting(user)}, thanks for joining Scoutzo.",
                 "Please confirm this is your email address, so we can send you plan reminders and help you back into your account if you ever forget your password.",
             ],
             new EmailAction("Confirm email", link),
@@ -77,11 +77,11 @@ internal sealed class AccountEmails(
 
         await SendAsync(new EmailMessage(
             user.Email!,
-            user.DisplayName,
+            FullName(user),
             "Reset your Scoutzo password",
             "Reset your password",
             [
-                $"Hi {user.DisplayName ?? "there"}, we received a request to reset the password for your Scoutzo account.",
+                $"Hi {Greeting(user)}, we received a request to reset the password for your Scoutzo account.",
                 "Choose a new password with the button below.",
             ],
             new EmailAction("Choose a new password", link),
@@ -106,6 +106,11 @@ internal sealed class AccountEmails(
             return null;
         }
     }
+
+    private static string? FullName(ScoutzoUser user) =>
+        user.FirstName is { } first ? $"{first} {user.LastName}".Trim() : user.DisplayName;
+
+    private static string Greeting(ScoutzoUser user) => user.FirstName ?? user.DisplayName ?? "there";
 
     private Uri? Link(string page, Guid userId, string token)
     {

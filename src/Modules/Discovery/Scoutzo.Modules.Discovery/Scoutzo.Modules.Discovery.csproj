@@ -6,6 +6,8 @@
     <ProjectReference Include="..\..\Experiences\Scoutzo.Modules.Experiences.Contracts\Scoutzo.Modules.Experiences.Contracts.csproj" />
     <ProjectReference Include="..\..\Collections\Scoutzo.Modules.Collections.Contracts\Scoutzo.Modules.Collections.Contracts.csproj" />
     <ProjectReference Include="..\..\Ingestion\Scoutzo.Modules.Ingestion.Contracts\Scoutzo.Modules.Ingestion.Contracts.csproj" />
+    <!-- A signed-in viewer's saved interests become the default interests. -->
+    <ProjectReference Include="..\..\Users\Scoutzo.Modules.Users.Contracts\Scoutzo.Modules.Users.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Scoutzo.Api.Tests" />

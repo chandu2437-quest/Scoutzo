@@ -1,6 +1,7 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Users.Application;
+using Scoutzo.Modules.Users.Contracts;
 using Scoutzo.Modules.Users.Domain;
 using Scoutzo.Modules.Users.Endpoints;
 using Scoutzo.Modules.Users.Infrastructure;
@@ -49,11 +50,13 @@ public sealed class UsersModule : IModule
             {
                 options.User.RequireUniqueEmail = true;
                 // Length over composition rules (NIST SP 800-63B).
-                options.Password.RequiredLength = 10;
-                options.Password.RequireDigit = false;
+                // Owner's rule (2026-11-21): at least 8 characters with an uppercase letter, a number and a special character.
+                // The web form shows the same rules with a strength bar (web/src/lib/password-rules.ts).
+                options.Password.RequiredLength = 8;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireDigit = true;
+                options.Password.RequireNonAlphanumeric = true;
                 options.Password.RequireLowercase = false;
-                options.Password.RequireUppercase = false;
-                options.Password.RequireNonAlphanumeric = false;
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
@@ -63,6 +66,7 @@ public sealed class UsersModule : IModule
             })
             .AddEntityFrameworkStores<UsersDbContext>()
             .AddSignInManager()
+            .AddErrorDescriber<ScoutzoIdentityErrors>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<EmailConfirmationTokenProvider>(EmailConfirmationTokenProvider.ProviderName);
 
@@ -73,6 +77,7 @@ public sealed class UsersModule : IModule
         services.AddMemoryCache();
         services.AddOptions<AppLinkOptions>().Bind(configuration.GetSection(AppLinkOptions.Section));
         services.AddScoped<AccountEmails>();
+        services.AddScoped<IUserPreferencesQueries, UserPreferencesQueries>();
 
         services.ConfigureApplicationCookie(cookie =>
         {
@@ -103,6 +108,7 @@ public sealed class UsersModule : IModule
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapUsersEndpoints();
+        endpoints.MapPreferencesEndpoints();
     }
 
     public Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken) =>

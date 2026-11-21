@@ -7,6 +7,7 @@ namespace Scoutzo.Modules.Discovery.Application;
 
 /// <param name="StartTime">Local start, "HH:mm" (default 19:00).</param>
 /// <param name="Options">How many alternative combinations (1–6, default 3). More options cost no extra provider calls.</param>
+/// <param name="Cuisine">A cuisine code for the restaurant step(s), e.g. "south-indian"; other steps are unchanged.</param>
 public sealed record CombinationRequest(
     Guid? ExperienceId,
     string? Country,
@@ -15,7 +16,8 @@ public sealed record CombinationRequest(
     double? Latitude,
     double? Longitude,
     string? StartTime,
-    int? Options);
+    int? Options,
+    string? Cuisine = null);
 
 /// <summary>Getting from one stop to the next, estimated from straight-line distance (not live routing or traffic).</summary>
 /// <param name="Mode">walk | drive.</param>
@@ -96,6 +98,11 @@ internal sealed class EveningPlanner(
             errors["options"] = [$"options must be between 1 and {MaxOptions}."];
         }
 
+        if (r.Cuisine is not null && CuisineSearch.Find(experiences, r.Cuisine) is null)
+        {
+            errors["cuisine"] = [$"Unknown cuisine '{r.Cuisine}'."];
+        }
+
         return errors;
     }
 
@@ -103,6 +110,7 @@ internal sealed class EveningPlanner(
     public async Task<CombinationResponse?> PlanAsync(CombinationRequest r, CancellationToken ct)
     {
         var idea = (await experiences.GetSummariesAsync([r.ExperienceId!.Value], ct)).FirstOrDefault();
+        var cuisine = CuisineSearch.Find(experiences, r.Cuisine);
         if (idea is null)
         {
             return null;
@@ -137,7 +145,7 @@ internal sealed class EveningPlanner(
 
         try
         {
-            var anchors = (await places.SearchAsync(new PlaceQuery(anchorStep.PlaceSearch, market.Country, where,
+            var anchors = (await places.SearchAsync(new PlaceQuery(CuisineSearch.Apply(anchorStep.PlaceSearch, cuisine), market.Country, where,
                     nearViewer ? lat : null, nearViewer ? lng : null, SearchRadius, "en", 10), ct))
                 .Where(p => p.Latitude is not null && p.Longitude is not null)
                 .Select(p => WithDistance(p, lat, lng))
@@ -158,7 +166,7 @@ internal sealed class EveningPlanner(
                 {
                     if (i != anchorIndex)
                     {
-                        partners[i] = await places.SearchAsync(new PlaceQuery(idea.Steps[i].PlaceSearch, market.Country, null,
+                        partners[i] = await places.SearchAsync(new PlaceQuery(CuisineSearch.Apply(idea.Steps[i].PlaceSearch, cuisine), market.Country, null,
                             Math.Round(centreLat, 3), Math.Round(centreLng, 3), radius, "en", 20), ct);
                     }
                 }

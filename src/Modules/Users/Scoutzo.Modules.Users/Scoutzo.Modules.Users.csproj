@@ -7,6 +7,8 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Scoutzo.Modules.Users.Contracts\Scoutzo.Modules.Users.Contracts.csproj" />
     <!-- Account emails (verification, password reset) go out through the Notifications module's public contract. -->
+    <!-- Preference choices: interests are the Experiences categories. -->
+    <ProjectReference Include="..\..\Experiences\Scoutzo.Modules.Experiences.Contracts\Scoutzo.Modules.Experiences.Contracts.csproj" />
     <ProjectReference Include="..\..\Notifications\Scoutzo.Modules.Notifications.Contracts\Scoutzo.Modules.Notifications.Contracts.csproj" />
   </ItemGroup>
 </Project>

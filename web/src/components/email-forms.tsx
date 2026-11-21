@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { requestPasswordReset, resendVerification, resetPassword, type EmailFormState } from "@/app/actions/auth";
+import { passwordMinLength } from "@/lib/password-rules";
+import { PasswordStrength } from "./password-strength";
 
 const inputClass =
   "h-11 w-full rounded-lg border border-border bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent aria-[invalid=true]:border-danger";
@@ -49,6 +51,9 @@ export function ForgotPasswordForm() {
 export function ResetPasswordForm({ userId, token }: { userId: string; token: string }) {
   const [state, action, pending] = useActionState<EmailFormState, FormData>(resetPassword, {});
   const errors = state.fieldErrors ?? {};
+  // React clears the form after each submit, so the bar follows the latest result too.
+  const [typed, setTyped] = useState<{ for: EmailFormState; password: string }>({ for: state, password: "" });
+  const password = typed.for === state ? typed.password : "";
 
   return (
     <form action={action} className="space-y-4" noValidate>
@@ -60,11 +65,22 @@ export function ResetPasswordForm({ userId, token }: { userId: string; token: st
           Request a new link
         </Link>
       )}
-      <Field label="New password" hint="At least 10 characters. A short phrase works well." errors={errors.password}>
-        <input name="password" type="password" required minLength={10} autoComplete="new-password" className={inputClass} aria-invalid={!!errors.password} />
+      <Field label="New password" errors={errors.password}>
+        <input
+          name="password"
+          type="password"
+          required
+          minLength={passwordMinLength}
+          autoComplete="new-password"
+          onChange={(e) => setTyped({ for: state, password: e.target.value })}
+          aria-describedby="new-password-strength"
+          className={inputClass}
+          aria-invalid={!!errors.password}
+        />
       </Field>
+      <PasswordStrength password={password} id="new-password-strength" />
       <Field label="Confirm new password" errors={errors.confirm}>
-        <input name="confirm" type="password" required minLength={10} autoComplete="new-password" className={inputClass} aria-invalid={!!errors.confirm} />
+        <input name="confirm" type="password" required minLength={passwordMinLength} autoComplete="new-password" className={inputClass} aria-invalid={!!errors.confirm} />
       </Field>
       <button type="submit" disabled={pending} className={submitClass}>
         {pending ? "Saving…" : "Set new password"}
