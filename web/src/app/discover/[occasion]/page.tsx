@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ExperienceCard, ExperienceGridSkeleton } from "@/components/experience-card";
+import {
+  ExperienceCard,
+  ExperienceGridSkeleton,
+} from "@/components/experience-card";
+import { AppliedLink, RemoveMark } from "@/components/applied-chip";
 import { FilterMenu } from "@/components/filter-menu";
-import { OccasionCards } from "@/components/occasion-cards";
+import { SectionTag } from "@/components/section-tag";
+import { ShowMoreList } from "@/components/show-more-list";
+import { OccasionIcon } from "@/components/occasion-icon";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
 import { searchCatalogItems } from "@/lib/api/catalog";
@@ -15,6 +22,7 @@ import { getReleaseCalendar } from "@/lib/api/releases";
 import { formatShortDate } from "@/lib/format";
 import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
+import { experiencePhoto } from "@/lib/photos";
 import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
 
 type Props = PageProps<"/discover/[occasion]">;
@@ -22,7 +30,9 @@ type Props = PageProps<"/discover/[occasion]">;
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { occasion } = await props.params;
   const found = (await getOccasions()).find((o) => o.code === occasion);
-  return found ? { title: found.name, description: found.tagline } : { title: "Not found" };
+  return found
+    ? { title: found.name, description: found.tagline }
+    : { title: "Not found" };
 }
 
 export default function DiscoverPage(props: Props) {
@@ -54,62 +64,335 @@ const times = [
 
 type Chip = { code: string; name: string };
 
+/** Vacation trip types, from duration: a long day out, or a getaway (multi-day ideas carry no hours). */
+const trips = [
+  { code: "day", name: "Day out" },
+  { code: "getaway", name: "Getaway" },
+] as const;
+
+type Filter = "setting" | "goodFor" | "budget" | "time" | "trip";
+type State = {
+  setting?: string;
+  goodFor?: string;
+  budget?: string;
+  time?: string;
+  trip?: string;
+  into?: string;
+  group?: string;
+};
+
+/** A quick chip: one tap sets these values (a second tap clears them). */
+type Quick = { label: string; set: Partial<State>; hint?: string };
+
+/**
+ * What each occasion offers (spec §4–5: occasion-specific quick chips, the rest in Filters, no irrelevant filters).
+ * `fixed` values always apply; `defaults` apply until the viewer picks something else.
+ */
+type OccasionConfig = {
+  headline: string;
+  filters: Filter[];
+  quick: Quick[];
+  fixed?: { setting?: "atHome" | "out" };
+  defaults?: { goodFor?: string };
+  settingNames?: Record<string, string>;
+  /** Weekend: "Day trips", "Weekend getaways" and "More activities" as collections after the top picks. */
+  collections?: boolean;
+  /** Surprise Me: one pick at a time, with "Try another". */
+  single?: boolean;
+  /** Heading for the main results (default "Top picks"). */
+  picksHeading?: string;
+  tag?: string;
+};
+
+const configs: Record<string, OccasionConfig> = {
+  tonight: {
+    headline: "Make tonight count",
+    filters: ["setting", "goodFor", "budget", "time"],
+    quick: [
+      { label: "Going out", set: { setting: "out" } },
+      { label: "At home", set: { setting: "atHome" } },
+      { label: "Food", set: { into: "food" } },
+      { label: "Up to 2 h", set: { time: "120" } },
+    ],
+  },
+  weekend: {
+    headline: "Make this weekend count",
+    filters: ["setting", "goodFor", "budget", "time"],
+    quick: [
+      { label: "Food", set: { into: "food" } },
+      { label: "Outdoors", set: { into: "outdoors" } },
+      { label: "Activities", set: { into: "active" } },
+      { label: "Culture", set: { into: "culture" } },
+    ],
+    collections: true,
+  },
+  "date-night": {
+    headline: "Make date night special",
+    filters: ["setting", "budget", "time"],
+    // Moods are editorial groupings of our idea categories (shown in the hint), not provider data.
+    quick: [
+      {
+        label: "Romantic",
+        set: { into: "food,culture,music" },
+        hint: "Food, culture and music ideas",
+      },
+      {
+        label: "Casual",
+        set: { into: "snacks,games,movies,social" },
+        hint: "Street food, games, movies and social ideas",
+      },
+      {
+        label: "Adventure",
+        set: { into: "active,outdoors" },
+        hint: "Active and outdoor ideas",
+      },
+    ],
+    defaults: { goodFor: "couple" },
+    tag: "For two",
+  },
+  "stay-in": {
+    headline: "Make staying in fun",
+    filters: ["goodFor", "budget", "time"],
+    quick: [
+      { label: "Movies", set: { into: "movies" } },
+      { label: "Cooking", set: { into: "food" } },
+      { label: "Games", set: { into: "games" } },
+      { label: "Relaxation", set: { into: "wellness" } },
+    ],
+    fixed: { setting: "atHome" },
+    tag: "No location needed",
+  },
+  vacation: {
+    headline: "Plan your next getaway",
+    filters: ["goodFor", "budget", "trip"],
+    quick: [
+      { label: "Day out", set: { trip: "day" } },
+      { label: "Getaway", set: { trip: "getaway" } },
+      { label: "Low cost", set: { budget: "low" } },
+    ],
+    picksHeading: "Destinations",
+  },
+  "movie-night": {
+    headline: "Pick tonight's movie",
+    filters: ["setting", "goodFor", "time"],
+    quick: [
+      { label: "Streaming", set: { setting: "atHome" }, hint: "Watch at home" },
+      { label: "Theatre", set: { setting: "out" }, hint: "Go to the cinema" },
+    ],
+    settingNames: { atHome: "At home", out: "Cinema" },
+  },
+  "surprise-me": {
+    headline: "Let us surprise you",
+    filters: ["setting", "goodFor", "budget", "time"],
+    quick: [],
+    single: true,
+  },
+};
+const defaultConfig: OccasionConfig = {
+  headline: "Ideas for you",
+  filters: ["setting", "goodFor", "budget", "time"],
+  quick: [],
+};
+
+/** Top picks shown first (4 per row on desktop, 2 on phones). */
+const topCount = 4;
+/** More ideas shown before "Show more". */
+const initialCount = 8;
+
 function one(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" && value ? value : undefined;
 }
 
-async function Discover({ params, searchParams }: Pick<Props, "params" | "searchParams">) {
-  const [{ occasion: code }, query, location] = await Promise.all([params, searchParams, getViewerLocation()]);
-  const [occasions, tags, time] = await Promise.all([getOccasions(), getExperienceTags(), getViewerTime(location.country)]);
+async function Discover({
+  params,
+  searchParams,
+}: Pick<Props, "params" | "searchParams">) {
+  const [{ occasion: code }, query, location] = await Promise.all([
+    params,
+    searchParams,
+    getViewerLocation(),
+  ]);
+  const [occasions, tags, time] = await Promise.all([
+    getOccasions(),
+    getExperienceTags(),
+    getViewerTime(location.country),
+  ]);
   const occasion = occasions.find((o) => o.code === code);
   if (!occasion) notFound();
 
+  const config = configs[occasion.code] ?? defaultConfig;
+  const offers = (f: Filter) => config.filters.includes(f);
   // Only known values reach the API; anything else is ignored rather than shown as an error.
-  const setting = settings.find((s) => s.code === one(query.setting))?.code;
-  const goodFor = tags.goodFor.find((g) => g.code === one(query.goodFor))?.code;
+  const setting =
+    offers("setting") || config.quick.some((q) => q.set.setting)
+      ? settings.find((s) => s.code === one(query.setting))?.code
+      : undefined;
+  const goodFor = offers("goodFor")
+    ? tags.goodFor.find((g) => g.code === one(query.goodFor))?.code
+    : undefined;
+  const trip = offers("trip")
+    ? trips.find((x) => x.code === one(query.trip))?.code
+    : undefined;
+  const group = groups.find((g) => g.code === one(query.group))?.code;
+  const pick = Math.max(0, Number.parseInt(one(query.pick) ?? "0", 10) || 0);
+  const settingChips = settings.map((s) => ({
+    code: s.code,
+    name: config.settingNames?.[s.code] ?? s.name,
+  }));
   const budget = budgets.find((b) => b.code === one(query.budget))?.code;
   const minutes = times.find((m) => m.code === one(query.time))?.code;
   const requested = (one(query.into) ?? one(query.category) ?? "").split(",");
-  const into = tags.categories.filter((c) => requested.includes(c.code)).map((c) => c.code);
+  const into = tags.categories
+    .filter((c) => requested.includes(c.code))
+    .map((c) => c.code);
 
   const result = await recommend({
     occasion: occasion.code,
     country: location.country,
     timeZone: time.browserZone,
-    setting: setting ?? null,
-    goodFor: goodFor ?? null,
+    setting: config.fixed?.setting ?? setting ?? null,
+    goodFor: goodFor ?? config.defaults?.goodFor ?? null,
     maxCost: budget ?? null,
     maxMinutes: minutes ? Number(minutes) : null,
     interests: into.length > 0 ? into : null,
     limit: 24,
   });
 
-  const state = { setting, goodFor, budget, time: minutes, into: into.join(",") || undefined };
-  const hrefWith = (key: keyof typeof state, value: string | undefined) => {
-    const next = new URLSearchParams();
-    for (const [k, v] of Object.entries({ ...state, [key]: value })) if (v) next.set(k, v);
-    const qs = next.toString();
+  const state: State = {
+    setting,
+    goodFor,
+    budget,
+    time: minutes,
+    trip,
+    into: into.join(",") || undefined,
+    group,
+  };
+  // Interests rank ideas in the recommender; a picked interest also narrows the list to ideas in it. Trip type is about
+  // length, which the recommender doesn't filter on. Both apply here, on the returned ideas.
+  const ideas = (result?.results ?? []).filter(
+    (r) =>
+      (into.length === 0 ||
+        into.some((c) => r.experience.categories.includes(c))) &&
+      (!trip ||
+        (trip === "getaway"
+          ? r.experience.durationMinutes === null ||
+            r.experience.categories.includes("travel")
+          : r.experience.durationMinutes !== null)),
+  );
+  const href = (next: State) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(next)) if (v) q.set(k, v);
+    const qs = q.toString();
     return `/discover/${occasion.code}${qs ? `?${qs}` : ""}`;
   };
-  const toggleInterest = (c: string) => {
-    const list = into.includes(c) ? into.filter((x) => x !== c) : [...into, c];
-    return hrefWith("into", list.join(",") || undefined);
+  const hrefWith = (key: keyof State, value: string | undefined) =>
+    href({ ...state, group: undefined, [key]: value });
+  const quickOn = (q: Quick) =>
+    Object.entries(q.set).every(([k, v]) => state[k as keyof State] === v);
+  const quickHref = (q: Quick) => {
+    const on = quickOn(q);
+    const next: State = { ...state, group: undefined };
+    for (const [k, v] of Object.entries(q.set))
+      next[k as keyof State] = on ? undefined : v;
+    return href(next);
   };
-  const anyFilter = Object.values(state).some(Boolean);
-  const single = (key: keyof typeof state, current: string | undefined) => (c: string) => hrefWith(key, c === current ? undefined : c);
+  const inQuick = (key: keyof State, value: string | undefined) =>
+    config.quick.some((q) => quickOn(q) && q.set[key] === value);
+  const applied = [
+    {
+      key: "setting" as const,
+      value: setting,
+      label: settingChips.find((s) => s.code === setting)?.name,
+    },
+    {
+      key: "goodFor" as const,
+      value: goodFor,
+      label: tags.goodFor.find((g) => g.code === goodFor)?.name,
+    },
+    {
+      key: "budget" as const,
+      value: budget,
+      label: budgets.find((b) => b.code === budget)?.name,
+    },
+    {
+      key: "time" as const,
+      value: minutes,
+      label: times.find((m) => m.code === minutes)?.name,
+    },
+    {
+      key: "trip" as const,
+      value: trip,
+      label: trips.find((x) => x.code === trip)?.name,
+    },
+  ]
+    .filter((a) => a.value && a.label && !inQuick(a.key, a.value))
+    .map((a): { key: string; label: string; href: string } => ({
+      key: a.key,
+      label: a.label!,
+      href: hrefWith(a.key, undefined),
+    }))
+    .concat(
+      // Interests picked one by one in Filters (a quick chip that covers them already shows ×).
+      config.quick.some((q) => quickOn(q) && q.set.into)
+        ? []
+        : into.map((c) => ({
+            key: `into-${c}`,
+            label: tags.categories.find((x) => x.code === c)?.name ?? c,
+            href: hrefWith(
+              "into",
+              into.filter((x) => x !== c).join(",") || undefined,
+            ),
+          })),
+    );
+  const anyFilter = [setting, goodFor, budget, minutes, trip, state.into].some(
+    Boolean,
+  );
+  const single =
+    (key: keyof State, current: string | undefined) => (c: string) =>
+      hrefWith(key, c === current ? undefined : c);
+  const forYouOn = !anyFilter;
+  const filterCount =
+    [setting, goodFor, budget, minutes, trip].filter(Boolean).length +
+    (config.quick.some(quickOn) ? 0 : into.length > 0 ? 1 : 0);
+  const chip = (on: boolean) =>
+    `inline-flex h-9 shrink-0 items-center gap-1 rounded-full border px-3.5 text-[13px] whitespace-nowrap transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
+
+  const picks = ideas.slice(0, topCount);
+  const rest = ideas.slice(topCount);
+  const grouped = config.collections ? collectionsOf(ideas, rest) : [];
+  const shownGroup = grouped.find((g) => g.code === group);
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <TimeZoneSync current={time.browserZone} />
-      <nav className="text-sm text-muted">
-        <Link href="/" className="hover:text-accent">
-          ← Home
-        </Link>
+      {/* Occasion tabs (spec figure): switch occasion in one tap; the current one is highlighted. */}
+      <nav
+        aria-label="Occasions"
+        className="-mx-4 flex items-center gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6"
+      >
+        {occasions.map((o) => (
+          <Link
+            key={o.code}
+            href={`/discover/${o.code}`}
+            aria-current={o.code === occasion.code ? "page" : undefined}
+            className={`-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap transition ${
+              o.code === occasion.code
+                ? "border-accent font-semibold text-fg"
+                : "border-transparent text-muted hover:text-fg"
+            }`}
+          >
+            <OccasionIcon code={o.code} className="size-4" />
+            {o.name}
+          </Link>
+        ))}
       </nav>
 
       <header className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{occasion.name}</h1>
-        {/* The small print (what was assumed, where places come from) stays one tap away instead of three lines. */}
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          {config.headline}
+        </h1>
+        {config.tag && <SectionTag>{config.tag}</SectionTag>}
+        {/* The small print (what was assumed, where places come from) stays one tap away. */}
         {result && (
           <details className="group relative">
             <summary
@@ -129,88 +412,223 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
         )}
       </header>
 
-      {/* One line: Filters (where, with whom, budget, time) and the interests as a sideways-scrolling row. */}
-      <section aria-label="Refine" className="flex items-center gap-2">
-        <FilterMenu active={[setting, goodFor, budget, minutes].filter(Boolean).length} align="left">
-          <div className="w-full space-y-2.5">
-            <ChipGroup label="Where" values={settings} isOn={(c) => c === setting} href={single("setting", setting)} />
-            <ChipGroup label="With" values={tags.goodFor} isOn={(c) => c === goodFor} href={single("goodFor", goodFor)} />
-            <ChipGroup label="Budget" values={budgets} isOn={(c) => c === budget} href={single("budget", budget)} />
-            {/* Vacation ideas span days, so an hours filter would only hide nothing or everything. */}
-            {occasion.code !== "vacation" && <ChipGroup label="Time" values={times} isOn={(c) => c === minutes} href={single("time", minutes)} />}
-            {anyFilter && (
-              <Link href={`/discover/${occasion.code}`} scroll={false} className="block text-xs text-accent hover:underline">
-                Clear all
-              </Link>
-            )}
-          </div>
-        </FilterMenu>
-        <div className="-mr-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pr-4 pb-0.5 [scrollbar-width:none] sm:-mr-6 sm:pr-6">
-          {/* What's applied from the menu, removable right here. */}
-          {[
-            { key: "setting" as const, label: settings.find((s) => s.code === setting)?.name },
-            { key: "goodFor" as const, label: tags.goodFor.find((g) => g.code === goodFor)?.name },
-            { key: "budget" as const, label: budgets.find((b) => b.code === budget)?.name },
-            { key: "time" as const, label: times.find((m) => m.code === minutes)?.name },
-          ]
-            .filter((a) => a.label)
-            .map((a) => (
-              <Link
-                key={a.key}
-                href={hrefWith(a.key, undefined)}
-                scroll={false}
-                aria-label={`Remove ${a.label}`}
-                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-[13px] font-medium whitespace-nowrap text-accent-fg"
-              >
-                {a.label} <span aria-hidden>×</span>
-              </Link>
-            ))}
-          {tags.categories.map((c) => {
-            const on = into.includes(c.code);
-            return (
-              <Link
-                key={c.code}
-                href={toggleInterest(c.code)}
-                aria-pressed={on}
-                scroll={false}
-                className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] whitespace-nowrap transition ${
-                  on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
-                }`}
-              >
-                {c.name}
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+      {/* Quick chips (For you + this occasion's few) and Filters for the rest (spec: 5–6 quick chips and a drawer). */}
+      {
+        <section
+          aria-label="Refine"
+          className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6"
+        >
+          <Link
+            href={`/discover/${occasion.code}`}
+            scroll={false}
+            aria-pressed={forYouOn}
+            className={chip(forYouOn)}
+          >
+            For you
+          </Link>
+          {/* Anything set from the Filters menu (and not already a quick chip above), each removable here. */}
+          {applied.map((a) => (
+            <AppliedLink key={a.key} href={a.href} label={a.label} />
+          ))}
+          {config.quick.map((q) => (
+            <Link
+              key={q.label}
+              href={quickHref(q)}
+              scroll={false}
+              aria-pressed={quickOn(q)}
+              title={q.hint}
+              className={chip(quickOn(q))}
+            >
+              {q.label}
+              {quickOn(q) && <RemoveMark />}
+            </Link>
+          ))}
+          <FilterMenu active={filterCount} align="left">
+            <div className="w-full space-y-2.5">
+              {offers("setting") && (
+                <ChipGroup
+                  label="Where"
+                  values={settingChips}
+                  isOn={(c) => c === setting}
+                  href={single("setting", setting)}
+                />
+              )}
+              {offers("goodFor") && (
+                <ChipGroup
+                  label="With"
+                  values={tags.goodFor}
+                  isOn={(c) => c === goodFor}
+                  href={single("goodFor", goodFor)}
+                />
+              )}
+              {offers("budget") && (
+                <ChipGroup
+                  label={
+                    config.defaults?.goodFor === "couple"
+                      ? "Budget for two"
+                      : "Budget"
+                  }
+                  values={budgets}
+                  isOn={(c) => c === budget}
+                  href={single("budget", budget)}
+                />
+              )}
+              {offers("trip") && (
+                <ChipGroup
+                  label="Trip"
+                  values={trips}
+                  isOn={(c) => c === trip}
+                  href={single("trip", trip)}
+                />
+              )}
+              {offers("time") && (
+                <ChipGroup
+                  label="Time"
+                  values={times}
+                  isOn={(c) => c === minutes}
+                  href={single("time", minutes)}
+                />
+              )}
+              <ChipGroup
+                label="Into"
+                values={tags.categories}
+                isOn={(c) => into.includes(c)}
+                href={(c) =>
+                  hrefWith(
+                    "into",
+                    (into.includes(c)
+                      ? into.filter((x) => x !== c)
+                      : [...into, c]
+                    ).join(",") || undefined,
+                  )
+                }
+              />
+              {anyFilter && (
+                <Link
+                  href={`/discover/${occasion.code}`}
+                  scroll={false}
+                  className="block text-xs text-accent hover:underline"
+                >
+                  Clear all
+                </Link>
+              )}
+            </div>
+          </FilterMenu>
+        </section>
+      }
 
       {!result ? (
         <div className="rounded-xl border border-border bg-surface p-10 text-center">
-          <p className="font-medium">Ideas couldn&apos;t be loaded right now.</p>
-          <p className="mt-1 text-sm text-muted">Please try again in a moment.</p>
+          <p className="font-medium">
+            Ideas couldn&apos;t be loaded right now.
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            Please try again in a moment.
+          </p>
         </div>
-      ) : result.results.length === 0 ? (
+      ) : ideas.length === 0 ? (
         <div className="rounded-xl border border-border bg-surface p-10 text-center">
           <p className="font-medium">No ideas match all of those.</p>
           {anyFilter && (
-            <Link href={`/discover/${occasion.code}`} className="mt-2 inline-block text-sm text-accent hover:underline">
+            <Link
+              href={`/discover/${occasion.code}`}
+              className="mt-2 inline-block text-sm text-accent hover:underline"
+            >
               Clear the filters
             </Link>
           )}
         </div>
+      ) : config.single ? (
+        <SurprisePick
+          ideas={ideas}
+          pick={pick}
+          occasion={occasion.code}
+          hrefFor={(n) => {
+            const url = href(state);
+            return `${url}${url.includes("?") ? "&" : "?"}pick=${n}`;
+          }}
+        />
+      ) : shownGroup ? (
+        <section aria-labelledby="group" className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="group" className="text-lg font-semibold tracking-tight">
+              {shownGroup.name}{" "}
+              <span className="text-sm font-normal text-muted">
+                {shownGroup.ideas.length}
+              </span>
+            </h2>
+            <Link
+              href={href({ ...state, group: undefined })}
+              scroll={false}
+              className="text-sm text-muted hover:text-accent"
+            >
+              ← All ideas
+            </Link>
+          </div>
+          <IdeaGrid ideas={shownGroup.ideas} occasion={occasion.code} />
+        </section>
       ) : (
         <>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {result.results.map((r) => (
-              <li key={r.experience.id}>
-                <ExperienceCard experience={r.experience} occasion={occasion.code} reasons={r.matchReasons} saved={r.isSaved} />
-              </li>
-            ))}
-          </ul>
+          <section aria-labelledby="top-picks" className="space-y-2">
+            <h2 id="top-picks" className="text-lg font-semibold tracking-tight">
+              {config.picksHeading ?? "Top picks"}
+            </h2>
+            <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {picks.map((r) => (
+                <li key={r.experience.id}>
+                  <ExperienceCard
+                    compact
+                    experience={r.experience}
+                    occasion={occasion.code}
+                    saved={r.isSaved}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+          {grouped.length > 0 ? (
+            <section aria-labelledby="collections" className="space-y-2">
+              <h2
+                id="collections"
+                className="text-lg font-semibold tracking-tight"
+              >
+                More to explore
+              </h2>
+              <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+                {grouped.map((g) => (
+                  <li key={g.code}>
+                    <CollectionTile
+                      name={g.name}
+                      count={g.ideas.length}
+                      photo={g.photo}
+                      href={href({ ...state, group: g.code })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : (
+            rest.length > 0 && (
+              <section aria-labelledby="more-ideas" className="space-y-2">
+                <h2
+                  id="more-ideas"
+                  className="text-lg font-semibold tracking-tight"
+                >
+                  More ideas
+                </h2>
+                <IdeaGrid ideas={rest} occasion={occasion.code} />
+              </section>
+            )
+          )}
           {result.excludedCount > 0 && (
             <p className="text-sm text-muted">
-              {result.excludedCount} more {result.excludedCount === 1 ? "idea doesn't" : "ideas don't"} fit your filters.{" "}
-              <Link href={`/discover/${occasion.code}`} className="text-accent hover:underline">
+              {result.excludedCount} more{" "}
+              {result.excludedCount === 1 ? "idea doesn't" : "ideas don't"} fit
+              your filters.{" "}
+              <Link
+                href={`/discover/${occasion.code}`}
+                className="text-accent hover:underline"
+              >
                 Clear the filters
               </Link>
             </p>
@@ -223,14 +641,159 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
           <MovieRows />
         </Suspense>
       )}
-
-      <section aria-labelledby="other-occasions" className="space-y-3 border-t border-border pt-6">
-        <h2 id="other-occasions" className="text-lg font-semibold tracking-tight">
-          Something else?
-        </h2>
-        <OccasionCards occasions={occasions} current={occasion.code} />
-      </section>
     </div>
+  );
+}
+
+type Recommendation = NonNullable<
+  Awaited<ReturnType<typeof recommend>>
+>["results"][number];
+
+function IdeaGrid({
+  ideas,
+  occasion,
+}: {
+  ideas: Recommendation[];
+  occasion: string;
+}) {
+  return (
+    <ShowMoreList
+      initial={initialCount}
+      className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
+    >
+      {ideas.map((r) => (
+        <li key={r.experience.id}>
+          <ExperienceCard
+            compact
+            experience={r.experience}
+            occasion={occasion}
+            saved={r.isSaved}
+          />
+        </li>
+      ))}
+    </ShowMoreList>
+  );
+}
+
+/** Weekend collections (spec figure: Day trips, Weekend getaways, More activities), by editorial duration estimates. */
+const groups = [
+  { code: "day", name: "Day trips" },
+  { code: "getaway", name: "Weekend getaways" },
+  { code: "more", name: "More activities" },
+] as const;
+
+function collectionsOf(all: Recommendation[], rest: Recommendation[]) {
+  const pick = {
+    day: all.filter(
+      (r) =>
+        r.experience.durationMinutes !== null &&
+        r.experience.durationMinutes > 180,
+    ),
+    getaway: all.filter((r) => r.experience.durationMinutes === null),
+    more: rest.filter(
+      (r) =>
+        r.experience.durationMinutes !== null &&
+        r.experience.durationMinutes <= 180,
+    ),
+  };
+  return groups
+    .map((g) => ({
+      ...g,
+      ideas: pick[g.code],
+      photo:
+        pick[g.code]
+          .map((r) => experiencePhoto(r.experience)?.src)
+          .find(Boolean) ?? null,
+    }))
+    .filter((g) => g.ideas.length > 0);
+}
+
+function CollectionTile({
+  name,
+  count,
+  photo,
+  href,
+}: {
+  name: string;
+  count: number;
+  photo: string | null;
+  href: string;
+}) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      className="group relative flex h-28 items-end overflow-hidden rounded-xl bg-surface-2 p-3 sm:h-32"
+    >
+      {photo && (
+        <Image
+          src={photo}
+          alt=""
+          fill
+          sizes="(min-width: 640px) 33vw, 100vw"
+          className="object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+        />
+      )}
+      <span
+        className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
+        aria-hidden
+      />
+      <span className="relative text-white">
+        <span className="block text-base font-semibold">{name} →</span>
+        <span className="block text-xs text-white/85">
+          {count} {count === 1 ? "idea" : "ideas"}
+        </span>
+      </span>
+    </Link>
+  );
+}
+
+/** Surprise Me: one idea at a time (best match first), with why, and "Try another" that never repeats the last one. */
+function SurprisePick({
+  ideas,
+  pick,
+  occasion,
+  hrefFor,
+}: {
+  ideas: Recommendation[];
+  pick: number;
+  occasion: string;
+  hrefFor: (n: number) => string;
+}) {
+  const index = pick % ideas.length;
+  const r = ideas[index];
+  return (
+    <section
+      aria-label="Your surprise"
+      className="mx-auto w-full max-w-xl space-y-3"
+    >
+      <ExperienceCard
+        experience={r.experience}
+        occasion={occasion}
+        reasons={r.matchReasons}
+        saved={r.isSaved}
+      />
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <Link
+          href={`/experiences/${r.experience.id}?from=${occasion}`}
+          className="inline-flex h-11 items-center rounded-lg bg-accent px-5 text-sm font-semibold text-accent-fg hover:opacity-90"
+        >
+          Plan this
+        </Link>
+        {ideas.length > 1 && (
+          <Link
+            href={hrefFor(index + 1)}
+            scroll={false}
+            className="inline-flex h-11 items-center rounded-lg border border-border bg-surface px-5 text-sm font-medium hover:border-accent hover:text-accent"
+          >
+            Try another
+          </Link>
+        )}
+      </div>
+      <p className="text-center text-xs text-muted">
+        Idea {index + 1} of {ideas.length}
+      </p>
+    </section>
   );
 }
 
@@ -247,7 +810,9 @@ function ChipGroup({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="w-full text-[11px] font-medium uppercase tracking-wide text-muted">{label}</span>
+      <span className="w-full text-[11px] font-medium uppercase tracking-wide text-muted">
+        {label}
+      </span>
       {values.map((v) => {
         const on = isOn(v.code);
         return (
@@ -256,11 +821,14 @@ function ChipGroup({
             href={href(v.code)}
             aria-pressed={on}
             scroll={false}
-            className={`inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] transition ${
-              on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
+            className={`inline-flex h-9 items-center gap-1 rounded-full border px-3.5 text-[13px] transition ${
+              on
+                ? "border-accent bg-accent text-accent-fg"
+                : "border-border bg-surface hover:border-accent hover:text-accent"
             }`}
           >
             {v.name}
+            {on && <RemoveMark />}
           </Link>
         );
       })}
@@ -272,19 +840,36 @@ function ChipGroup({
 async function MovieRows() {
   await connection();
   const location = await getViewerLocation();
-  const { country, countryName, language } = location;
+  const { country, language } = location;
   const [nowPlaying, popular] = await Promise.all([
-    getReleaseCalendar({ country, channel: "theatrical", from: isoDate(-42), to: isoDate(), order: "desc", pageSize: 60 }),
-    searchCatalogItems({ language, releasedTo: isoDate(), sort: "popularity", pageSize: 16 }),
+    getReleaseCalendar({
+      country,
+      channel: "theatrical",
+      from: isoDate(-42),
+      to: isoDate(),
+      order: "desc",
+      pageSize: 60,
+    }),
+    searchCatalogItems({
+      language,
+      releasedTo: isoDate(),
+      sort: "popularity",
+      pageSize: 16,
+    }),
   ]);
-  const now = nativeFirst(language, nowPlaying.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 16);
+  const now = nativeFirst(
+    language,
+    nowPlaying.items.map((e) =>
+      releaseToItem(e, formatShortDate(e.releaseDate)),
+    ),
+  ).slice(0, 16);
   const picks = popular.ok ? popular.data.items : [];
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       {now.length > 0 && (
         <TitleRow
-          title={`On the big screen in ${countryName}`}
+          title="Recent cinema releases"
           tag="Last 6 weeks"
           hint="Released in cinemas in the last six weeks; check the cinema's own site for showtimes"
           href={`/releases?country=${country}&when=now`}

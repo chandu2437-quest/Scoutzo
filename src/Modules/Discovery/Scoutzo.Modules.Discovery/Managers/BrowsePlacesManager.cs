@@ -143,7 +143,9 @@ internal sealed class BrowsePlacesManager(
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Places provider {Provider} failed while browsing {Category}.", provider.ProviderName, request.Category);
-            return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, null, [], "Places couldn't be loaded right now. Please try again shortly.");
+            // Say where we searched, so the page can offer Retry (a missing "near" means "no location yet").
+            return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, nearViewer ? "near you" : $"in {where}", [],
+                "Places couldn't be loaded right now. Please try again shortly.");
         }
 
         var results = found

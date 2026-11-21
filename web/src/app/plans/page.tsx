@@ -10,23 +10,32 @@ import { getCurrentUser } from "@/lib/api/session";
 
 export const metadata: Metadata = { title: "My plans" };
 
-export default function PlansPage() {
+const views = [
+  { code: "upcoming", name: "Upcoming" },
+  { code: "drafts", name: "Drafts" },
+  { code: "past", name: "Past" },
+] as const;
+
+export default function PlansPage(props: PageProps<"/plans">) {
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <header className="space-y-1">
-        <h1 className="text-3xl font-semibold tracking-tight">My plans</h1>
-        <p className="text-muted">Upcoming and draft plans. Add ideas from any occasion with &ldquo;Add to plan&rdquo;.</p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">My plans</h1>
       </header>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" aria-label="Loading plans" />}>
-        <Plans />
+        <Plans searchParams={props.searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Plans() {
+async function Plans({ searchParams }: Pick<PageProps<"/plans">, "searchParams">) {
   if (!(await getCurrentUser())) redirect("/login?next=/plans");
+  const { view: raw } = await searchParams;
   const [upcoming, drafts, past, occasions] = await Promise.all([listPlans("upcoming"), listPlans("drafts"), listPlans("past"), getOccasions()]);
+  const lists = { upcoming, drafts, past };
+  // Default: the first tab with something in it.
+  const view = views.find((v) => v.code === raw)?.code ?? views.find((v) => lists[v.code].length > 0)?.code ?? "upcoming";
 
   return (
     <>
@@ -43,9 +52,30 @@ async function Plans() {
           </p>
         </div>
       )}
-      <Section title="Upcoming" plans={upcoming} />
-      <Section title="Drafts" plans={drafts} />
-      <Section title="Past" plans={past} />
+      {/* Tabs (spec figure): Upcoming, Drafts, Past, and Saved (your saved ideas and titles). */}
+      <nav aria-label="Plans" className="-mx-4 flex items-center gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+        {views.map((v) => (
+          <Link
+            key={v.code}
+            href={`/plans?view=${v.code}`}
+            aria-current={v.code === view ? "page" : undefined}
+            className={`-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap ${
+              v.code === view ? "border-accent font-semibold text-fg" : "border-transparent text-muted hover:text-fg"
+            }`}
+          >
+            {v.name}
+            <span className="text-xs text-muted">{lists[v.code].length}</span>
+          </Link>
+        ))}
+        <Link href="/saved" className="-mb-px inline-flex h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm whitespace-nowrap text-muted hover:text-fg">
+          Saved →
+        </Link>
+      </nav>
+      {lists[view].length === 0 ? (
+        upcoming.length + drafts.length + past.length > 0 && <p className="text-sm text-muted">Nothing here.</p>
+      ) : (
+        <Section title={views.find((v) => v.code === view)!.name} plans={lists[view]} />
+      )}
     </>
   );
 }

@@ -10,7 +10,7 @@ import { OccasionGrid } from "@/components/occasion-grid";
 import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRowSkeleton } from "@/components/title-row";
-import { WatchTabs } from "@/components/watch-tabs";
+import { PosterPanel } from "@/components/poster-panel";
 import { recommend } from "@/lib/api/discovery";
 import { getOccasions, listExperiences, type ExperienceSummary } from "@/lib/api/experiences";
 import { listPlans } from "@/lib/api/plans";
@@ -141,7 +141,8 @@ async function Ideas() {
     photo: experiencePhoto(e)?.src ?? null,
     planNearby: e.id === combination?.id,
   }));
-  return <HomeIdeas heading={`Ideas for your ${partOfDay(time.hour)}`} ideas={ideas} country={location.country} city={location.city ?? null} />;
+  const part = partOfDay(time.hour);
+  return <HomeIdeas when={part === "night" ? "Tonight" : `This ${part}`} ideas={ideas} country={location.country} city={location.city ?? null} />;
 }
 
 function IdeasSkeleton() {
@@ -187,7 +188,7 @@ async function NearbyNow() {
   return <HomePlaces country={location.country} />;
 }
 
-/** One tabbed movie row: in theatres and new on OTT, from real per-country release dates (more on /movies). */
+/** New on streaming and recent cinema releases, side by side (spec figure), from real per-country release dates. */
 async function Watch() {
   await connection();
   const location = await withPreferredLanguages(await getViewerLocation());
@@ -197,15 +198,32 @@ async function Watch() {
     getReleaseCalendar({ country, channel: "theatrical", from: isoDate(-nowPlayingDays), to: today, order: "desc", pageSize: 40 }),
     getReleaseCalendar({ country, channel: "ott", from: isoDate(-newOnOttDays), to: today, order: "desc", pageSize: 40 }),
   ]);
-  const inTheatres = nativeFirst(language, theatres.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 12);
-  const newOnOtt = nativeFirst(language, ott.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 12);
+  const inTheatres = nativeFirst(language, theatres.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 10);
+  const newOnOtt = nativeFirst(language, ott.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 10);
+  if (inTheatres.length + newOnOtt.length === 0) return null;
   return (
-    <WatchTabs
-      tabs={[
-        { key: "theatres", label: "In theatres", hint: `Recent cinema releases in ${countryName}, ${location.languageName} first`, href: "/movies", items: inTheatres },
-        { key: "ott", label: "New on OTT", hint: `Digital releases in ${countryName} · open a title for where to watch`, href: `/releases?country=${country}&channel=ott`, items: newOnOtt },
-      ]}
-    />
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {newOnOtt.length > 0 && (
+        <PosterPanel
+          id="home-streaming"
+          title="New on streaming"
+          tag={`${location.languageName} first`}
+          hint={`Digital release dates in ${countryName}; open a title for where to watch`}
+          href={`/releases?country=${country}&channel=ott`}
+          items={newOnOtt}
+        />
+      )}
+      {inTheatres.length > 0 && (
+        <PosterPanel
+          id="home-cinema"
+          title="Recent cinema releases"
+          tag={`Last ${nowPlayingDays} days`}
+          hint={`Released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`}
+          href={`/releases?country=${country}`}
+          items={inTheatres}
+        />
+      )}
+    </div>
   );
 }
 

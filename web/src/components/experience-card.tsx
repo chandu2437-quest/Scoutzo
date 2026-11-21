@@ -26,13 +26,17 @@ export function ExperienceCard({
   occasion,
   reasons = [],
   saved = false,
+  compact = false,
 }: {
   experience: CardExperience;
   occasion?: string;
   reasons?: readonly string[];
   saved?: boolean;
+  /** Grid of 4 (2 on phones): image, title, duration and cost only; the description and reasons are on the idea page. */
+  compact?: boolean;
 }) {
-  const meta = [experience.setting ? settingLabel(experience.setting) : null, durationLabel(experience.durationMinutes), costLabel(experience.costLevel)].filter(
+  // Compact cards keep to one line on phones: duration and cost only.
+  const meta = [experience.setting && !compact ? settingLabel(experience.setting) : null, durationLabel(experience.durationMinutes), costLabel(experience.costLevel)].filter(
     (m): m is string => !!m,
   );
   const icon = occasion && occasion !== "surprise-me" ? occasion : (experience.occasions[0] ?? "surprise-me");
@@ -59,10 +63,10 @@ export function ExperienceCard({
           <OccasionIcon code={icon} className="size-7 text-fg/80" />
         </div>
       )}
-      <div className="flex flex-1 flex-col gap-2 p-4">
+      <div className={`flex flex-1 flex-col ${compact ? "gap-1 p-3" : "gap-2 p-4"}`}>
         <h3 className="font-semibold leading-snug group-hover:text-accent">{experience.title}</h3>
-        <p className="text-base text-muted">{experience.summary}</p>
-        {reasons.length > 0 && (
+        {!compact && <p className="text-base text-muted">{experience.summary}</p>}
+        {!compact && reasons.length > 0 && (
           <ul className="space-y-1 text-xs" aria-label="Why it matches">
             {reasons.slice(0, 2).map((r) => (
               <li key={r} className="flex gap-1.5 text-fg/90">
@@ -72,7 +76,7 @@ export function ExperienceCard({
             ))}
           </ul>
         )}
-        <p className="mt-auto flex items-center gap-2 pt-2 text-xs text-muted">
+        <p className={`mt-auto flex items-center gap-2 text-xs text-muted ${compact ? "pt-1" : "pt-2"}`}>
           <span className="min-w-0 flex-1">{meta.join(" · ")}</span>
           {saved && <span className="shrink-0 rounded-full bg-accent/15 px-2 py-0.5 font-medium text-accent">Saved</span>}
         </p>

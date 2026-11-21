@@ -11,7 +11,6 @@ export const metadata: Metadata = { title: "Restaurants" };
 export default function RestaurantsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight">Restaurants</h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
         <Browser searchParams={searchParams} />
       </Suspense>
@@ -32,7 +31,6 @@ async function Browser({ searchParams }: { searchParams: Promise<{ q?: string | 
       country={location.country}
       kinds={kinds.cuisines}
       favourites={preferences?.cuisines ?? []}
-      signedIn={user !== null}
     />
   );
 }

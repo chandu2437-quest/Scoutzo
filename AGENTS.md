@@ -165,7 +165,28 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
      signed in; the reasons are shown), fetched only when scrolled into view.
   6. **What to watch** (`WatchTabs`): one row with In theatres / New on OTT tabs (real per-country release dates), 12 each.
   7. Saved for later (signed in), 8 items.
-  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Chips and filter buttons are 36px tall (`h-9`), occasion tiles 72px; card summaries use 16px text. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
+  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Chips and filter buttons are 36px tall (`h-9`), occasion tiles 72px; card summaries use 16px text. **Movie truthfulness** (phase 2a): cinema rows say "New in cinemas" (release dates, not showtimes); title pages show
+  "Not yet rated" for zero votes, "Expected" for future dates, hide empty tag boxes, and lead with one status action (a
+  showtimes web search for a cinema release in the last 42 days, "Expected …" for upcoming, else Where to watch). /movies has 8
+  sections (featured, new in cinemas, coming soon, popular and new in your language, recent movies and new series in other
+  languages, an Explore line of genre/language shortcuts). **Occasion pages** (phase 2b, `configs` in `/discover/[occasion]`): each occasion offers only relevant filters (Date Night
+  defaults to couples with "Budget for two"; Stay In is always at home; Vacation has Trip (day out / getaway) instead of hours;
+  Movie Night's Where reads At home / Cinema); Weekend groups ideas into quick plans / make a day of it / getaways; Surprise Me
+  shows one pick with "Try another" (`?pick=`); lists show 8 then "Show N more" (`ShowMoreList`, no new request).
+  Restaurants/Activities show 12 then Show more, sortable by Best match / Nearest / Top rated on the loaded results.
+  `/releases` groups titles by week (This week, Last week, Next week, ranges), viewer's language first within a week, ~24
+  titles then Show more. **Spec layouts** (V2 master specification figures, `~/Downloads/Scoutzo_V2_Master_Specification-2.docx`): Home has 3 occasion
+  tiles per row + More on phones, "Top ideas for you" (2 on phones), and New on streaming / Recent cinema releases as two
+  panels (`PosterPanel`). Occasion pages: occasion tabs, a "Make this … count" headline, For you + a few occasion quick chips
+  (Date Night moods are editorial groupings of categories) + Filters, Top picks (4 compact cards), then Weekend collections
+  (Day trips, Weekend getaways, More activities; `?group=`) or More ideas. /movies has tabs For you / Movies / TV / Theatres /
+  Streaming and a compact featured carousel (≤320px). Title pages: compact backdrop, Share, "Make a plan around it", Similar
+  titles (same genre, same language first). Restaurants/Activities: headline + "what" search, 5 shortcut tiles + More, a
+  visible filter row, 4-column grid, collections (each one typed search). My plans: tabs Upcoming / Drafts / Past / Saved;
+  a plan shows the gap between steps, Directions (map search), and a sticky summary with Add to calendar (.ics); Share and
+  Reminders are marked "soon". Not built (need data or Sprint 4): theatre comparison and movie-first experience pages,
+  maps, events, Free/Indoor/Outdoor filters, plan sharing and reminders. **Section states:** each places section shows "couldn't be loaded"
+  with Retry (`LoadError`; Retry is a fresh request, never the cached failure); "no location" asks for one instead. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
   "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer
   why as its tooltip. Filters take one line: places pages share `PlaceToolbar` (area · Near me · a Filters menu, then one
   scrolling row of cuisines/kinds); /movies has one row of Genre/Language/Type/Year menus; occasion pages (`/discover/[occasion]`) have a Filters

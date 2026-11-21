@@ -1,19 +1,24 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { Backdrop, Poster } from "@/components/poster";
 import { AddToPlanSlot } from "@/components/add-to-plan-slot";
 import { SaveButton } from "@/components/save-button";
+import { OccasionIcon } from "@/components/occasion-icon";
+import { ShareButton } from "@/components/share-button";
+import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { WhereToWatch } from "@/components/where-to-watch";
 import { getItemAvailability } from "@/lib/api/availability";
-import { getCatalogItem, getVocabularies, type CatalogItemDetails, type CatalogItemTerm, type Vocabulary } from "@/lib/api/catalog";
+import { getCatalogItem, getVocabularies, searchCatalogItems, type CatalogItemDetails, type CatalogItemTerm, type Vocabulary } from "@/lib/api/catalog";
 import { resolveMarket } from "@/lib/api/reference";
 import { getItemReleases, type ReleaseChannel } from "@/lib/api/releases";
 import { getViewerLocation } from "@/lib/location";
 import { formatDate, formatRating, formatRuntime, titleCase } from "@/lib/format";
 import { languageName } from "@/lib/languages";
+import { isoDate } from "@/lib/release-items";
 
 export async function generateMetadata(props: PageProps<"/title/[id]">): Promise<Metadata> {
   const { id } = await props.params;
@@ -36,6 +41,9 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
 
   const runtime = formatRuntime(item.runtimeMinutes);
   const releaseDate = formatDate(item.releaseDate);
+  // "Expected" vs "Released" depends on today's date: request time only.
+  await connection();
+  const upcoming = isFuture(item.releaseDate);
 
   return (
     <article className="flex flex-col gap-4 sm:gap-6">
@@ -65,17 +73,23 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
                 </>
               )}
               <Dot />
-              <span className="inline-flex items-center gap-1 text-fg">
-                <span aria-hidden className="text-accent">★</span>
-                <span className="font-semibold">{formatRating(item.voteAverage)}</span>
-                <span className="text-muted">({item.voteCount.toLocaleString("en-US")} votes)</span>
-              </span>
+              {item.voteCount > 0 ? (
+                <span className="inline-flex items-center gap-1 text-fg" title="TMDB user rating">
+                  <span aria-hidden className="text-accent">★</span>
+                  <span className="font-semibold">{formatRating(item.voteAverage)}</span>
+                  <span className="text-muted">({item.voteCount.toLocaleString("en-US")} TMDB votes)</span>
+                </span>
+              ) : (
+                <span>Not yet rated</span>
+              )}
             </p>
           </header>
 
           <Suspense fallback={<div className="h-10 w-32 animate-pulse rounded-lg bg-surface" />}>
             <div className="flex flex-wrap items-start gap-3">
+              <StatusAction item={item} searchParams={searchParams} />
               <SaveSection titleId={item.id} />
+              <ShareButton title={item.title} />
               <AddToPlanSlot item={{ type: "title", id: item.id }} occasion="movie-night" returnTo={`/title/${item.id}`} />
             </div>
           </Suspense>
@@ -106,9 +120,39 @@ async function TitleContent({ params, searchParams }: Pick<PageProps<"/title/[id
         </div>
       </div>
 
+      {/* Make a plan around it (spec figure): the occasions a title fits. */}
+      <section aria-labelledby="plan-it" className="space-y-2">
+        <h2 id="plan-it" className="text-lg font-semibold tracking-tight">
+          Make a plan around it
+        </h2>
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {[
+            { href: "/discover/movie-night", title: "Make a movie night", hint: "Ideas for watching it together", icon: "movie-night" },
+            { href: "/discover/movie-night?setting=out", title: "Dinner + movie", hint: "Dinner near a cinema, then the film", icon: "date-night" },
+            { href: "/discover/stay-in?into=movies", title: "Stay in", hint: "Snacks and a cosy night at home", icon: "stay-in" },
+          ].map((l) => (
+            <li key={l.title}>
+              <Link href={l.href} className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-3 transition hover:border-accent">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
+                  <OccasionIcon code={l.icon} className="size-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold group-hover:text-accent">{l.title} →</span>
+                  <span className="block truncate text-xs text-muted">{l.hint}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Suspense fallback={<TitleRowSkeleton rows={1} />}>
+        <SimilarTitles item={item} />
+      </Suspense>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Tags terms={item.terms} vocabularies={vocabularies} />
-        <Facts item={item} releaseDate={releaseDate} />
+        <Facts item={item} releaseDate={releaseDate} upcoming={upcoming} />
       </div>
     </article>
   );
@@ -191,6 +235,79 @@ async function SaveSection({ titleId }: { titleId: string }) {
   return <SaveButton item={item} returnTo={`/title/${titleId}`} initial={result.ok ? result.data : null} />;
 }
 
+/** True when an ISO date (yyyy-mm-dd) is after today (UTC). */
+function isFuture(date: string | null | undefined): boolean {
+  return !!date && date.slice(0, 10) > isoDate();
+}
+
+/** Recent cinema releases count as "maybe still showing" for this many days. */
+const cinemaWindowDays = 42;
+
+/**
+ * The action that fits the title's status in the viewer's country: a showtimes search for a recent cinema release (we have
+ * no showtimes feed, so it opens a web search rather than implying live listings), "Expected …" for an upcoming release,
+ * otherwise a jump to Where to watch. Release dates come from the Releases module (TMDB).
+ */
+async function StatusAction({ item, searchParams }: { item: CatalogItemDetails } & Pick<PageProps<"/title/[id]">, "searchParams">) {
+  const { country } = await searchParams;
+  const location = await getViewerLocation();
+  const market = resolveMarket(location.markets, country ?? location.country);
+  await connection();
+  const today = isoDate();
+  const releases = market && item.kind === "movie" ? ((await getItemReleases(item.id, market.country))?.releases ?? []) : [];
+  const since = isoDate(-cinemaWindowDays);
+  const inCinemas = releases.some((r) => r.channel === "theatrical" && r.releaseDate.slice(0, 10) <= today && r.releaseDate.slice(0, 10) >= since);
+  const next = releases.filter((r) => r.releaseDate.slice(0, 10) > today).sort((a, b) => a.releaseDate.localeCompare(b.releaseDate))[0];
+  const upcoming = next && !releases.some((r) => r.releaseDate.slice(0, 10) <= today) ? next : null;
+
+  const primary = "inline-flex h-10 items-center gap-1.5 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg hover:opacity-90";
+  if (inCinemas) {
+    const where = location.city ?? market?.name ?? "";
+    return (
+      <a
+        href={`https://www.google.com/search?q=${encodeURIComponent(`${item.title} showtimes ${where}`.trim())}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Opens a web search: Scoutzo doesn't have live showtimes"
+        className={primary}
+      >
+        Find showtimes ↗
+      </a>
+    );
+  }
+  if (upcoming) {
+    return (
+      <span className="inline-flex h-10 items-center rounded-lg border border-accent/40 bg-accent/10 px-4 text-sm font-medium text-accent">
+        Expected {upcoming.channel === "ott" ? "on OTT" : "in cinemas"} {formatDate(upcoming.releaseDate)}
+        {upcoming.confidence === "tentative" ? " (may change)" : ""}
+      </span>
+    );
+  }
+  return (
+    <a href="#where-to-watch" className={primary}>
+      Where to watch ↓
+    </a>
+  );
+}
+
+/**
+ * Similar titles: the same first genre, the title's own language first, most popular first. Built from our catalog (TMDB
+ * metadata); no recommendation feed is implied.
+ */
+async function SimilarTitles({ item }: { item: CatalogItemDetails }) {
+  const genre = item.genres[0];
+  if (!genre) return null;
+  const [same, all] = await Promise.all([
+    searchCatalogItems({ genre, language: item.originalLanguage, sort: "popularity", pageSize: 12 }),
+    searchCatalogItems({ genre, sort: "popularity", pageSize: 12 }),
+  ]);
+  const seen = new Set([item.id]);
+  const items = [...(same.ok ? same.data.items : []), ...(all.ok ? all.data.items : [])].filter((i) => !seen.has(i.id) && seen.add(i.id)).slice(0, 12);
+  if (items.length === 0) return null;
+  const genreName = item.terms.find((t) => t.vocabulary === "genre" && t.code === genre)?.displayName ?? titleCase(genre);
+  return <TitleRow title="Similar titles" tag={genreName} hint={`Popular ${genreName.toLowerCase()} titles, ${languageName(item.originalLanguage)} first`} href={`/browse?genre=${genre}`} items={items} />;
+}
+
 function Dot() {
   return <span aria-hidden>·</span>;
 }
@@ -201,6 +318,7 @@ function Tags({ terms, vocabularies }: { terms: CatalogItemTerm[]; vocabularies:
     .filter((v) => v.code !== "genre")
     .map((v) => ({ vocabulary: v, terms: terms.filter((t) => t.vocabulary === v.code) }))
     .filter((g) => g.terms.length > 0);
+  if (groups.length === 0) return null;
 
   return (
     <section className="rounded-xl border border-border bg-surface p-5 lg:col-span-2">
@@ -242,7 +360,7 @@ function externalLink(source: string, value: string): string | null {
   return null;
 }
 
-function Facts({ item, releaseDate }: { item: CatalogItemDetails; releaseDate: string | null }) {
+function Facts({ item, releaseDate, upcoming }: { item: CatalogItemDetails; releaseDate: string | null; upcoming: boolean }) {
   const attributes = Object.entries(item.attributes ?? {}).filter(([, v]) => v !== null && typeof v !== "object");
   const externalIds = Object.entries(item.externalIds);
 
@@ -250,7 +368,12 @@ function Facts({ item, releaseDate }: { item: CatalogItemDetails; releaseDate: s
     <section className="rounded-xl border border-border bg-surface p-5">
       <h2 className="font-semibold">Details</h2>
       <dl className="mt-4 space-y-2 text-sm">
-        {releaseDate && <Fact label={item.kind === "series" ? "First aired" : "Released"} value={releaseDate} />}
+        {releaseDate && (
+          <Fact
+            label={upcoming ? (item.kind === "series" ? "Premieres" : "Expected") : item.kind === "series" ? "First aired" : "Released"}
+            value={releaseDate}
+          />
+        )}
         {attributes.map(([key, value]) => (
           <Fact key={key} label={titleCase(key)} value={typeof value === "string" ? titleCase(value) : String(value)} />
         ))}

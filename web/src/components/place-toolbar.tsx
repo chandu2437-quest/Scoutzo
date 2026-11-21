@@ -1,15 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { AppliedButton, RemoveMark } from "./applied-chip";
 import { FilterMenu } from "./filter-menu";
 import { CrosshairIcon, SearchIcon } from "./icons";
 
-export type PlaceFilters = { openNow: boolean; minRating: number | null; maxPriceLevel: number | null; maxDistanceMeters: number | null };
+export type PlaceFilters = {
+  openNow: boolean;
+  minRating: number | null;
+  maxPriceLevel: number | null;
+  maxDistanceMeters: number | null;
+};
 
-export const noPlaceFilters: PlaceFilters = { openNow: false, minRating: null, maxPriceLevel: null, maxDistanceMeters: null };
+export const noPlaceFilters: PlaceFilters = {
+  openNow: false,
+  minRating: null,
+  maxPriceLevel: null,
+  maxDistanceMeters: null,
+};
 
 export const filterChip = (on: boolean) =>
-  `inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent"}`;
+  `inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-[13px] transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent"}`;
 
 /**
  * The compact toolbar for every places page (idea pages, Restaurants, Activities): one line for where (area search,
@@ -27,6 +38,7 @@ export function PlaceToolbar({
   filters,
   onFilters,
   children,
+  lead,
 }: {
   country: string;
   area: string | null;
@@ -38,10 +50,93 @@ export function PlaceToolbar({
   filters: PlaceFilters;
   onFilters: (filters: PlaceFilters) => void;
   children?: React.ReactNode;
+  /**
+   * A page's own "what" search (Restaurants / Activities), shown first. The area box then sits beside it on wider screens
+   * and moves into the Filters menu on phones, so search, location and filters stay one line.
+   */
+  lead?: React.ReactNode;
 }) {
   const [input, setInput] = useState(area ?? "");
-  const set = (patch: Partial<PlaceFilters>) => onFilters({ ...filters, ...patch });
-  const active = [filters.openNow, filters.minRating !== null, filters.maxPriceLevel !== null, filters.maxDistanceMeters !== null].filter(Boolean).length;
+  const set = (patch: Partial<PlaceFilters>) =>
+    onFilters({ ...filters, ...patch });
+  const active = [
+    filters.openNow,
+    filters.minRating !== null,
+    filters.maxPriceLevel !== null,
+    filters.maxDistanceMeters !== null,
+  ].filter(Boolean).length;
+  const filterChips = (
+    <>
+      <button
+        type="button"
+        aria-pressed={filters.openNow}
+        onClick={() => set({ openNow: !filters.openNow })}
+        className={filterChip(filters.openNow)}
+      >
+        Open now
+        {filters.openNow && <RemoveMark />}
+      </button>
+      <button
+        type="button"
+        aria-pressed={filters.minRating === 4}
+        onClick={() => set({ minRating: filters.minRating === 4 ? null : 4 })}
+        className={filterChip(filters.minRating === 4)}
+      >
+        ★ 4+
+        {filters.minRating === 4 && <RemoveMark />}
+      </button>
+      {[
+        { level: 1, name: "Inexpensive" },
+        { level: 2, name: "≤ Moderate" },
+      ].map((p) => (
+        <button
+          key={p.level}
+          type="button"
+          aria-pressed={filters.maxPriceLevel === p.level}
+          onClick={() =>
+            set({
+              maxPriceLevel: filters.maxPriceLevel === p.level ? null : p.level,
+            })
+          }
+          className={filterChip(filters.maxPriceLevel === p.level)}
+        >
+          {p.name}
+          {filters.maxPriceLevel === p.level && <RemoveMark />}
+        </button>
+      ))}
+      {hasPosition &&
+        [1000, 3000].map((m) => (
+          <button
+            key={m}
+            type="button"
+            aria-pressed={filters.maxDistanceMeters === m}
+            onClick={() =>
+              set({
+                maxDistanceMeters: filters.maxDistanceMeters === m ? null : m,
+              })
+            }
+            className={filterChip(filters.maxDistanceMeters === m)}
+          >
+            ≤{" "}
+            {m >= 1000
+              ? country === "US"
+                ? `${(m / 1609).toFixed(1)} mi`
+                : `${m / 1000} km`
+              : `${m} m`}
+            {filters.maxDistanceMeters === m && <RemoveMark />}
+          </button>
+        ))}
+      {active > 0 && (
+        <button
+          type="button"
+          onClick={() => onFilters(noPlaceFilters)}
+          className="text-xs text-accent hover:underline"
+        >
+          Clear filters
+        </button>
+      )}
+    </>
+  );
 
   return (
     <section
@@ -49,8 +144,9 @@ export function PlaceToolbar({
       className="sticky top-14 z-10 -mx-4 space-y-2 border-b border-border bg-bg/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6"
     >
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {lead}
         <form
-          className="flex min-w-0 flex-1 items-center gap-1.5"
+          className={`min-w-0 items-center gap-1.5 ${lead ? "hidden w-52 sm:flex lg:w-64" : "flex flex-1"}`}
           onSubmit={(e) => {
             e.preventDefault();
             onArea(input.trim() || null);
@@ -67,9 +163,14 @@ export function PlaceToolbar({
               className="w-full min-w-0 bg-transparent text-sm outline-none"
             />
           </label>
-          <button type="submit" className="hidden h-9 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg hover:opacity-90 sm:block">
-            Go
-          </button>
+          {!lead && (
+            <button
+              type="submit"
+              className="hidden h-9 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg hover:opacity-90 sm:block"
+            >
+              Go
+            </button>
+          )}
         </form>
         <button
           type="button"
@@ -83,46 +184,36 @@ export function PlaceToolbar({
           className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm disabled:opacity-60 ${nearMe ? "border-accent text-accent" : "border-border hover:border-accent"}`}
         >
           <CrosshairIcon className="size-4" />
-          <span className="hidden sm:inline">{locating ? "Locating…" : "Near me"}</span>
+          <span className="hidden sm:inline">
+            {locating ? "Locating…" : "Near me"}
+          </span>
         </button>
         <FilterMenu active={active}>
-          <button type="button" aria-pressed={filters.openNow} onClick={() => set({ openNow: !filters.openNow })} className={filterChip(filters.openNow)}>
-            Open now
-          </button>
-          <button type="button" aria-pressed={filters.minRating === 4} onClick={() => set({ minRating: filters.minRating === 4 ? null : 4 })} className={filterChip(filters.minRating === 4)}>
-            ★ 4+
-          </button>
-          {[
-            { level: 1, name: "Inexpensive" },
-            { level: 2, name: "≤ Moderate" },
-          ].map((p) => (
-            <button
-              key={p.level}
-              type="button"
-              aria-pressed={filters.maxPriceLevel === p.level}
-              onClick={() => set({ maxPriceLevel: filters.maxPriceLevel === p.level ? null : p.level })}
-              className={filterChip(filters.maxPriceLevel === p.level)}
+          {lead && (
+            <form
+              className="flex w-full gap-1.5 sm:hidden"
+              onSubmit={(e) => {
+                e.preventDefault();
+                onArea(input.trim() || null);
+              }}
             >
-              {p.name}
-            </button>
-          ))}
-          {hasPosition &&
-            [1000, 3000].map((m) => (
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={`Area, e.g. ${country === "IN" ? "Gachibowli" : "Downtown"}`}
+                maxLength={100}
+                aria-label="Area to search in"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent"
+              />
               <button
-                key={m}
-                type="button"
-                aria-pressed={filters.maxDistanceMeters === m}
-                onClick={() => set({ maxDistanceMeters: filters.maxDistanceMeters === m ? null : m })}
-                className={filterChip(filters.maxDistanceMeters === m)}
+                type="submit"
+                className="h-9 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg"
               >
-                ≤ {m >= 1000 ? (country === "US" ? `${(m / 1609).toFixed(1)} mi` : `${m / 1000} km`) : `${m} m`}
+                Go
               </button>
-            ))}
-          {active > 0 && (
-            <button type="button" onClick={() => onFilters(noPlaceFilters)} className="text-xs text-accent hover:underline">
-              Clear filters
-            </button>
+            </form>
           )}
+          {filterChips}
         </FilterMenu>
       </div>
 
@@ -143,6 +234,18 @@ export function PlaceToolbar({
               ×
             </button>
           </span>
+        )}
+        {/* Filters that are on, always visible here (the menu may be closed), each removable. */}
+        {filters.openNow && <AppliedButton label="Open now" onRemove={() => set({ openNow: false })} />}
+        {filters.minRating !== null && <AppliedButton label={`★ ${filters.minRating}+`} onRemove={() => set({ minRating: null })} />}
+        {filters.maxPriceLevel !== null && (
+          <AppliedButton label={filters.maxPriceLevel === 1 ? "Inexpensive" : "≤ Moderate"} onRemove={() => set({ maxPriceLevel: null })} />
+        )}
+        {filters.maxDistanceMeters !== null && (
+          <AppliedButton
+            label={`≤ ${country === "US" ? `${(filters.maxDistanceMeters / 1609).toFixed(1)} mi` : `${filters.maxDistanceMeters / 1000} km`}`}
+            onRemove={() => set({ maxDistanceMeters: null })}
+          />
         )}
         {children}
       </div>
