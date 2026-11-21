@@ -21,6 +21,8 @@ internal sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
 
     public DbSet<UserPreferences> Preferences => Set<UserPreferences>();
 
+    public DbSet<SearchHistoryEntry> SearchHistory => Set<SearchHistoryEntry>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -43,6 +45,17 @@ internal sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
             e.PrimitiveCollection(p => p.Cuisines).HasMaxLength(1000);
             e.PrimitiveCollection(p => p.MovieGenres).HasMaxLength(1000);
             e.PrimitiveCollection(p => p.MovieLanguages).HasMaxLength(200);
+        });
+        builder.Entity<SearchHistoryEntry>(e =>
+        {
+            e.ToTable("SearchHistory");
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).ValueGeneratedNever();
+            e.Property(s => s.Kind).HasMaxLength(16);
+            e.Property(s => s.Value).HasMaxLength(200);
+            e.Property(s => s.Label).HasMaxLength(100);
+            e.HasIndex(s => new { s.UserId, s.SearchedAt });
+            e.HasOne<ScoutzoUser>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

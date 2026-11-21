@@ -144,10 +144,15 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
   first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
   because no per-location trending data exists.
-- **Home vs Movies** (owner's decision, 2026-11-20): `/` is occasion-first: occasion cards, a "right now" ideas row chosen by the
-  viewer's local day/time (`src/lib/local-time.ts`; the browser sends only its IANA zone in the `scoutzo-tz` cookie, otherwise a
-  labelled per-country guess), "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital
-  release dates, not a per-service ranking) and one "In theatres" row. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
+- **Home vs Movies** (owner's decisions, 2026-11-20 and 2026-11-21): `/` is occasion-first: occasion cards, then **Food near you**
+  and **Things to do** (`HomePlaces`: one places search each via `POST /api/discovery/home-places`, chosen by `HomePlacesManager`
+  from the viewer's local hour (food: breakfast → lunch → café → dinner → late-night; activities: kinds of places that suit the
+  hour) and, signed in, recent searches first, then saved preferences; the response lists its reasons), "Your plans" and
+  "Saved for later" (signed in), then one "New on OTT in {country}" row (real per-country digital release dates, not a
+  per-service ranking) and one "In theatres" row. **Light by design:** each places row fetches only when scrolled into view
+  (IntersectionObserver), uses the position only if the browser already allows it, and keeps the answer in the tab for
+  10 minutes, so at most 2 searches per visitor per visit. Local time comes from the browser's IANA zone (`scoutzo-tz` cookie,
+  `src/lib/local-time.ts`), otherwise a labelled per-country guess. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
   `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
 - **Nearby places** (idea pages): Google Places API (New) Text Search through `IPlacesProvider` (Ingestion,
   `ExternalServices/GooglePlaces`, answered to other modules by `Managers/PlacesManager`), called by `POST /api/discovery/places` (Discovery; rate limited `RateLimitPolicies.Places`).
@@ -243,6 +248,10 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   and the home movie rows put preferred languages first, and `/movies` leads with preferred genres
   (`withPreferredLanguages` / `withPreferredGenres`; only codes reach the cached queries, never the user). Cuisines (the
   list lives in the Experiences vocabulary, with a search term each) narrow restaurant searches on idea pages: see Nearby places.
+- **Recent searches** (Users, `users.SearchHistory`; `IRecentSearches` contract): the newest 20 per signed-in user, one per
+  kind and value: `cuisine` and `area` (recorded by Discovery's `SearchMemory` on place searches), `idea` (idea page opened) and
+  `movie` (header search), the last two posted by the web (`rememberSearch`). Never kept signed out. Listed with delete and
+  "Clear all" on `/preferences`; `GET|POST|DELETE /api/users/me/recent-searches`. Home's rows use those from the last 14 days.
 - **Email** (transactional only, never marketing): `IEmailSender` in Notifications.Contracts; Notifications renders Scoutzo's
   layout (`EmailTemplate`, all caller text HTML-encoded) and sends through ZeptoMail (`ExternalServices/ZeptoMail`, global data
   centre `api.zeptomail.com`, from `noreply@scoutzo.app`, open/click tracking off, no automatic retries). Key: user-secrets /

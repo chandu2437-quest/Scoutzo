@@ -90,6 +90,15 @@ public sealed class UsersModule : IModule
         services.AddScoped<PreferencesManager>();
         services.AddScoped<IUserPreferencesQueries>(sp => sp.GetRequiredService<PreferencesManager>());
 
+        // Recent searches (signed-in users only; nothing without a database)
+        services.AddSingleton<EmptySearchHistoryRepository>();
+        services.AddScoped<SearchHistoryRepository>();
+        services.AddScoped<ISearchHistoryRepository>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+            ? sp.GetRequiredService<SearchHistoryRepository>()
+            : sp.GetRequiredService<EmptySearchHistoryRepository>());
+        services.AddScoped<RecentSearchesManager>();
+        services.AddScoped<IRecentSearches>(sp => sp.GetRequiredService<RecentSearchesManager>());
+
         services.ConfigureApplicationCookie(cookie =>
         {
             cookie.Cookie.Name = AuthCookieName;
@@ -120,6 +129,7 @@ public sealed class UsersModule : IModule
     {
         endpoints.MapUsersEndpoints();
         endpoints.MapPreferencesEndpoints();
+        endpoints.MapRecentSearchesEndpoints();
     }
 
     public Task InitializeAsync(IServiceProvider services, CancellationToken cancellationToken) =>

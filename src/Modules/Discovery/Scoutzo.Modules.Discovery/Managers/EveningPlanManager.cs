@@ -16,6 +16,7 @@ internal sealed class EveningPlanManager(
     IPlacesProvider places,
     IExperienceQueries experiences,
     IMarkets markets,
+    SearchMemory searchMemory,
     ILogger<EveningPlanManager> logger)
 {
     public const int MaxOptions = 6;
@@ -93,6 +94,7 @@ internal sealed class EveningPlanManager(
         var market = markets.Find(r.Country?.Trim()) ?? markets.All[0];
         var city = string.IsNullOrWhiteSpace(r.City) ? null : r.City.Trim();
         var area = string.IsNullOrWhiteSpace(r.Area) ? null : r.Area.Trim();
+        await searchMemory.RememberPlaceSearchAsync(cuisine, area, ct);
         var lat = r.Latitude is { } la ? Math.Round(la, 3) : (double?)null;
         var lng = r.Longitude is { } lo ? Math.Round(lo, 3) : (double?)null;
         var where = area is null ? city : city is null || area.Contains(city, StringComparison.OrdinalIgnoreCase) ? area : $"{area}, {city}";

@@ -14,6 +14,7 @@ internal sealed class NearbyPlacesManager(
     IPlacesProvider places,
     IExperienceQueries experiences,
     IMarkets markets,
+    SearchMemory searchMemory,
     ILogger<NearbyPlacesManager> logger)
 {
     public const int DefaultLimit = 10;
@@ -94,7 +95,8 @@ internal sealed class NearbyPlacesManager(
             return new NearbyPlacesResponse(false, null, null, null, [], "This idea doesn't need a particular place.");
         }
 
-        search = CuisineSearch.Apply(search, CuisineSearch.Find(await experiences.GetVocabularyAsync(ct), request.Cuisine));
+        var cuisine = CuisineSearch.Find(await experiences.GetVocabularyAsync(ct), request.Cuisine);
+        search = CuisineSearch.Apply(search, cuisine);
 
         var provider = await places.GetStatusAsync(ct);
         if (!provider.IsConfigured)
@@ -106,6 +108,7 @@ internal sealed class NearbyPlacesManager(
         var market = markets.Find(request.Country?.Trim()) ?? markets.All[0];
         var city = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim();
         var area = string.IsNullOrWhiteSpace(request.Area) ? null : request.Area.Trim();
+        await searchMemory.RememberPlaceSearchAsync(CuisineSearch.Applies(experience.PlaceSearch) ? cuisine : null, area, ct);
         // About 100 m of precision is plenty for distances; nothing finer leaves this method.
         var lat = request.Latitude is { } la ? Math.Round(la, 3) : (double?)null;
         var lng = request.Longitude is { } lo ? Math.Round(lo, 3) : (double?)null;

@@ -19,7 +19,7 @@ import {
 import { AddToPlan } from "./add-to-plan";
 import { CrosshairIcon, MapPinIcon, SearchIcon } from "./icons";
 
-type Place = NearbyPlacesResponse["places"][number];
+export type Place = NearbyPlacesResponse["places"][number];
 type PlanOption = {
   id: string;
   title: string;
@@ -51,7 +51,7 @@ const chip = (on: boolean) =>
  */
 const cache = new Map<string, { at: number; value: Promise<unknown> }>();
 const cacheMs = 10 * 60 * 1000;
-function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+export function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < cacheMs) return hit.value as Promise<T>;
   const value = load().then((r) => {
@@ -526,7 +526,8 @@ function PlacesList({
 }
 
 /** A compact place card: the key facts at a glance; reviews, description, features and weekly hours under "More". */
-function PlaceCard({ item, country }: { item: Place; country: string }) {
+/** One place: a compact tile; tapping it opens the details dialog (reviews and features load on demand). */
+export function PlaceCard({ item, country }: { item: Place; country: string }) {
   const p = item.place;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [extras, setExtras] = useState<PlaceExtras | null | "loading" | "idle">(

@@ -294,6 +294,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/home-places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Home's food or things-to-do row: one places search chosen by local time and (signed in) recent searches and preferences.
+         * @description POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. The web calls it only when the row scrolls into view. Rate limited (paid provider).
+         */
+        post: operations["Discovery_HomePlaces"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/places": {
         parameters: {
             query?: never;
@@ -533,6 +553,42 @@ export interface paths {
         put: operations["Users_UpdatePreferences"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/recent-searches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's recent searches, newest first (at most 20). */
+        get: operations["Users_ListRecentSearches"];
+        put?: never;
+        /** Remembers a search (kind: cuisine, area, idea or movie). A repeat moves it to the top. */
+        post: operations["Users_RecordSearch"];
+        /** Forgets all of the user's searches. */
+        delete: operations["Users_ClearRecentSearches"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/recent-searches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Forgets one search. 404 if it isn't there. */
+        delete: operations["Users_DeleteRecentSearch"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1001,6 +1057,28 @@ export interface components {
         ForgotPasswordRequest: {
             email: null | string;
         };
+        /** @enum {unknown} */
+        HomePlacesKind: "food" | "activity" | null;
+        HomePlacesRequest: {
+            kind: null | components["schemas"]["HomePlacesKind"];
+            country: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            timeZone: null | string;
+        };
+        HomePlacesResponse: {
+            available: boolean;
+            provider: null | string;
+            title: string;
+            query: null | string;
+            near: null | string;
+            places: components["schemas"]["NearbyPlace"][];
+            reasons: string[];
+            note: null | string;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -1354,6 +1432,18 @@ export interface components {
             logoPath: null | string;
             accessTypes: components["schemas"]["AccessType"][];
         };
+        RecentSearchesResponse: {
+            items: components["schemas"]["RecentSearchItem"][];
+        };
+        RecentSearchItem: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            value: string;
+            label: null | string;
+            /** Format: date-time */
+            searchedAt: string;
+        };
         Recommendation: {
             experience: components["schemas"]["ExperienceSummary"];
             /** Format: int32 */
@@ -1381,6 +1471,11 @@ export interface components {
             /** Format: int32 */
             excludedCount: number;
             places: components["schemas"]["PlacesStatus"];
+        };
+        RecordSearchRequest: {
+            kind: null | string;
+            value: null | string;
+            label: null | string;
         };
         RegisterRequest: {
             firstName: null | string;
@@ -2121,6 +2216,39 @@ export interface operations {
             };
         };
     };
+    Discovery_HomePlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HomePlacesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomePlacesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     Discovery_Places: {
         parameters: {
             query?: never;
@@ -2558,6 +2686,102 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    Users_ListRecentSearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentSearchesResponse"];
+                };
+            };
+        };
+    };
+    Users_RecordSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSearchRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Users_ClearRecentSearches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Users_DeleteRecentSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
