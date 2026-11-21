@@ -81,10 +81,12 @@ TMDB="$(secret_from_user_secrets 'Tmdb:ReadAccessToken')"; [[ -n "$TMDB" ]] || {
 put_secret tmdb-token "$TMDB"
 GOOGLE="$(secret_from_user_secrets 'GooglePlaces:ApiKey')"
 put_secret google-places-key "${GOOGLE:-not-configured}"
+ZEPTO="$(secret_from_user_secrets 'ZeptoMail:ApiKey')"
+put_secret zeptomail-api-key "${ZEPTO:-not-configured}"
 if ! az keyvault secret show --vault-name "$VAULT" --name admin-api-key --output none 2>/dev/null; then
   put_secret admin-api-key "$(openssl rand -hex 24)"
 fi
-unset SQL_PASSWORD TMDB GOOGLE
+unset SQL_PASSWORD TMDB GOOGLE ZEPTO
 
 step "Building the first images locally (linux/amd64) and pushing them to the registry"
 # Built with local Docker rather than ACR Tasks (az acr build), which new and free-trial subscriptions don't allow.

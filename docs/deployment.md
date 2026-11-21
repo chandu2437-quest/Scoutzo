@@ -16,7 +16,7 @@ Browser ──HTTPS──► quest-web (Container App, public)  ──http──
 | Web app | Container App `quest-web` (public HTTPS) | Next.js standalone server (`web/Dockerfile`), scales 0–3 |
 | API | Container App `quest-api` (**internal** ingress) | .NET 10 (`src/Host/Scoutzo.Api/Dockerfile`), scales 0–2; only the web app can call it |
 | Database | Azure SQL Database, serverless `GP_S_Gen5`, free offer | Pauses after 60 min idle; migrations run when the API starts |
-| Secrets | Key Vault (RBAC) | `sql-connection-string`, `tmdb-token`, `google-places-key`, `admin-api-key`, `sql-admin-password` |
+| Secrets | Key Vault (RBAC) | `sql-connection-string`, `tmdb-token`, `google-places-key`, `zeptomail-api-key`, `admin-api-key`, `sql-admin-password` |
 | Images | Azure Container Registry (Basic) | Tagged with the commit SHA |
 | Logs | Log Analytics workspace | Container Apps console and system logs |
 
@@ -65,5 +65,17 @@ The workflow reads these repository **variables** (not secrets), set by `provisi
   while a certificate is issued or renewed; if you turn it on later, use SSL mode "Full (strict)". `.app` domains are
   HTTPS-only. Bound with `az containerapp hostname add` + `hostname bind --environment quest-env`
   (`--validation-method HTTP` for the root, `CNAME` for www).
+- **Email (ZeptoMail):** the API reads `ZeptoMail__ApiKey` (Key Vault secret `zeptomail-api-key`) and builds links from
+  `App__PublicUrl` (set by the deploy workflow; repository variable `PUBLIC_URL` overrides `https://scoutzo.app`).
+  Apps provisioned before email existed need the secret wired once:
+  ```bash
+  VAULT=$(az keyvault list -g quest-rg --query "[?starts_with(name,'quest-kv-')].name|[0]" -o tsv)
+  az keyvault secret set --vault-name "$VAULT" -n zeptomail-api-key --file <file-with-the-token>
+  ID=$(az identity show -g quest-rg -n quest-apps-id --query id -o tsv)
+  az containerapp secret set -g quest-rg -n quest-api --secrets \
+    "zeptomail-api-key=keyvaultref:https://$VAULT.vault.azure.net/secrets/zeptomail-api-key,identityref:$ID"
+  az containerapp update -g quest-rg -n quest-api --set-env-vars "ZeptoMail__ApiKey=secretref:zeptomail-api-key"
+  ```
+  DNS for sending: ZeptoMail's DKIM `TXT` and bounce `CNAME` records, plus `_dmarc` `TXT`, in Cloudflare (proxy off).
 - **App settings** (env vars) are set by `infra/main.bicep` on first provisioning and re-applied by the deploy workflow
   with each new image, so a renamed setting ships together with the code that reads it.

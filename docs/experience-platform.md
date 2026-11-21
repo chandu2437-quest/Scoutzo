@@ -64,7 +64,7 @@ and no microservices. That is what this repo already is, so **we keep the existi
 | Discovery + Recommendations | `Discovery` (occasion → criteria → ranked candidates) | ✅ `POST /api/discovery/recommend` (Sprint 2) |
 | Planning | `Plans` module (schema `plans`) | ✅ Sprint 3 |
 | Collaboration | inside `Plans` first (participants, invite tokens), split out later if it grows | ⬜ Sprint 4 |
-| Notifications | `Notifications` (reminders, email) | 🟡 empty; Sprint 4 |
+| Notifications | `Notifications` (reminders, email) | 🟡 transactional email via ZeptoMail (`IEmailSender`): sign-up confirmation, password reset; reminders in Sprint 4 |
 | Provider Integrations | `Ingestion` (one folder per provider, typed adapters) | ✅ TMDB |
 | Saved experiences | `Collections` | ✅ titles and experiences |
 | Analytics | new `Analytics` module (funnel events, outbound clicks) | ⬜ later |
@@ -110,7 +110,7 @@ from an authorised provider (same rule as AGENTS.md §2).
 | Flights | Flight shopping/affiliate API | Fare, dates, baggage, redirect, quote expiry |
 | Cars | Rental-car affiliate/search | Pickup, drop-off, price, redirect |
 | Events | Event discovery/ticket provider | Date, venue, official ticket link |
-| Notifications | Email provider (ZeptoMail candidate), web push later | Opt-in, delivery status, retries, time zones |
+| Notifications | Email provider ZeptoMail (chosen 2026-11-21, `noreply@scoutzo.app`), web push later | Opt-in, delivery status, retries, time zones |
 
 Every adapter returns normalised objects with `ProviderId, ExternalId, SourceUrl, RetrievedAtUtc, ValidUntilUtc?,
 Currency, Region, AvailabilityStatus, RawProviderReference`. Mock adapters first, so the app works without keys.

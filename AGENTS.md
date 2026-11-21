@@ -216,6 +216,18 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   (`CsrfHeaderMiddleware`). Auth endpoints are rate limited (`RateLimitPolicies.Auth`). The browser talks only to the
   Next.js app, which forwards the cookie server-side (`web/src/lib/api/session.ts`); personal data is never put in
   `"use cache"`. Per-user limits (e.g. `Collections:Limits`) are the hook for a future paid tier.
+- **Email** (transactional only, never marketing): `IEmailSender` in Notifications.Contracts; Notifications renders Scoutzo's
+  layout (`EmailTemplate`, all caller text HTML-encoded) and sends through ZeptoMail (`Infrastructure/Email`, global data
+  centre `api.zeptomail.com`, from `noreply@scoutzo.app`, open/click tracking off, no automatic retries). Key: user-secrets /
+  Key Vault `ZeptoMail:ApiKey`; without it (or with the `not-configured` placeholder) emails are logged as skipped. Logs never
+  contain recipient addresses or links (they carry one-time tokens). Account emails live in Users (`AccountEmails`):
+  sign-up sends a confirmation link (3 days); `POST /api/auth/forgot-password` always answers 202 (no account enumeration)
+  and sends a reset link (2 hours, single use; also confirms the email and clears lockout). **Option A** (owner's decision,
+  2026-11-21): accounts work before the email is confirmed; a banner and the account page offer "Resend". Each kind of
+  email goes to an account at most once a minute. Links use `App:PublicUrl` (`https://scoutzo.app`; dev
+  `http://localhost:3000`) → web pages `/verify-email`, `/reset-password`, `/forgot-password`. Tests use `FakeEmailSender`.
+- The Data Protection key ring (auth cookie, email-link tokens) is stored in `users.DataProtectionKeys` when a database is
+  configured, so sign-ins survive restarts, scale-to-zero and multiple replicas.
 - Database tests (`tests/Scoutzo.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
 
 - **Deployment:** `docs/deployment.md`. Merging to `main` → CI → `deploy.yml` builds images in ACR and rolls out

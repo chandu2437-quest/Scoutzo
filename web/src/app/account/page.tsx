@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
+import { ResendVerificationButton } from "@/components/email-forms";
 import { ProfileForm } from "@/components/profile-form";
 import { getCurrentUser } from "@/lib/api/session";
 import { formatDate } from "@/lib/format";
@@ -30,7 +31,16 @@ async function Profile() {
         <ProfileForm displayName={user.displayName} />
         <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
           <dt className="text-muted">Email</dt>
-          <dd>{user.email}</dd>
+          <dd className="space-y-1">
+            <span className="block break-all">{user.email}</span>
+            {user.emailConfirmed ? (
+              <span className="block text-xs text-muted">Confirmed</span>
+            ) : (
+              <span className="block text-xs text-muted">
+                Not confirmed yet. <ResendVerificationButton />
+              </span>
+            )}
+          </dd>
           <dt className="text-muted">Member since</dt>
           <dd>{formatDate(user.createdAt.slice(0, 10))}</dd>
         </dl>
@@ -45,7 +55,13 @@ async function Profile() {
           </button>
         </form>
       </div>
-      <p className="text-xs text-muted">Changing your email or password, and deleting your account, are coming soon.</p>
+      <p className="text-xs text-muted">
+        Forgot your password?{" "}
+        <Link href="/forgot-password" className="underline hover:text-fg">
+          Reset it by email
+        </Link>
+        . Changing your email or password while signed in, and deleting your account, are coming soon.
+      </p>
     </>
   );
 }

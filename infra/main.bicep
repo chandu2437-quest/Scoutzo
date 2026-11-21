@@ -19,6 +19,9 @@ param deployApps bool = false
 param apiImage string = ''
 param webImage string = ''
 
+@description('The web app\'s public address, used for links in emails.')
+param publicUrl string = 'https://scoutzo.app'
+
 @description('SQL administrator login (the password comes from the provisioning script and is stored only in Key Vault).')
 param sqlAdminLogin string = 'questadmin'
 
@@ -154,7 +157,7 @@ resource appsEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
 }
 
 // Key Vault secret references (the provisioning script stores the values).
-var secretNames = ['sql-connection-string', 'tmdb-token', 'google-places-key', 'admin-api-key']
+var secretNames = ['sql-connection-string', 'tmdb-token', 'google-places-key', 'admin-api-key', 'zeptomail-api-key']
 var appSecrets = [
   for s in secretNames: {
     name: s
@@ -193,6 +196,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
             { name: 'Tmdb__ReadAccessToken', secretRef: 'tmdb-token' }
             { name: 'GooglePlaces__ApiKey', secretRef: 'google-places-key' }
             { name: 'Admin__ApiKey', secretRef: 'admin-api-key' }
+            { name: 'ZeptoMail__ApiKey', secretRef: 'zeptomail-api-key' }
+            // Links in account emails point here.
+            { name: 'App__PublicUrl', value: publicUrl }
             // EF Core takes a lock while migrating, so replicas starting together are safe.
             { name: 'Database__MigrateOnStartup', value: 'true' }
           ]

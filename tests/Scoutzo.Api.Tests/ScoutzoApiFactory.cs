@@ -18,6 +18,7 @@ public sealed class ScoutzoApiFactory : WebApplicationFactory<Program>
             ["ConnectionStrings:Scoutzo"] = "",
             ["Tmdb:ReadAccessToken"] = "",
             ["GooglePlaces:ApiKey"] = "",
+            ["ZeptoMail:ApiKey"] = "",
             ["Admin:ApiKey"] = AdminKey,
         }));
 }
