@@ -46,7 +46,7 @@ internal sealed class SampleAvailabilityRepository(TimeProvider timeProvider) : 
     private static readonly Provider Zee5 = new("zee5", "ZEE5", "https://www.zee5.com/");
     private static readonly Provider SonyLiv = new("sonyliv", "Sony LIV", "https://www.sonyliv.com/");
 
-    private static readonly Dictionary<string, IReadOnlyList<ProviderDto>> ProvidersByCountry = new()
+    private static readonly Dictionary<string, IReadOnlyList<ProviderItem>> ProvidersByCountry = new()
     {
         ["US"] =
         [
@@ -137,7 +137,7 @@ internal sealed class SampleAvailabilityRepository(TimeProvider timeProvider) : 
         return Task.FromResult<ItemAvailability?>(new ItemAvailability(itemId, country, offers));
     }
 
-    public Task<IReadOnlyList<ProviderDto>> GetProvidersAsync(string country, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ProviderItem>> GetProvidersAsync(string country, CancellationToken cancellationToken) =>
         Task.FromResult(ProvidersByCountry.GetValueOrDefault(country) ?? []);
 
     public Task<PagedResult<AvailabilityChange>> GetChangesAsync(AvailabilityChangeQuery query, CancellationToken cancellationToken)
@@ -198,7 +198,7 @@ internal sealed class SampleAvailabilityRepository(TimeProvider timeProvider) : 
             provider.Id, provider.Name, accessType, price?.Amount, price?.Currency, quality, provider.LinkFor(item.Title),
             availableFrom, availableFromKind, leaving?.On, leaving?.Kind, Source, LastVerified));
 
-    private static ProviderDto Dto(Provider provider, params AccessType[] accessTypes) =>
+    private static ProviderItem Dto(Provider provider, params AccessType[] accessTypes) =>
         new(provider.Id, provider.Name, LogoPath: null, accessTypes);
 
     private static DateOnly D(int year, int month, int day) => new(year, month, day);

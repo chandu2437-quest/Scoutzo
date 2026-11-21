@@ -314,6 +314,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/places/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cuisines and kinds of activity the Restaurants and Activities pages offer. */
+        get: operations["Discovery_PlaceKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/places/browse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restaurants (optionally one cuisine) or a kind of activity near the viewer or in an area.
+         * @description POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. Without a kind, activities default to one that suits the local hour. Rate limited (paid provider).
+         */
+        post: operations["Discovery_BrowsePlaces"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/places": {
         parameters: {
             query?: never;
@@ -885,6 +922,29 @@ export interface components {
         AvailabilityStatus: "unknown" | "open" | "closed";
         /** @enum {unknown} */
         AvailableFromKind: "published" | "firstObserved";
+        BrowsePlacesRequest: {
+            category: null | components["schemas"]["PlacesCategory"];
+            kind: null | string;
+            country: null | string;
+            city: null | string;
+            area: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            timeZone: null | string;
+            query?: null | string;
+        };
+        BrowsePlacesResponse: {
+            available: boolean;
+            provider: null | string;
+            title: string;
+            kind: null | string;
+            query: null | string;
+            near: null | string;
+            places: components["schemas"]["NearbyPlace"][];
+            note: null | string;
+        };
         CatalogItemDetails: {
             /** Format: uuid */
             id: string;
@@ -994,7 +1054,7 @@ export interface components {
             travelFromPrevious: null | components["schemas"]["TravelLeg"];
             timeNote: null | string;
         };
-        ContentKindDto: {
+        ContentKind: {
             code: string;
             displayName: string;
         };
@@ -1078,6 +1138,8 @@ export interface components {
             places: components["schemas"]["NearbyPlace"][];
             reasons: string[];
             note: null | string;
+            /** @default Top rated */
+            tag: string;
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -1167,6 +1229,8 @@ export interface components {
             /** Format: int32 */
             maxDistanceMeters?: null | number;
             cuisine?: null | string;
+            /** Format: int32 */
+            step?: null | number;
         };
         NearbyPlacesResponse: {
             available: boolean;
@@ -1301,6 +1365,14 @@ export interface components {
             name: string;
             items: string[];
         };
+        PlaceKindOption: {
+            code: string;
+            name: string;
+        };
+        PlaceKindsResponse: {
+            cuisines: components["schemas"]["PlaceKindOption"][];
+            activities: components["schemas"]["PlaceKindOption"][];
+        };
         PlacePhoto: {
             name: string;
             authorName: null | string;
@@ -1324,6 +1396,8 @@ export interface components {
             authorUrl: null | string;
             relativeTime: null | string;
         };
+        /** @enum {unknown} */
+        PlacesCategory: "restaurants" | "activities" | null;
         PlacesStatus: {
             available: boolean;
             provider: null | string;
@@ -1422,15 +1496,15 @@ export interface components {
             max: null | number;
             currency: string;
         };
-        ProviderAiSummary: {
-            text: string;
-            disclosure: null | string;
-        };
-        ProviderDto: {
+        Provider: {
             id: string;
             name: string;
             logoPath: null | string;
             accessTypes: components["schemas"]["AccessType"][];
+        };
+        ProviderAiSummary: {
+            text: string;
+            disclosure: null | string;
         };
         RecentSearchesResponse: {
             items: components["schemas"]["RecentSearchItem"][];
@@ -1557,7 +1631,7 @@ export interface components {
             code: string;
             name: string;
         };
-        TaxonomyTermDto: {
+        TaxonomyTerm: {
             code: string;
             displayName: string;
         };
@@ -1663,7 +1737,7 @@ export interface components {
         };
         /** @enum {unknown} */
         VideoQuality: "sd" | "hd" | "uhd" | null;
-        VocabularyDto: {
+        Vocabulary: {
             code: string;
             displayName: string;
             description: string;
@@ -1803,7 +1877,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContentKindDto"][];
+                    "application/json": components["schemas"]["ContentKind"][];
                 };
             };
         };
@@ -1823,7 +1897,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VocabularyDto"][];
+                    "application/json": components["schemas"]["Vocabulary"][];
                 };
             };
         };
@@ -1845,7 +1919,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaxonomyTermDto"][];
+                    "application/json": components["schemas"]["TaxonomyTerm"][];
                 };
             };
             /** @description Not Found */
@@ -1914,7 +1988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProviderDto"][];
+                    "application/json": components["schemas"]["Provider"][];
                 };
             };
             /** @description Bad Request */
@@ -2236,6 +2310,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomePlacesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_PlaceKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceKindsResponse"];
+                };
+            };
+        };
+    };
+    Discovery_BrowsePlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrowsePlacesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrowsePlacesResponse"];
                 };
             };
             /** @description Bad Request */

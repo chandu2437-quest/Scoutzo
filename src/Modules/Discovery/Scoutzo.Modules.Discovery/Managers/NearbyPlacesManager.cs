@@ -73,6 +73,11 @@ internal sealed class NearbyPlacesManager(
             errors["cuisine"] = [$"Unknown cuisine '{request.Cuisine}'."];
         }
 
+        if (request.Step is < 0 or > 9)
+        {
+            errors["step"] = ["step must be between 0 and 9."];
+        }
+
         if (request.Limit is < 1 or > 20)
         {
             errors["limit"] = ["limit must be between 1 and 20."];
@@ -90,7 +95,14 @@ internal sealed class NearbyPlacesManager(
             return null;
         }
 
-        if (experience.PlaceSearch is not { } search)
+        // A combination's step (e.g. the brunch after the market) has its own phrase; otherwise the idea's main one.
+        if (request.Step is { } step && step >= experience.Steps.Count)
+        {
+            return new NearbyPlacesResponse(false, null, null, null, [], "This idea has no such step.");
+        }
+
+        var phrase = request.Step is { } s ? experience.Steps[s].PlaceSearch : experience.PlaceSearch;
+        if (phrase is not { } search)
         {
             return new NearbyPlacesResponse(false, null, null, null, [], "This idea doesn't need a particular place.");
         }
@@ -108,7 +120,7 @@ internal sealed class NearbyPlacesManager(
         var market = markets.Find(request.Country?.Trim()) ?? markets.All[0];
         var city = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim();
         var area = string.IsNullOrWhiteSpace(request.Area) ? null : request.Area.Trim();
-        await searchMemory.RememberPlaceSearchAsync(CuisineSearch.Applies(experience.PlaceSearch) ? cuisine : null, area, ct);
+        await searchMemory.RememberPlaceSearchAsync(CuisineSearch.Applies(phrase) ? cuisine : null, area, ct);
         // About 100 m of precision is plenty for distances; nothing finer leaves this method.
         var lat = request.Latitude is { } la ? Math.Round(la, 3) : (double?)null;
         var lng = request.Longitude is { } lo ? Math.Round(lo, 3) : (double?)null;

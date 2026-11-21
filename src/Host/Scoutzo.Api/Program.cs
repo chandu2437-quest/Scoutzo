@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.OpenApi;
 using System.Text.Json.Serialization;
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Modules;
@@ -44,7 +46,12 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     // Numbers are numbers: keeps OpenAPI schemas as plain `integer`/`number` instead of `integer | string`.
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    // API types are DTOs named "...Dto" in code; the published schema names drop the suffix ("CollectionSummaryDto" → "CollectionSummary").
+    options.CreateSchemaReferenceId = type =>
+        OpenApiOptions.CreateDefaultSchemaReferenceId(type) is { } id ? DtoSuffix().Replace(id, "") : null;
+});
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
@@ -79,4 +86,10 @@ app.MapScoutzoModules();
 
 app.Run();
 
-public partial class Program;
+
+/// <summary>The host's entry point (also the type tests start the app with).</summary>
+public partial class Program
+{
+    [GeneratedRegex("Dto(?=[A-Z]|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex DtoSuffix();
+}

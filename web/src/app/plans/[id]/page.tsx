@@ -34,7 +34,7 @@ async function PlanEditor({ params }: Pick<PageProps<"/plans/[id]">, "params">) 
   const overBudget = total !== null && details.budgetAmount !== null && total > details.budgetAmount;
 
   return (
-    <article className="space-y-8">
+    <article className="flex flex-col gap-4 sm:gap-6">
       <nav className="text-sm text-muted">
         <Link href="/plans" className="hover:text-accent">
           ← My plans
@@ -90,7 +90,7 @@ async function PlanEditor({ params }: Pick<PageProps<"/plans/[id]">, "params">) 
         <AddCustomItem planId={plan.id} dates={dates} />
       </section>
 
-      <section aria-labelledby="details" className="space-y-3 border-t border-border pt-8">
+      <section aria-labelledby="details" className="space-y-3 border-t border-border pt-6">
         <h2 id="details" className="text-lg font-semibold tracking-tight">
           Plan details
         </h2>

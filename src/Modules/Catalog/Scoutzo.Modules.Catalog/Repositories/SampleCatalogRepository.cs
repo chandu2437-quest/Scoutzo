@@ -26,13 +26,13 @@ internal sealed class SampleCatalogRepository : ICatalogRepository
     public static readonly Guid Panchayat = Guid.Parse("01933b5e-0000-7000-8000-000000000009");
     public static readonly Guid Jawan = Guid.Parse("01933b5e-0000-7000-8000-00000000000a");
 
-    private static readonly IReadOnlyList<ContentKindDto> Kinds =
+    private static readonly IReadOnlyList<ContentKindItem> Kinds =
     [
         new("movie", "Movie"),
         new("series", "Series"),
     ];
 
-    private static readonly IReadOnlyList<VocabularyDto> Vocabularies =
+    private static readonly IReadOnlyList<VocabularyItem> Vocabularies =
     [
         new("genre", "Genre", "Broad genre, imported from the metadata provider."),
         new("mood", "Mood", "How a title feels to watch."),
@@ -42,8 +42,8 @@ internal sealed class SampleCatalogRepository : ICatalogRepository
         new("audience", "Audience", "Who the title suits best."),
     ];
 
-    private static readonly IReadOnlyDictionary<string, IReadOnlyList<TaxonomyTermDto>> TermsByVocabulary =
-        new Dictionary<string, IReadOnlyList<TaxonomyTermDto>>(StringComparer.OrdinalIgnoreCase)
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<TaxonomyTermItem>> TermsByVocabulary =
+        new Dictionary<string, IReadOnlyList<TaxonomyTermItem>>(StringComparer.OrdinalIgnoreCase)
         {
             ["genre"] = Terms(
                 ("action", "Action"), ("adventure", "Adventure"), ("animation", "Animation"), ("comedy", "Comedy"),
@@ -205,13 +205,13 @@ internal sealed class SampleCatalogRepository : ICatalogRepository
     public Task<CatalogItemDetails?> GetItemAsync(Guid id, CancellationToken cancellationToken) =>
         Task.FromResult(ItemsById.TryGetValue(id, out var item) ? item.Details : null);
 
-    public Task<IReadOnlyList<ContentKindDto>> GetKindsAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ContentKindItem>> GetKindsAsync(CancellationToken cancellationToken) =>
         Task.FromResult(Kinds);
 
-    public Task<IReadOnlyList<VocabularyDto>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<VocabularyItem>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
         Task.FromResult(Vocabularies);
 
-    public Task<IReadOnlyList<TaxonomyTermDto>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<TaxonomyTermItem>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken) =>
         Task.FromResult(TermsByVocabulary.TryGetValue(vocabularyCode, out var terms) ? terms : null);
 
     private sealed record StubItem(CatalogItemDetails Details, double Popularity)
@@ -231,8 +231,8 @@ internal sealed class SampleCatalogRepository : ICatalogRepository
         throw new InvalidOperationException("Importing titles needs a database (ConnectionStrings:Scoutzo).");
 
 
-    private static IReadOnlyList<TaxonomyTermDto> Terms(params (string Code, string DisplayName)[] terms) =>
-        [.. terms.Select(t => new TaxonomyTermDto(t.Code, t.DisplayName))];
+    private static IReadOnlyList<TaxonomyTermItem> Terms(params (string Code, string DisplayName)[] terms) =>
+        [.. terms.Select(t => new TaxonomyTermItem(t.Code, t.DisplayName))];
 
     private static string DisplayName(string vocabulary, string code) =>
         TermsByVocabulary[vocabulary].Single(t => t.Code == code).DisplayName;

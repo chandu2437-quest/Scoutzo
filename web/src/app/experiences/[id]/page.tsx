@@ -78,7 +78,6 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
           occasion={from?.code ?? e.occasions[0] ?? null}
           country={location.country}
           city={location.city ?? null}
-          searchLabel={e.placeSearch}
           steps={e.steps}
           signedIn={signedIn}
           cuisines={choices?.cuisines ?? []}
@@ -90,7 +89,7 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
         </p>
       )}
 
-      <section aria-labelledby="about" className="grid gap-8 border-t border-border pt-8 lg:grid-cols-[1fr_18rem]">
+      <section aria-labelledby="about" className="grid gap-6 border-t border-border pt-6 lg:grid-cols-[1fr_18rem]">
         <div className="space-y-4">
           <h2 id="about" className="text-lg font-semibold tracking-tight">
             About this idea

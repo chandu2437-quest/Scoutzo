@@ -10,6 +10,7 @@ namespace Scoutzo.Modules.Discovery.BusinessObjects;
 /// <param name="MaxPriceLevel">Only places at or below this price level (1 inexpensive … 4 very expensive).</param>
 /// <param name="MaxDistanceMeters">Only places within this distance of the viewer (needs a position).</param>
 /// <param name="Cuisine">A cuisine code, e.g. "south-indian": narrows a restaurant idea's search. Ignored for ideas that aren't about a restaurant.</param>
+/// <param name="Step">For a combination idea (e.g. market, then brunch): the 0-based step to find places for; null searches the idea's main phrase.</param>
 public sealed record NearbyPlacesRequest(
     Guid? ExperienceId,
     string? Country,
@@ -22,7 +23,8 @@ public sealed record NearbyPlacesRequest(
     double? MinRating = null,
     int? MaxPriceLevel = null,
     int? MaxDistanceMeters = null,
-    string? Cuisine = null);
+    string? Cuisine = null,
+    int? Step = null);
 
 public sealed record PlaceExtrasRequest(string? PlaceId);
 

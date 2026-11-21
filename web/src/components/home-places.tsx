@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { SectionTag } from "./section-tag";
 import { useEffect, useRef, useState } from "react";
 import { findHomePlaces, type HomePlacesResponse } from "@/app/actions/places";
 import { cached, PlaceCard } from "./idea-places";
@@ -14,14 +16,15 @@ type Position = { latitude: number; longitude: number };
  */
 export function HomePlaces({ country }: { country: string }) {
   return (
-    <div className="space-y-10">
-      <HomePlacesRow kind="food" fallbackTitle="Food near you" country={country} />
-      <HomePlacesRow kind="activity" fallbackTitle="Things to do" country={country} />
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <HomePlacesRow kind="food" fallbackTitle="Food near you" seeAll="/restaurants" country={country} />
+      <HomePlacesRow kind="activity" fallbackTitle="Things to do" seeAll="/activities" country={country} />
     </div>
   );
 }
 
-function HomePlacesRow({ kind, fallbackTitle, country }: { kind: Kind; fallbackTitle: string; country: string }) {
+/** One panel: a heading with why, one featured place, then three one-line places, and "See all" to the full page. */
+function HomePlacesRow({ kind, fallbackTitle, seeAll, country }: { kind: Kind; fallbackTitle: string; seeAll: string; country: string }) {
   const ref = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
   const [answer, setAnswer] = useState<HomePlacesResponse | null | "loading">("loading");
@@ -58,37 +61,49 @@ function HomePlacesRow({ kind, fallbackTitle, country }: { kind: Kind; fallbackT
   }, [visible, kind]);
 
   // No provider configured (or the request failed): the row isn't worth showing.
-  if (answer !== "loading" && (answer === null || (!answer.available && !answer.provider))) return <section ref={ref} aria-hidden />;
+  if (answer !== "loading" && (answer === null || (!answer.available && !answer.provider))) return <section ref={ref} hidden />;
 
   const result = answer === "loading" ? null : answer;
+  // The featured spot goes to the first place with a photo, so the big tile is never an empty grey box.
+  const places = result?.places ?? [];
+  const featured = places.find((p) => p.place.photo) ?? places[0];
+  const rest = places.filter((p) => p !== featured);
   return (
-    <section ref={ref} aria-labelledby={`home-${kind}`} className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <div className="min-w-0 space-y-0.5">
-          <h2 id={`home-${kind}`} className="text-lg font-semibold tracking-tight">
+    <section ref={ref} aria-labelledby={`home-${kind}`} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 id={`home-${kind}`} className="truncate text-base font-semibold tracking-tight">
             {result?.title ?? fallbackTitle}
           </h2>
-          {result && result.reasons.length > 0 && <p className="text-xs text-muted">{result.reasons.join(" ")}</p>}
+          {/* One highlighted word instead of a sentence; the reasons stay available as its tooltip. */}
+          {result && result.places.length > 0 && <SectionTag hint={result.reasons.join(" ")}>{result.tag}</SectionTag>}
         </div>
-        {result?.provider && <p className="text-xs text-muted">Results from {result.provider}</p>}
+        <Link href={seeAll} className="shrink-0 text-sm text-muted hover:text-accent">
+          See all →
+        </Link>
       </div>
 
       {result === null ? (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-label="Loading places">
-          {Array.from({ length: 5 }, (_, i) => (
-            <li key={i} className={`h-44 animate-pulse rounded-xl bg-surface ${i >= 2 ? "hidden sm:block" : ""} ${i >= 3 ? "sm:hidden lg:block" : ""}`} />
+        <div aria-label="Loading places" className="space-y-2">
+          <div className="aspect-[16/9] animate-pulse max-h-72 rounded-xl bg-surface-2 xl:aspect-[2/1]" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-12 animate-pulse rounded-lg bg-surface-2" />
           ))}
-        </ul>
-      ) : result.places.length === 0 ? (
-        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">{result.note ?? "Nothing to show right now."}</p>
+        </div>
+      ) : !featured ? (
+        <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">{result.note ?? "Nothing to show right now."}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {result.places.slice(0, 6).map((item) => (
-            <li key={item.place.externalId}>
-              <PlaceCard item={item} country={country} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <PlaceCard item={featured} country={country} variant="featured" />
+          <ul className="-mx-1.5 space-y-0.5">
+            {rest.slice(0, 3).map((item) => (
+              <li key={item.place.externalId}>
+                <PlaceCard item={item} country={country} variant="row" />
+              </li>
+            ))}
+          </ul>
+          {result.provider && <p className="text-[11px] text-muted">Results from {result.provider}</p>}
+        </>
       )}
     </section>
   );

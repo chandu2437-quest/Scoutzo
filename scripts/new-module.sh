@@ -16,8 +16,8 @@ CON="$MOD.Contracts"
 [[ -e "$DIR" ]] && { echo "Module $NAME already exists at $DIR" >&2; exit 1; }
 
 # The layers every module uses (docs/architecture.md; enforced by tests/Scoutzo.ArchitectureTests/LayerTests.cs).
-mkdir -p "$DIR/$CON" "$DIR/$MOD"/{Endpoints,Managers,BusinessObjects,DataObjects,Repositories,ExternalServices}
-touch "$DIR/$MOD"/{Endpoints,Managers,BusinessObjects,DataObjects,Repositories,ExternalServices}/.gitkeep
+mkdir -p "$DIR/$CON" "$DIR/$MOD"/{Endpoints,Endpoints/Dtos,Endpoints/Mappings,Managers,BusinessObjects,DataObjects,Repositories,ExternalServices}
+touch "$DIR/$MOD"/{Endpoints/Dtos,Endpoints/Mappings,Managers,BusinessObjects,DataObjects,Repositories,ExternalServices}/.gitkeep
 
 cat > "$DIR/$CON/$CON.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">

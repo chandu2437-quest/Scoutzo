@@ -103,6 +103,44 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
         Assert.Equal(4.0, handler.LastBody.Value.GetProperty("minRating").GetDouble());
         Assert.Equal(["PRICE_LEVEL_INEXPENSIVE", "PRICE_LEVEL_MODERATE"],
             handler.LastBody.Value.GetProperty("priceLevels").EnumerateArray().Select(p => p.GetString()));
+        Assert.False(handler.LastBody.Value.TryGetProperty("includedType", out _));
+
+        // A clear kind of place keeps only that type, so "park" never brings an office called "… Park".
+        var parks = await provider.SearchAsync(new PlaceQuery("park", "IN", "Hyderabad", 17.4, 78.45, 10_000, "en", 8), CancellationToken.None);
+        Assert.Single(parks);
+        Assert.Equal("park", handler.LastBody!.Value.GetProperty("includedType").GetString());
+        Assert.True(handler.LastBody.Value.GetProperty("strictTypeFiltering").GetBoolean());
+    }
+
+    [Fact]
+    public void Far_away_places_are_dropped_around_a_point()
+    {
+        var near = new PlaceCandidate("google", "a", "Near", null, null, 17.45, 78.38, null, null, null, AvailabilityStatus.Unknown, [], null, [], [], "u", null, DateTimeOffset.UtcNow);
+        var delhi = near with { ExternalId = "b", Latitude = 28.61, Longitude = 77.21 };
+        var noCoordinates = near with { ExternalId = "c", Latitude = null, Longitude = null };
+
+        var kept = GooglePlacesClient.WithinReach([near, delhi, noCoordinates], new PlaceQuery("museum", "IN", null, 17.44, 78.37, 10_000, "en", 20));
+        Assert.Equal(["a", "c"], kept.Select(p => p.ExternalId));
+
+        // Searching a city by name (no point): nothing to measure from, so nothing is dropped.
+        Assert.Equal(3, GooglePlacesClient.WithinReach([near, delhi, noCoordinates], new PlaceQuery("museum", "IN", "Hyderabad", null, null, 10_000, "en", 20)).Count);
+    }
+
+    [Fact]
+    public async Task Google_typed_search_falls_back_to_plain_text_when_nothing_of_that_type_is_near()
+    {
+        var handler = new RecordingHandler("""{ "places": [] }""");
+        var provider = new GooglePlacesClient(
+            new HttpClient(handler) { BaseAddress = new Uri("https://places.googleapis.com/v1/") },
+            Options.Create(new GooglePlacesOptions { ApiKey = "test-key" }),
+            TimeProvider.System);
+
+        await provider.SearchAsync(new PlaceQuery("observatory", "IN", "Hyderabad", null, null, 10_000, "en", 8), CancellationToken.None);
+        Assert.Equal(2, handler.Count);
+        Assert.False(handler.LastBody!.Value.TryGetProperty("includedType", out _));
+
+        await provider.SearchAsync(new PlaceQuery("brunch restaurant", "IN", "Hyderabad", null, null, 10_000, "en", 8), CancellationToken.None);
+        Assert.Equal(3, handler.Count); // free-text searches are one call, typed or not
     }
 
     [Fact]
@@ -310,6 +348,27 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
     }
 
+    [Fact]
+    public async Task A_combination_step_searches_that_steps_places()
+    {
+        var fake = new FakePlaces();
+        using var withProvider = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddScoped<IPlacesProvider>(_ => fake)));
+        var client = Client(withProvider);
+        var idea = await IdeaId(client, "market morning");
+
+        (await client.PostAsJsonAsync("/api/discovery/places", new { experienceId = idea, country = "IN", city = "Hyderabad" })).EnsureSuccessStatusCode();
+        Assert.Equal("farmers market", fake.Last!.TextQuery);
+
+        var brunch = await client.PostAsJsonAsync("/api/discovery/places", new { experienceId = idea, country = "IN", city = "Hyderabad", step = 1, cuisine = "south-indian" });
+        Assert.Equal(HttpStatusCode.OK, brunch.StatusCode);
+        Assert.Equal("brunch South Indian restaurant", fake.Last.TextQuery);
+
+        var missing = await (await client.PostAsJsonAsync("/api/discovery/places", new { experienceId = idea, country = "IN", city = "Hyderabad", step = 5 }))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.False(missing.GetProperty("available").GetBoolean());
+        Assert.Equal(2, fake.Queries.Count);
+    }
+
     [Theory]
     [InlineData("restaurants", "South Indian restaurants")]
     [InlineData("rooftop restaurant", "rooftop South Indian restaurant")]
@@ -340,6 +399,7 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
     [InlineData("""{ "experienceId": "d8047be0-9eba-5f93-9032-91d44deb6c47", "latitude": 95, "longitude": 10 }""")]
     [InlineData("""{ "experienceId": "d8047be0-9eba-5f93-9032-91d44deb6c47", "country": "GB" }""")]
     [InlineData("""{ "experienceId": "d8047be0-9eba-5f93-9032-91d44deb6c47", "limit": 50 }""")]
+    [InlineData("""{ "experienceId": "d8047be0-9eba-5f93-9032-91d44deb6c47", "step": -1 }""")]
     public async Task Invalid_requests_are_400(string json)
     {
         var response = await Client(factory).PostAsync("/api/discovery/places", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
@@ -418,11 +478,14 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
 
         public JsonElement? LastBody { get; private set; }
 
+        public int Count { get; private set; }
+
         public void Reset() => Last = null;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Last = request;
+            Count++;
             if (request.Content is null)
             {
                 return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response, System.Text.Encoding.UTF8, "application/json") };

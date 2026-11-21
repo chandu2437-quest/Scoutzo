@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Discovery.Endpoints.Dtos;
+using Scoutzo.Modules.Discovery.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Discovery.Endpoints;
 
@@ -27,6 +29,17 @@ internal static class DiscoveryEndpoints
             .WithSummary("Home's food or things-to-do row: one places search chosen by local time and (signed in) recent searches and preferences.")
             .WithDescription("POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. " +
                              "The web calls it only when the row scrolls into view. Rate limited (paid provider).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapGet("/places/kinds", PlaceKinds)
+            .WithName("Discovery_PlaceKinds")
+            .WithSummary("The cuisines and kinds of activity the Restaurants and Activities pages offer.");
+
+        group.MapPost("/places/browse", BrowsePlaces)
+            .WithName("Discovery_BrowsePlaces")
+            .WithSummary("Restaurants (optionally one cuisine) or a kind of activity near the viewer or in an area.")
+            .WithDescription("POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. " +
+                             "Without a kind, activities default to one that suits the local hour. Rate limited (paid provider).")
             .RequireRateLimiting(RateLimitPolicies.Places);
 
         group.MapPost("/places", Places)
@@ -55,21 +68,23 @@ internal static class DiscoveryEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<CombinationResponse>, NotFound, ValidationProblem>> Combination(
-        CombinationRequest request, EveningPlanManager planner, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<CombinationResponseDto>, NotFound, ValidationProblem>> Combination(
+        CombinationRequestDto body, EveningPlanManager planner, CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         var errors = await planner.ValidateAsync(request, cancellationToken);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
         }
 
-        return await planner.PlanAsync(request, cancellationToken) is { } response ? TypedResults.Ok(response) : TypedResults.NotFound();
+        return await planner.PlanAsync(request, cancellationToken) is { } response ? TypedResults.Ok(response.ToDto()) : TypedResults.NotFound();
     }
 
     private static async Task<Results<Ok<PlaceExtras>, NotFound, ValidationProblem>> Extras(
-        PlaceExtrasRequest request, NearbyPlacesManager places, CancellationToken cancellationToken)
+        PlaceExtrasRequestDto body, NearbyPlacesManager places, CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         if (string.IsNullOrWhiteSpace(request.PlaceId) || request.PlaceId.Length > 300)
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["placeId"] = ["placeId (a place's externalId from /places) is required."] });
@@ -78,7 +93,7 @@ internal static class DiscoveryEndpoints
         return await places.ExtrasAsync(request.PlaceId, cancellationToken) is { } extras ? TypedResults.Ok(extras) : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<PlacePhotoResponse>, NotFound, ValidationProblem>> Photo(
+    private static async Task<Results<Ok<PlacePhotoResponseDto>, NotFound, ValidationProblem>> Photo(
         NearbyPlacesManager places, CancellationToken cancellationToken, string? name = null, int maxWidth = 480)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 1400 || maxWidth is < 100 or > 1600)
@@ -87,37 +102,53 @@ internal static class DiscoveryEndpoints
         }
 
         return await places.PhotoAsync(name, maxWidth, cancellationToken) is { } uri
-            ? TypedResults.Ok(new PlacePhotoResponse(uri))
+            ? TypedResults.Ok(new PlacePhotoResponseDto(uri))
             : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<NearbyPlacesResponse>, NotFound, ValidationProblem>> Places(
-        NearbyPlacesRequest request, NearbyPlacesManager places, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<NearbyPlacesResponseDto>, NotFound, ValidationProblem>> Places(
+        NearbyPlacesRequestDto body, NearbyPlacesManager places, CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         var errors = await places.ValidateAsync(request, cancellationToken);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
         }
 
-        return await places.FindAsync(request, cancellationToken) is { } response ? TypedResults.Ok(response) : TypedResults.NotFound();
+        return await places.FindAsync(request, cancellationToken) is { } response ? TypedResults.Ok(response.ToDto()) : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<RecommendResponse>, ValidationProblem>> Recommend(
-        RecommendRequest request, RecommendationManager recommendations, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<RecommendResponseDto>, ValidationProblem>> Recommend(
+        RecommendRequestDto body, RecommendationManager recommendations, CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         var errors = await recommendations.ValidateAsync(request, cancellationToken);
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
-            : TypedResults.Ok(await recommendations.RecommendAsync(request, cancellationToken));
+            : TypedResults.Ok((await recommendations.RecommendAsync(request, cancellationToken)).ToDto());
     }
 
-    private static async Task<Results<Ok<HomePlacesResponse>, ValidationProblem>> HomePlaces(
-        HomePlacesRequest request, HomePlacesManager home, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<HomePlacesResponseDto>, ValidationProblem>> HomePlaces(
+        HomePlacesRequestDto body, HomePlacesManager home, CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         var errors = home.Validate(request);
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
-            : TypedResults.Ok(await home.GetAsync(request, cancellationToken));
+            : TypedResults.Ok((await home.GetAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Ok<PlaceKindsResponseDto>> PlaceKinds(BrowsePlacesManager browse, CancellationToken cancellationToken) =>
+        TypedResults.Ok((await browse.GetKindsAsync(cancellationToken)).ToDto());
+
+    private static async Task<Results<Ok<BrowsePlacesResponseDto>, ValidationProblem>> BrowsePlaces(
+        BrowsePlacesRequestDto body, BrowsePlacesManager browse, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = await browse.ValidateAsync(request, cancellationToken);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await browse.BrowseAsync(request, cancellationToken)).ToDto());
     }
 }

@@ -17,13 +17,13 @@ internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider ti
     public Task<CatalogItemDetails?> GetItemAsync(Guid id, CancellationToken cancellationToken) =>
         catalog.GetItemAsync(id, cancellationToken);
 
-    public Task<IReadOnlyList<ContentKindDto>> GetKindsAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<ContentKindItem>> GetKindsAsync(CancellationToken cancellationToken) =>
         catalog.GetKindsAsync(cancellationToken);
 
-    public Task<IReadOnlyList<VocabularyDto>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<VocabularyItem>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
         catalog.GetVocabulariesAsync(cancellationToken);
 
-    public Task<IReadOnlyList<TaxonomyTermDto>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<TaxonomyTermItem>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken) =>
         catalog.GetTermsAsync(vocabularyCode, cancellationToken);
 
     public Task<Guid?> FindIdByExternalIdAsync(string source, string value, CancellationToken cancellationToken) =>

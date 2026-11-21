@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Catalog.Endpoints.Dtos;
+using Scoutzo.Modules.Catalog.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Catalog.Endpoints;
 
@@ -93,23 +95,23 @@ internal static class CatalogEndpoints
         return TypedResults.Ok(await catalog.SearchItemsAsync(query, cancellationToken));
     }
 
-    private static async Task<Results<Ok<CatalogItemDetails>, NotFound>> GetItem(
+    private static async Task<Results<Ok<CatalogItemDetailsDto>, NotFound>> GetItem(
         Guid id, CatalogManager catalog, CancellationToken cancellationToken) =>
         await catalog.GetItemAsync(id, cancellationToken) is { } item
-            ? TypedResults.Ok(item)
+            ? TypedResults.Ok(item.ToDto())
             : TypedResults.NotFound();
 
     private static async Task<Ok<IReadOnlyList<ContentKindDto>>> GetKinds(
         CatalogManager catalog, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await catalog.GetKindsAsync(cancellationToken));
+        TypedResults.Ok<IReadOnlyList<ContentKindDto>>([.. (await catalog.GetKindsAsync(cancellationToken)).Select(k => k.ToDto())]);
 
     private static async Task<Ok<IReadOnlyList<VocabularyDto>>> GetVocabularies(
         CatalogManager catalog, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await catalog.GetVocabulariesAsync(cancellationToken));
+        TypedResults.Ok<IReadOnlyList<VocabularyDto>>([.. (await catalog.GetVocabulariesAsync(cancellationToken)).Select(v => v.ToDto())]);
 
     private static async Task<Results<Ok<IReadOnlyList<TaxonomyTermDto>>, NotFound>> GetTerms(
         string code, CatalogManager catalog, CancellationToken cancellationToken) =>
         await catalog.GetTermsAsync(code, cancellationToken) is { } terms
-            ? TypedResults.Ok(terms)
+            ? TypedResults.Ok<IReadOnlyList<TaxonomyTermDto>>([.. terms.Select(t => t.ToDto())])
             : TypedResults.NotFound();
 }

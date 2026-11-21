@@ -22,8 +22,10 @@ src/Modules/<Name>/
 Scoutzo.Modules.<Name>/
 ├── <Name>Module.cs     registration only: which repository / external service / manager to use
 ├── Endpoints/          HTTP: bind and check the request shape → call a manager → map the outcome to a status code
+│   ├── Dtos/           the API's request/response records ("…Dto"; OpenAPI names drop the suffix)
+│   └── Mappings/       explicit DTO ⇄ business object mappings (ToDto / ToModel), compiler-checked
 ├── Managers/           business logic and rules (validation, limits, ownership, ranking, orchestration)
-├── BusinessObjects/    the data managers work with and return (records; also the API's request/response shapes)
+├── BusinessObjects/    the data managers work with and return; never serialized to the API
 ├── Repositories/       the only code that touches the database (EF Core DbContext, queries, migrations, seed data)
 ├── DataObjects/        table rows (EF entities): plain data, used only inside Repositories
 └── ExternalServices/   clients for outside APIs (Google Places, TMDB, ZeptoMail, Claude later)
@@ -33,14 +35,19 @@ Who may use whom (`LayerTests`):
 
 | Layer | May use | Must not use |
 |---|---|---|
-| Endpoints | Managers, BusinessObjects | Repositories, DataObjects, ExternalServices, EF Core |
+| Endpoints | Managers, BusinessObjects (to map), their own Dtos | Repositories, DataObjects, ExternalServices, EF Core |
+| Endpoints/Dtos | Contracts records/enums, SharedKernel | BusinessObjects and every deeper layer, EF Core |
 | Managers | Repositories, ExternalServices, BusinessObjects, other modules' Contracts | DataObjects, EF Core, Endpoints |
 | BusinessObjects | Contracts, SharedKernel | every other layer, EF Core |
 | Repositories | DataObjects, BusinessObjects, EF Core | Managers, Endpoints, ExternalServices |
 | DataObjects | Contracts (enums) | every other layer |
 | ExternalServices | BusinessObjects, Contracts | Repositories, DataObjects, Managers, Endpoints, EF Core |
 
-Two more rules:
+Three more rules:
+
+- **The API speaks DTOs only.** No endpoint accepts or returns a business object, anywhere in the shape (`ApiShapeTests`
+  walks every endpoint's request and response types). Contract records (`ExperienceSummary`, `PlaceCandidate`, …) may
+  appear in DTOs: they are already the cross-module DTOs and carry no business logic.
 
 - **Contracts are implemented by managers.** When another module calls `ICatalogQueries`, `IPlacesProvider`, `IEmailSender`, …,
   the call lands in a manager, where the rules live (`Contract_implementations_are_managers`).
@@ -64,13 +71,23 @@ PUT /api/plans/{id}         PlansEndpoints      validate shape, current user →
 
 ### Adding a feature
 
-1. Shapes in **BusinessObjects** (request/response records, plus `…Record` types for stored data the manager needs).
+1. API shapes in **Endpoints/Dtos** (`…Dto` records) with their mappings in **Endpoints/Mappings**; the data the manager works
+   with in **BusinessObjects** (plus `…Record` types for stored data).
 2. Rules in a **Manager**. Need data? Add a method to the module's repository interface. Need an outside API? Add or
    extend a client in **ExternalServices** behind an interface.
 3. Data access in the **Repository** (and a migration under `Repositories/Migrations` if the schema changes:
    `dotnet ef migrations add <Name> -p src/Modules/<Name>/Scoutzo.Modules.<Name> -s src/Host/Scoutzo.Api -o Repositories/Migrations`).
-4. A thin **Endpoint** that calls the manager.
+4. A thin **Endpoint**: DTO in → `ToModel()` → manager → `ToDto()` out.
 5. Something other modules need? Put it in **Contracts** (async methods, records) and implement it in the manager.
+
+## Data access
+
+All queries are **EF Core LINQ** in the repositories (packages: `Microsoft.EntityFrameworkCore.SqlServer`, plus Identity's and
+Data Protection's EF stores). No SQL strings in code and **no stored procedures**: LINQ is compile-checked, always
+parameterized (no SQL injection), and lives in one place per module. Set-based changes use `ExecuteUpdateAsync` /
+`ExecuteDeleteAsync` (one statement, no row loading). Schema changes are EF migrations (`Repositories/Migrations`), applied at
+startup per module schema. If a query ever needs hand-written SQL (SQL Server `VECTOR` search, a heavy report), it stays in
+that module's repository via EF's parameterized `FromSql` (or Dapper for a read-heavy path); managers and endpoints don't change.
 
 ## Moving a module to its own service later
 

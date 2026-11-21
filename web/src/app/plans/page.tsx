@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "My plans" };
 
 export default function PlansPage() {
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-4 sm:gap-6">
       <header className="space-y-1">
         <h1 className="text-3xl font-semibold tracking-tight">My plans</h1>
         <p className="text-muted">Upcoming and draft plans. Add ideas from any occasion with &ldquo;Add to plan&rdquo;.</p>

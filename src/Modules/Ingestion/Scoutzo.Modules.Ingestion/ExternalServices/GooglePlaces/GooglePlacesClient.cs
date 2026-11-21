@@ -106,6 +106,63 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
             };
         }
 
+        // Searches for a clear kind of place (a park, a museum) keep only places of that type, so a "park" search doesn't
+        // bring an office called "… Park". If nothing of that type is near, one plain search follows.
+        if (IncludedTypes.TryGetValue(query.TextQuery.Trim(), out var type))
+        {
+            var typed = new Dictionary<string, object?>(body) { ["includedType"] = type, ["strictTypeFiltering"] = true };
+            var found = WithinReach(await SearchTextAsync(typed, cancellationToken), query);
+            if (found.Count > 0)
+            {
+                return found;
+            }
+        }
+
+        return WithinReach(await SearchTextAsync(body, cancellationToken), query);
+    }
+
+    /// <summary>
+    /// Google's location bias only prefers the area; when little matches nearby it fills up with far-away places (a museum in
+    /// another city). Around a point, keep what's within three times the search radius (at least 25 km).
+    /// </summary>
+    internal static IReadOnlyList<PlaceCandidate> WithinReach(IReadOnlyList<PlaceCandidate> found, PlaceQuery query)
+    {
+        if (query.Latitude is not { } lat || query.Longitude is not { } lng)
+        {
+            return found;
+        }
+
+        var reach = Math.Max(query.RadiusMeters * 3, 25_000);
+        return [.. found.Where(p => p.Latitude is not { } plat || p.Longitude is not { } plng || DistanceMeters(lat, lng, plat, plng) <= reach)];
+    }
+
+    private static double DistanceMeters(double lat1, double lng1, double lat2, double lng2)
+    {
+        static double Rad(double degrees) => degrees * Math.PI / 180;
+        var a = Math.Pow(Math.Sin(Rad(lat2 - lat1) / 2), 2) + (Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) * Math.Pow(Math.Sin(Rad(lng2 - lng1) / 2), 2));
+        return 2 * 6_371_000 * Math.Asin(Math.Sqrt(a));
+    }
+
+    /// <summary>
+    /// Search phrases that name one kind of place, with Google's place type for it. Only unambiguous ones: food searches
+    /// stay free text, because cafés, bakeries and restaurants all answer "brunch".
+    /// </summary>
+    internal static readonly IReadOnlyDictionary<string, string> IncludedTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["park"] = "park",
+        ["museum"] = "museum",
+        ["bowling alley"] = "bowling_alley",
+        ["movie theater"] = "movie_theater",
+        ["amusement park"] = "amusement_park",
+        ["hiking trail"] = "hiking_area",
+        ["observatory"] = "observatory",
+        ["spa"] = "spa",
+        ["sports complex"] = "sports_complex",
+        ["yoga studio"] = "yoga_studio",
+    };
+
+    private async Task<IReadOnlyList<PlaceCandidate>> SearchTextAsync(Dictionary<string, object?> body, CancellationToken cancellationToken)
+    {
         // "./" keeps "places:searchText" relative: on its own, the colon makes it parse as a URI scheme.
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("./places:searchText", UriKind.Relative)) { Content = JsonContent.Create(body, options: Json) };
         request.Headers.Add("X-Goog-Api-Key", options.Value.ApiKey!.Trim());

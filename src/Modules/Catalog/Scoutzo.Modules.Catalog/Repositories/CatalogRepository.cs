@@ -117,19 +117,19 @@ internal sealed class CatalogRepository(CatalogDbContext db, ILogger<CatalogRepo
             item.AttributesJson is null ? null : JsonNode.Parse(item.AttributesJson) as JsonObject);
     }
 
-    public async Task<IReadOnlyList<ContentKindDto>> GetKindsAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<ContentKindItem>> GetKindsAsync(CancellationToken cancellationToken) =>
         await db.ContentKinds.AsNoTracking()
             .OrderBy(k => k.Code)
-            .Select(k => new ContentKindDto(k.Code, k.DisplayName))
+            .Select(k => new ContentKindItem(k.Code, k.DisplayName))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<VocabularyDto>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<VocabularyItem>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
         await db.Vocabularies.AsNoTracking()
             .OrderBy(v => v.Code)
-            .Select(v => new VocabularyDto(v.Code, v.DisplayName, v.Description))
+            .Select(v => new VocabularyItem(v.Code, v.DisplayName, v.Description))
             .ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<TaxonomyTermDto>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<TaxonomyTermItem>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken)
     {
         var code = vocabularyCode.Trim().ToLowerInvariant();
         if (!await db.Vocabularies.AnyAsync(v => v.Code == code, cancellationToken))
@@ -140,7 +140,7 @@ internal sealed class CatalogRepository(CatalogDbContext db, ILogger<CatalogRepo
         return await db.TaxonomyTerms.AsNoTracking()
             .Where(t => t.VocabularyCode == code)
             .OrderBy(t => t.DisplayName)
-            .Select(t => new TaxonomyTermDto(t.Code, t.DisplayName))
+            .Select(t => new TaxonomyTermItem(t.Code, t.DisplayName))
             .ToListAsync(cancellationToken);
     }
 

@@ -1,0 +1,120 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Scoutzo.Modules.Discovery.Managers;
+using Scoutzo.Modules.Ingestion.Contracts;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Scoutzo.Api.Tests;
+
+public class BrowsePlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFactory>
+{
+    [Fact]
+    public async Task Kinds_list_cuisines_and_activities()
+    {
+        var body = await Client(factory).GetFromJsonAsync<JsonElement>("/api/discovery/places/kinds");
+
+        Assert.Contains(body.GetProperty("cuisines").EnumerateArray(), c => c.GetProperty("code").GetString() == "south-indian");
+        Assert.Contains(body.GetProperty("activities").EnumerateArray(), a => a.GetProperty("name").GetString() == "Museums and galleries");
+    }
+
+    [Fact]
+    public async Task Restaurants_search_once_optionally_by_cuisine()
+    {
+        var (fake, client) = WithFakePlaces();
+
+        var all = await Browse(client, new { category = "restaurants", country = "IN", city = "Hyderabad", area = "Gachibowli" });
+        Assert.Equal("Restaurants", all.GetProperty("title").GetString());
+        Assert.Equal("restaurants", fake.Last!.TextQuery);
+        Assert.Equal("Gachibowli, Hyderabad", fake.Last.City);
+        Assert.Equal("in Gachibowli, Hyderabad", all.GetProperty("near").GetString());
+
+        var southIndian = await Browse(client, new { category = "restaurants", kind = "south-indian", country = "IN", city = "Hyderabad" });
+        Assert.Equal("South Indian restaurants", southIndian.GetProperty("title").GetString());
+        Assert.Equal("South Indian restaurants", fake.Last!.TextQuery);
+        Assert.Equal("south-indian", southIndian.GetProperty("kind").GetString());
+        Assert.Equal(2, fake.Queries.Count);
+    }
+
+    [Fact]
+    public async Task Activities_search_a_kind_or_one_that_suits_the_hour()
+    {
+        var (fake, client) = WithFakePlaces();
+
+        var museums = await Browse(client, new { category = "activities", kind = "culture", country = "IN", latitude = 17.412345, longitude = 78.448765 });
+        Assert.Equal("Museums and galleries", museums.GetProperty("title").GetString());
+        Assert.Equal("museum", fake.Last!.TextQuery);
+        Assert.Equal(17.412, fake.Last.Latitude); // rounded before leaving Scoutzo
+        Assert.Equal("near you", museums.GetProperty("near").GetString());
+        Assert.Equal(JsonValueKind.Number, museums.GetProperty("places")[0].GetProperty("distanceMeters").ValueKind);
+
+        var any = await Browse(client, new { category = "activities", country = "IN", city = "Hyderabad", timeZone = "Asia/Kolkata" });
+        Assert.Contains(ActivityKinds.All, k => k.Phrase == fake.Last!.TextQuery && k.Code == any.GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public async Task Typed_searches_use_the_viewers_words()
+    {
+        var (fake, client) = WithFakePlaces();
+
+        var pizza = await Browse(client, new { category = "restaurants", query = "  wood fired   pizza ", kind = "south-indian", country = "IN", city = "Hyderabad" });
+        Assert.Equal("wood fired pizza restaurant", fake.Last!.TextQuery);
+        Assert.Equal("Restaurants for “wood fired pizza”", pizza.GetProperty("title").GetString());
+        Assert.Equal(JsonValueKind.Null, pizza.GetProperty("kind").ValueKind);
+
+        await Browse(client, new { category = "restaurants", query = "Irani cafe", country = "IN", city = "Hyderabad" });
+        Assert.Equal("Irani cafe", fake.Last!.TextQuery);
+
+        var karting = await Browse(client, new { category = "activities", query = "go karting", country = "IN", city = "Hyderabad" });
+        Assert.Equal("go karting", fake.Last!.TextQuery);
+        Assert.Equal(JsonValueKind.Null, karting.GetProperty("kind").ValueKind);
+    }
+
+    [Fact]
+    public async Task Without_a_provider_or_a_place_nothing_is_invented()
+    {
+        var none = await Browse(Client(factory), new { category = "restaurants", country = "IN", city = "Hyderabad" });
+        Assert.False(none.GetProperty("available").GetBoolean());
+
+        var (_, client) = WithFakePlaces();
+        var nowhere = await Browse(client, new { category = "restaurants", country = "IN" });
+        Assert.Empty(nowhere.GetProperty("places").EnumerateArray());
+        Assert.Contains("Share your location", nowhere.GetProperty("note").GetString());
+    }
+
+    [Theory]
+    [InlineData("""{ "country": "IN", "city": "Hyderabad" }""")]
+    [InlineData("""{ "category": "restaurants", "kind": "martian" }""")]
+    [InlineData("""{ "category": "activities", "kind": "skydiving" }""")]
+    [InlineData("""{ "category": "activities", "latitude": 17.4 }""")]
+    [InlineData("""{ "category": "activities", "query": "   " }""")]
+    [InlineData("""{ "category": "restaurants", "query": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }""")]
+    public async Task Invalid_requests_are_400(string json)
+    {
+        var response = await Client(factory).PostAsync("/api/discovery/places/browse", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    private (HomePlacesTests.FakePlaces Fake, HttpClient Client) WithFakePlaces()
+    {
+        var fake = new HomePlacesTests.FakePlaces();
+        var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddScoped<IPlacesProvider>(_ => fake)));
+        return (fake, Client(app));
+    }
+
+    private static async Task<JsonElement> Browse(HttpClient client, object body)
+    {
+        var response = await client.PostAsJsonAsync("/api/discovery/places/browse", body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static HttpClient Client(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> app)
+    {
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Scoutzo-Csrf", "1");
+        return client;
+    }
+}

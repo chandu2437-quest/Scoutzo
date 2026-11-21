@@ -1,6 +1,9 @@
 import "server-only";
 
+import { cacheLife } from "next/cache";
+
 import type { Schemas } from "./client";
+import { apiGet } from "./client";
 import { sessionFetch } from "./session";
 
 export type RecommendRequest = Schemas["RecommendRequest"];
@@ -29,4 +32,13 @@ export async function recommend(request: Partial<RecommendRequest> & { occasion:
   } catch {
     return null;
   }
+}
+
+export type PlaceKinds = Schemas["PlaceKindsResponse"];
+
+/** The cuisines and kinds of activity the Restaurants and Activities pages offer (public; cached). */
+export async function getPlaceKinds(): Promise<PlaceKinds> {
+  "use cache";
+  cacheLife("hours");
+  return (await apiGet<PlaceKinds>("/api/discovery/places/kinds")) ?? { cuisines: [], activities: [] };
 }

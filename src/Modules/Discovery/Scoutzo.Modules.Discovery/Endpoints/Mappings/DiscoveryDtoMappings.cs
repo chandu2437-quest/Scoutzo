@@ -1,0 +1,291 @@
+using Scoutzo.Modules.Discovery.BusinessObjects;
+using Scoutzo.Modules.Discovery.Endpoints.Dtos;
+using Scoutzo.Modules.Experiences.Contracts;
+using Scoutzo.Modules.Ingestion.Contracts;
+
+namespace Scoutzo.Modules.Discovery.Endpoints.Mappings;
+
+/// <summary>Explicit, compiler-checked mappings between the Discovery business objects and API DTOs.</summary>
+internal static class DiscoveryDtoMappings
+{
+    public static CombinationOptionDto ToDto(this CombinationOption x) => new(
+        [.. x.Stops.Select(i => i.ToDto())]);
+
+    public static CombinationOption ToModel(this CombinationOptionDto x) => new(
+        [.. x.Stops.Select(i => i.ToModel())]);
+
+    public static CombinationRequestDto ToDto(this CombinationRequest x) => new(
+        x.ExperienceId,
+        x.Country,
+        x.City,
+        x.Area,
+        x.Latitude,
+        x.Longitude,
+        x.StartTime,
+        x.Options,
+        x.Cuisine);
+
+    public static CombinationRequest ToModel(this CombinationRequestDto x) => new(
+        x.ExperienceId,
+        x.Country,
+        x.City,
+        x.Area,
+        x.Latitude,
+        x.Longitude,
+        x.StartTime,
+        x.Options,
+        x.Cuisine);
+
+    public static CombinationResponseDto ToDto(this CombinationResponse x) => new(
+        x.Available,
+        x.Provider,
+        x.Near,
+        x.Steps,
+        [.. x.Options.Select(i => i.ToDto())],
+        x.Notes);
+
+    public static CombinationResponse ToModel(this CombinationResponseDto x) => new(
+        x.Available,
+        x.Provider,
+        x.Near,
+        x.Steps,
+        [.. x.Options.Select(i => i.ToModel())],
+        x.Notes);
+
+    public static CombinationStopDto ToDto(this CombinationStop x) => new(
+        x.Label,
+        x.Place.ToDto(),
+        x.StartsAt,
+        x.EndsAt,
+        x.TravelFromPrevious?.ToDto(),
+        x.TimeNote);
+
+    public static CombinationStop ToModel(this CombinationStopDto x) => new(
+        x.Label,
+        x.Place.ToModel(),
+        x.StartsAt,
+        x.EndsAt,
+        x.TravelFromPrevious?.ToModel(),
+        x.TimeNote);
+
+    public static HomePlacesRequestDto ToDto(this HomePlacesRequest x) => new(
+        (HomePlacesKindDto?)x.Kind,
+        x.Country,
+        x.City,
+        x.Latitude,
+        x.Longitude,
+        x.TimeZone);
+
+    public static HomePlacesRequest ToModel(this HomePlacesRequestDto x) => new(
+        (HomePlacesKind?)x.Kind,
+        x.Country,
+        x.City,
+        x.Latitude,
+        x.Longitude,
+        x.TimeZone);
+
+    public static HomePlacesResponseDto ToDto(this HomePlacesResponse x) => new(
+        x.Available,
+        x.Provider,
+        x.Title,
+        x.Query,
+        x.Near,
+        [.. x.Places.Select(i => i.ToDto())],
+        x.Reasons,
+        x.Note,
+        x.Tag);
+
+    public static HomePlacesResponse ToModel(this HomePlacesResponseDto x) => new(
+        x.Available,
+        x.Provider,
+        x.Title,
+        x.Query,
+        x.Near,
+        [.. x.Places.Select(i => i.ToModel())],
+        x.Reasons,
+        x.Note,
+        x.Tag);
+
+    public static NearbyPlaceDto ToDto(this NearbyPlace x) => new(
+        x.Place,
+        x.DistanceMeters);
+
+    public static NearbyPlace ToModel(this NearbyPlaceDto x) => new(
+        x.Place,
+        x.DistanceMeters);
+
+    public static NearbyPlacesRequestDto ToDto(this NearbyPlacesRequest x) => new(
+        x.ExperienceId,
+        x.Country,
+        x.City,
+        x.Latitude,
+        x.Longitude,
+        x.Limit,
+        x.Area,
+        x.OpenNow,
+        x.MinRating,
+        x.MaxPriceLevel,
+        x.MaxDistanceMeters,
+        x.Cuisine,
+        x.Step);
+
+    public static NearbyPlacesRequest ToModel(this NearbyPlacesRequestDto x) => new(
+        x.ExperienceId,
+        x.Country,
+        x.City,
+        x.Latitude,
+        x.Longitude,
+        x.Limit,
+        x.Area,
+        x.OpenNow,
+        x.MinRating,
+        x.MaxPriceLevel,
+        x.MaxDistanceMeters,
+        x.Cuisine,
+        x.Step);
+
+    public static NearbyPlacesResponseDto ToDto(this NearbyPlacesResponse x) => new(
+        x.Available,
+        x.Provider,
+        x.Query,
+        x.Near,
+        [.. x.Places.Select(i => i.ToDto())],
+        x.Note);
+
+    public static NearbyPlacesResponse ToModel(this NearbyPlacesResponseDto x) => new(
+        x.Available,
+        x.Provider,
+        x.Query,
+        x.Near,
+        [.. x.Places.Select(i => i.ToModel())],
+        x.Note);
+
+    public static PlaceExtrasRequestDto ToDto(this PlaceExtrasRequest x) => new(
+        x.PlaceId);
+
+    public static PlaceExtrasRequest ToModel(this PlaceExtrasRequestDto x) => new(
+        x.PlaceId);
+
+    public static PlacePhotoResponseDto ToDto(this PlacePhotoResponse x) => new(
+        x.Uri);
+
+    public static PlacePhotoResponse ToModel(this PlacePhotoResponseDto x) => new(
+        x.Uri);
+
+    public static PlacesStatusDto ToDto(this PlacesStatus x) => new(
+        x.Available,
+        x.Provider,
+        x.Note);
+
+    public static PlacesStatus ToModel(this PlacesStatusDto x) => new(
+        x.Available,
+        x.Provider,
+        x.Note);
+
+    public static RecommendationDto ToDto(this Recommendation x) => new(
+        x.Experience,
+        x.Score,
+        x.MatchReasons,
+        x.IsSaved);
+
+    public static Recommendation ToModel(this RecommendationDto x) => new(
+        x.Experience,
+        x.Score,
+        x.MatchReasons,
+        x.IsSaved);
+
+    public static RecommendRequestDto ToDto(this RecommendRequest x) => new(
+        x.Occasion,
+        x.Country,
+        x.TimeZone,
+        x.Setting,
+        x.GoodFor,
+        x.MaxCost,
+        x.MaxMinutes,
+        x.Interests,
+        x.Limit);
+
+    public static RecommendRequest ToModel(this RecommendRequestDto x) => new(
+        x.Occasion,
+        x.Country,
+        x.TimeZone,
+        x.Setting,
+        x.GoodFor,
+        x.MaxCost,
+        x.MaxMinutes,
+        x.Interests,
+        x.Limit);
+
+    public static RecommendResponseDto ToDto(this RecommendResponse x) => new(
+        x.Criteria.ToDto(),
+        x.Assumptions,
+        [.. x.Results.Select(i => i.ToDto())],
+        x.ExcludedCount,
+        x.Places.ToDto());
+
+    public static RecommendResponse ToModel(this RecommendResponseDto x) => new(
+        x.Criteria.ToModel(),
+        x.Assumptions,
+        [.. x.Results.Select(i => i.ToModel())],
+        x.ExcludedCount,
+        x.Places.ToModel());
+
+    public static ResolvedCriteriaDto ToDto(this ResolvedCriteria x) => new(
+        x.Occasion,
+        x.Country,
+        x.TimeZone,
+        x.TimeZoneFromBrowser,
+        x.LocalTime,
+        x.Setting,
+        x.GoodFor,
+        x.MaxCost,
+        x.MaxMinutes,
+        x.Interests);
+
+    public static ResolvedCriteria ToModel(this ResolvedCriteriaDto x) => new(
+        x.Occasion,
+        x.Country,
+        x.TimeZone,
+        x.TimeZoneFromBrowser,
+        x.LocalTime,
+        x.Setting,
+        x.GoodFor,
+        x.MaxCost,
+        x.MaxMinutes,
+        x.Interests);
+
+    public static TravelLegDto ToDto(this TravelLeg x) => new(
+        x.DistanceMeters,
+        x.Minutes,
+        x.Mode);
+
+    public static TravelLeg ToModel(this TravelLegDto x) => new(
+        x.DistanceMeters,
+        x.Minutes,
+        x.Mode);
+
+    public static BrowsePlacesRequest ToModel(this BrowsePlacesRequestDto x) => new(
+        (PlacesCategory?)x.Category,
+        x.Kind,
+        x.Country,
+        x.City,
+        x.Area,
+        x.Latitude,
+        x.Longitude,
+        x.TimeZone,
+        x.Query);
+
+    public static BrowsePlacesResponseDto ToDto(this BrowsePlacesResponse x) => new(
+        x.Available,
+        x.Provider,
+        x.Title,
+        x.Kind,
+        x.Query,
+        x.Near,
+        [.. x.Places.Select(i => i.ToDto())],
+        x.Note);
+
+    public static PlaceKindsResponseDto ToDto(this PlaceKindsResponse x) => new(
+        [.. x.Cuisines.Select(c => new PlaceKindOptionDto(c.Code, c.Name))],
+        [.. x.Activities.Select(a => new PlaceKindOptionDto(a.Code, a.Name))]);
+}

@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Collections.Endpoints.Dtos;
+using Scoutzo.Modules.Collections.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Collections.Endpoints;
 
@@ -57,22 +59,22 @@ internal static class CollectionsEndpoints
         return endpoints;
     }
 
-    private static async Task<Ok<IReadOnlyList<CollectionSummary>>> List(ICurrentUser user, CollectionsManager service, CancellationToken ct) =>
-        TypedResults.Ok(await service.ListAsync(user.RequiredUserId, ct));
+    private static async Task<Ok<IReadOnlyList<CollectionSummaryDto>>> List(ICurrentUser user, CollectionsManager service, CancellationToken ct) =>
+        TypedResults.Ok<IReadOnlyList<CollectionSummaryDto>>([.. (await service.ListAsync(user.RequiredUserId, ct)).Select(c => c.ToDto())]);
 
-    private static async Task<Results<Created<CollectionSummary>, ValidationProblem, ProblemHttpResult>> Create(
+    private static async Task<Results<Created<CollectionSummaryDto>, ValidationProblem, ProblemHttpResult>> Create(
         CreateCollectionRequest request, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var result = await service.CreateAsync(user.RequiredUserId, request.Name, ct);
         return result.Outcome switch
         {
-            Outcome.Ok => TypedResults.Created($"/api/collections/{result.Value!.Id}", result.Value),
+            Outcome.Ok => TypedResults.Created($"/api/collections/{result.Value!.Id}", result.Value.ToDto()),
             Outcome.Invalid => Invalid("name", result.Error!),
             _ => Problem(result.Outcome, result.Error!),
         };
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<CollectionMembership>>, ValidationProblem>> Membership(
+    private static async Task<Results<Ok<IReadOnlyList<CollectionMembershipDto>>, ValidationProblem>> Membership(
         ICurrentUser user, CollectionsManager service, CancellationToken ct, string? itemType = null, Guid? itemId = null)
     {
         var errors = new Dictionary<string, string[]>();
@@ -87,10 +89,10 @@ internal static class CollectionsEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        return TypedResults.Ok(await service.MembershipAsync(user.RequiredUserId, type!.Value, itemId!.Value, ct));
+        return TypedResults.Ok<IReadOnlyList<CollectionMembershipDto>>([.. (await service.MembershipAsync(user.RequiredUserId, type!.Value, itemId!.Value, ct)).Select(m => m.ToDto())]);
     }
 
-    private static async Task<Results<Ok<CollectionDetails>, NotFound, ValidationProblem>> Get(
+    private static async Task<Results<Ok<CollectionDetailsDto>, NotFound, ValidationProblem>> Get(
         Guid id, ICurrentUser user, CollectionsManager service, CancellationToken ct, int page = 1, int pageSize = Paging.DefaultPageSize)
     {
         var errors = new Dictionary<string, string[]>();
@@ -101,16 +103,16 @@ internal static class CollectionsEndpoints
         }
 
         var result = await service.GetAsync(user.RequiredUserId, id, page, pageSize, ct);
-        return result.Outcome == Outcome.Ok ? TypedResults.Ok(result.Value!) : TypedResults.NotFound();
+        return result.Outcome == Outcome.Ok ? TypedResults.Ok(result.Value!.ToDto()) : TypedResults.NotFound();
     }
 
-    private static async Task<Results<Ok<CollectionSummary>, NotFound, ValidationProblem, ProblemHttpResult>> Rename(
+    private static async Task<Results<Ok<CollectionSummaryDto>, NotFound, ValidationProblem, ProblemHttpResult>> Rename(
         Guid id, RenameCollectionRequest request, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var result = await service.RenameAsync(user.RequiredUserId, id, request.Name, ct);
         return result.Outcome switch
         {
-            Outcome.Ok => TypedResults.Ok(result.Value!),
+            Outcome.Ok => TypedResults.Ok(result.Value!.ToDto()),
             Outcome.NotFound => TypedResults.NotFound(),
             Outcome.Invalid => Invalid("name", result.Error!),
             _ => Problem(result.Outcome, result.Error!),
@@ -126,13 +128,13 @@ internal static class CollectionsEndpoints
             _ => TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["id"] = ["The Watchlist can't be deleted."] }),
         };
 
-    private static async Task<Results<Created<SavedItem>, NotFound, ValidationProblem, ProblemHttpResult>> AddItem(
+    private static async Task<Results<Created<SavedItemDto>, NotFound, ValidationProblem, ProblemHttpResult>> AddItem(
         Guid id, AddItemRequest request, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var result = await service.AddItemAsync(user.RequiredUserId, id, request.ItemType, request.ItemId, ct);
         return result.Outcome switch
         {
-            Outcome.Ok => TypedResults.Created($"/api/collections/{id}", result.Value!),
+            Outcome.Ok => TypedResults.Created($"/api/collections/{id}", result.Value!.ToDto()),
             Outcome.NotFound => TypedResults.NotFound(),
             Outcome.Invalid => Invalid("itemId", result.Error!),
             _ => Problem(result.Outcome, result.Error!),

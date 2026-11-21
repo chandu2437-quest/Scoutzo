@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Releases.Endpoints.Dtos;
+using Scoutzo.Modules.Releases.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Releases.Endpoints;
 
@@ -34,7 +36,7 @@ internal static class ReleasesEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<PagedResult<ReleaseCalendarEntry>>, ValidationProblem>> GetCalendar(
+    private static async Task<Results<Ok<PagedResult<ReleaseCalendarEntryDto>>, ValidationProblem>> GetCalendar(
         IMarkets markets,
         ReleasesManager releases,
         TimeProvider time,
@@ -77,10 +79,10 @@ internal static class ReleasesEndpoints
         }
 
         var query = new ReleaseCalendarQuery(market!, releaseChannel, start, end, language, releaseOrder, page, pageSize);
-        return TypedResults.Ok(await releases.GetCalendarAsync(query, cancellationToken));
+        return TypedResults.Ok((await releases.GetCalendarAsync(query, cancellationToken)).Map(e => e.ToDto()));
     }
 
-    private static async Task<Results<Ok<ItemReleases>, ValidationProblem>> GetItemReleases(
+    private static async Task<Results<Ok<ItemReleasesDto>, ValidationProblem>> GetItemReleases(
         Guid itemId, string? country, IMarkets markets, ReleasesManager releases, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -90,6 +92,6 @@ internal static class ReleasesEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        return TypedResults.Ok(await releases.GetItemReleasesAsync(itemId, market, cancellationToken));
+        return TypedResults.Ok((await releases.GetItemReleasesAsync(itemId, market, cancellationToken)).ToDto());
     }
 }

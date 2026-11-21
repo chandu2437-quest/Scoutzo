@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Users.Endpoints.Dtos;
+using Scoutzo.Modules.Users.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Users.Endpoints;
 
@@ -30,17 +32,17 @@ internal static class PreferencesEndpoints
         return endpoints;
     }
 
-    private static async Task<Ok<PreferenceOptionsResponse>> GetOptions(PreferencesManager preferences, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await preferences.GetOptionsAsync(cancellationToken));
+    private static async Task<Ok<PreferenceOptionsResponseDto>> GetOptions(PreferencesManager preferences, CancellationToken cancellationToken) =>
+        TypedResults.Ok((await preferences.GetOptionsAsync(cancellationToken)).ToDto());
 
-    private static async Task<Ok<PreferencesResponse>> GetPreferences(
+    private static async Task<Ok<PreferencesResponseDto>> GetPreferences(
         ICurrentUser current, PreferencesManager preferences, CancellationToken cancellationToken) =>
-        TypedResults.Ok(await preferences.GetForUserAsync(current.RequiredUserId, cancellationToken));
+        TypedResults.Ok((await preferences.GetForUserAsync(current.RequiredUserId, cancellationToken)).ToDto());
 
-    private static async Task<Results<Ok<PreferencesResponse>, ValidationProblem>> UpdatePreferences(
-        UpdatePreferencesRequest request, ICurrentUser current, PreferencesManager preferences, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<PreferencesResponseDto>, ValidationProblem>> UpdatePreferences(
+        UpdatePreferencesRequestDto request, ICurrentUser current, PreferencesManager preferences, CancellationToken cancellationToken)
     {
-        var (saved, errors) = await preferences.SaveAsync(current.RequiredUserId, request, cancellationToken);
-        return saved is null ? TypedResults.ValidationProblem(errors) : TypedResults.Ok(saved);
+        var (saved, errors) = await preferences.SaveAsync(current.RequiredUserId, request.ToModel(), cancellationToken);
+        return saved is null ? TypedResults.ValidationProblem(errors) : TypedResults.Ok(saved.ToDto());
     }
 }

@@ -23,8 +23,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
-          {/* One row: logo, Movies, location + search, menu. The movie filters live on /movies. */}
-          <div className="mx-auto flex h-14 max-w-7xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">
+          {/* One row: logo, Movies / Restaurants / Activities, location + search, menu. The movie filters live on /movies. */}
+          <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">
             <Link href="/" className="flex h-14 shrink-0 items-center gap-2 font-semibold tracking-tight" aria-label="Scoutzo home">
               <LogoMark className="size-7 text-accent" />
               <span className="hidden sm:inline">Scoutzo</span>
@@ -32,6 +32,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <nav aria-label="Sections" className="flex shrink-0 items-center">
               <Link href="/movies" className="rounded-full px-2.5 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:px-3">
                 Movies
+              </Link>
+              {/* On phones these two live in the ☰ menu, to keep the header on one row. */}
+              <Link href="/restaurants" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:inline-block">
+                Restaurants
+              </Link>
+              <Link href="/activities" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:inline-block">
+                Activities
               </Link>
             </nav>
             <div className="flex min-w-0 flex-1 items-center gap-2 md:ml-auto md:flex-none">
@@ -48,7 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <VerifyEmailBanner />
         </Suspense>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-5 sm:px-6 sm:py-6">{children}</main>
         <footer className="space-y-1 border-t border-border px-4 py-6 text-center text-xs text-muted">
           <p>Scoutzo · preview</p>
           <p>

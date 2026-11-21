@@ -47,6 +47,13 @@ public class LayerTests
     public void Endpoints_only_talk_to_managers(string module) =>
         AssertNoDependency(module, "Endpoints", [Layer(module, "Repositories"), Layer(module, "DataObjects"), Layer(module, "ExternalServices"), EfCore]);
 
+    /// <summary>The API's shapes (Endpoints/Dtos) are plain records: no business objects or anything deeper leaks into them.</summary>
+    [Theory]
+    [MemberData(nameof(ModuleNames))]
+    public void Dtos_never_expose_business_objects(string module) =>
+        AssertNoDependency(module, "Endpoints.Dtos",
+            [EfCore, Layer(module, "BusinessObjects"), Layer(module, "Managers"), Layer(module, "Repositories"), Layer(module, "DataObjects"), Layer(module, "ExternalServices")]);
+
     [Theory]
     [MemberData(nameof(ModuleNames))]
     public void Managers_never_touch_the_database_or_data_objects(string module) =>

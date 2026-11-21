@@ -126,3 +126,18 @@ export const LogOutIcon = (p: IconProps) => (
     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
   </Svg>
 );
+
+export const UtensilsIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 2v20" />
+    <path d="M4 2v6a3 3 0 0 0 6 0V2" />
+    <path d="M17 22V2c-2.2 1.4-3 3.6-3 6.5V13h3" />
+  </Svg>
+);
+
+export const CompassIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="10" />
+    <path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z" />
+  </Svg>
+);

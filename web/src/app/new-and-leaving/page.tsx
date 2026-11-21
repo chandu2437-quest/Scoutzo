@@ -28,7 +28,6 @@ export default function NewAndLeavingPage(props: PageProps<"/new-and-leaving">) 
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">New &amp; leaving</h1>
-        <p className="mt-1 text-sm text-muted">What arrived on streaming services in the last 30 days, and what&apos;s about to leave.</p>
       </div>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" aria-label="Loading changes" />}>
         <Changes searchParams={props.searchParams} />

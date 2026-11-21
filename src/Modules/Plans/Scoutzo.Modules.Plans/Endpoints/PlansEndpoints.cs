@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Plans.Endpoints.Dtos;
+using Scoutzo.Modules.Plans.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Plans.Endpoints;
 
@@ -54,64 +56,66 @@ internal static class PlansEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<IReadOnlyList<PlanSummary>>, ValidationProblem>> List(
+    private static async Task<Results<Ok<IReadOnlyList<PlanSummaryDto>>, ValidationProblem>> List(
         ICurrentUser user, PlansManager plans, CancellationToken ct, string? view = null)
     {
         var errors = new Dictionary<string, string[]>();
         var parsed = QueryValues.ParseEnum<PlanView>(view, "view", errors, PlanView.All);
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
-            : TypedResults.Ok(await plans.ListAsync(user.RequiredUserId, parsed!.Value, ct));
+            : TypedResults.Ok<IReadOnlyList<PlanSummaryDto>>([.. (await plans.ListAsync(user.RequiredUserId, parsed!.Value, ct)).Select(p => p.ToDto())]);
     }
 
-    private static async Task<Results<Created<PlanDetails>, ValidationProblem, ProblemHttpResult>> Create(
-        CreatePlanRequest request, ICurrentUser user, PlansManager plans, CancellationToken ct)
+    private static async Task<Results<Created<PlanDetailsDto>, ValidationProblem, ProblemHttpResult>> Create(
+        CreatePlanRequestDto body, ICurrentUser user, PlansManager plans, CancellationToken ct)
     {
+        var request = body.ToModel();
         var result = await plans.CreateAsync(user.RequiredUserId, request, ct);
         return result.Outcome switch
         {
-            Outcome.Ok => TypedResults.Created($"/api/plans/{result.Value!.Plan.Id}", result.Value),
+            Outcome.Ok => TypedResults.Created($"/api/plans/{result.Value!.Plan.Id}", result.Value.ToDto()),
             Outcome.Invalid => Invalid(result),
             _ => Problem(result),
         };
     }
 
-    private static async Task<Results<Ok<PlanDetails>, NotFound>> Get(Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
-        await plans.GetAsync(user.RequiredUserId, id, ct) is { } plan ? TypedResults.Ok(plan) : TypedResults.NotFound();
+    private static async Task<Results<Ok<PlanDetailsDto>, NotFound>> Get(Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        await plans.GetAsync(user.RequiredUserId, id, ct) is { } plan ? TypedResults.Ok(plan.ToDto()) : TypedResults.NotFound();
 
-    private static async Task<Results<Ok<PlanDetails>, NotFound, ValidationProblem, ProblemHttpResult>> Update(
-        Guid id, UpdatePlanRequest request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
-        Map(await plans.UpdateAsync(user.RequiredUserId, id, request, ct), v => TypedResults.Ok(v));
+    private static async Task<Results<Ok<PlanDetailsDto>, NotFound, ValidationProblem, ProblemHttpResult>> Update(
+        Guid id, UpdatePlanRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.UpdateAsync(user.RequiredUserId, id, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
     private static async Task<Results<NoContent, NotFound>> Delete(Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
         await plans.DeleteAsync(user.RequiredUserId, id, ct) ? TypedResults.NoContent() : TypedResults.NotFound();
 
-    private static async Task<Results<Created<PlanItemView>, NotFound, ValidationProblem, ProblemHttpResult>> AddItem(
-        Guid id, AddPlanItemRequest request, ICurrentUser user, PlansManager plans, CancellationToken ct)
+    private static async Task<Results<Created<PlanItemViewDto>, NotFound, ValidationProblem, ProblemHttpResult>> AddItem(
+        Guid id, AddPlanItemRequestDto body, ICurrentUser user, PlansManager plans, CancellationToken ct)
     {
+        var request = body.ToModel();
         var result = await plans.AddItemAsync(user.RequiredUserId, id, request, ct);
         return result.Outcome switch
         {
-            Outcome.Ok => TypedResults.Created($"/api/plans/{id}", result.Value),
+            Outcome.Ok => TypedResults.Created($"/api/plans/{id}", result.Value!.ToDto()),
             Outcome.NotFound => TypedResults.NotFound(),
             Outcome.Invalid => Invalid(result),
             _ => Problem(result),
         };
     }
 
-    private static async Task<Results<Ok<PlanItemView>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateItem(
-        Guid id, Guid itemId, UpdatePlanItemRequest request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
-        Map(await plans.UpdateItemAsync(user.RequiredUserId, id, itemId, request, ct), v => TypedResults.Ok(v));
+    private static async Task<Results<Ok<PlanItemViewDto>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateItem(
+        Guid id, Guid itemId, UpdatePlanItemRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.UpdateItemAsync(user.RequiredUserId, id, itemId, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
     private static async Task<Results<NoContent, NotFound>> RemoveItem(
         Guid id, Guid itemId, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
         await plans.RemoveItemAsync(user.RequiredUserId, id, itemId, ct) == Outcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound();
 
-    private static async Task<Results<Ok<PlanDetails>, NotFound, ValidationProblem, ProblemHttpResult>> Reorder(
-        Guid id, ReorderPlanItemsRequest request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
-        Map(await plans.ReorderAsync(user.RequiredUserId, id, request, ct), v => TypedResults.Ok(v));
+    private static async Task<Results<Ok<PlanDetailsDto>, NotFound, ValidationProblem, ProblemHttpResult>> Reorder(
+        Guid id, ReorderPlanItemsRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.ReorderAsync(user.RequiredUserId, id, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
-    private static Results<Ok<T>, NotFound, ValidationProblem, ProblemHttpResult> Map<T>(Result<T> result, Func<T, Ok<T>> ok) =>
+    private static Results<Ok<TDto>, NotFound, ValidationProblem, ProblemHttpResult> Map<T, TDto>(Result<T> result, Func<T, Ok<TDto>> ok) =>
         result.Outcome switch
         {
             Outcome.Ok => ok(result.Value!),

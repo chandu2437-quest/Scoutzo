@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SectionTag } from "@/components/section-tag";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CountryPicker } from "@/components/country-picker";
@@ -80,51 +81,56 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
 
   return (
     <>
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {labels[when]} in {market.name}
-            {language ? ` · ${languageName(language)}` : ""}
-          </h1>
-          <p className="text-sm text-muted">
-            {data.totalCount} {data.totalCount === 1 ? "movie" : "movies"}
+      <header className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+              {labels[when]}
+              {language ? ` · ${languageName(language)}` : ""}
+            </h1>
+            {/* One tag instead of a paragraph; the details are its tooltip. */}
+            <SectionTag
+              hint={`${labels.noun} release dates from TMDB for ${market.name}.${channel === "ott" ? " Which service a title is on is shown on the title's page." : ""}`}
+            >
+              {when === "upcoming" ? "Dates may change" : `Last ${-window.fromDays} days`}
+            </SectionTag>
+          </div>
+          <p className="shrink-0 text-sm text-muted">
+            {data.totalCount}
+            <span className="hidden sm:inline"> {data.totalCount === 1 ? "movie" : "movies"}</span>
           </p>
         </div>
-        <p className="text-sm text-muted">
-          {labels.noun} release dates from TMDB for {market.name}.{" "}
-          {channel === "ott" && "Which service a title is on is shown on the title's page. "}
-          {when === "upcoming" ? "Upcoming dates can still change." : `Released in the last ${-window.fromDays} days.`}
-        </p>
-        <div className="flex flex-wrap items-center gap-3">
-          <nav aria-label="Where" className="flex gap-1">
+        {/* All the choices on one line, scrolling sideways on phones. */}
+        <div className="-mx-4 flex items-center gap-3 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
+          <nav aria-label="Where" className="flex shrink-0 gap-1">
             {(Object.keys(channels) as Channel[]).map((c) => (
               <Link
                 key={c}
                 href={href({ channel: c })}
                 aria-current={c === channel ? "page" : undefined}
-                className={`rounded-full px-3 py-1.5 text-sm ${c === channel ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${c === channel ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
               >
                 {c === "ott" ? "OTT" : "Theatres"}
               </Link>
             ))}
           </nav>
-          <nav aria-label="When" className="flex gap-1">
+          <nav aria-label="When" className="flex shrink-0 gap-1">
             {(Object.keys(windows) as When[]).map((w) => (
               <Link
                 key={w}
                 href={href({ when: w })}
                 aria-current={w === when ? "page" : undefined}
-                className={`rounded-full px-3 py-1.5 text-sm ${w === when ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
+                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${w === when ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
               >
                 {w === "now" ? "Recent" : "Coming soon"}
               </Link>
             ))}
           </nav>
           <CountryPicker markets={location.markets} current={market.country} hrefFor={(c) => href({ country: c, language: null })} />
-          <nav aria-label="Language" className="flex flex-wrap gap-1">
+          <nav aria-label="Language" className="flex shrink-0 gap-1">
             <Link
               href={href({ language: null })}
-              className={`rounded-full border px-3 py-1 text-xs ${!language ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
+              className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs ${!language ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
             >
               All languages
             </Link>
@@ -132,7 +138,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
               <Link
                 key={l}
                 href={href({ language: l })}
-                className={`rounded-full border px-3 py-1 text-xs ${language === l ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
+                className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs ${language === l ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
               >
                 {languageName(l)}
               </Link>

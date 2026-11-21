@@ -39,23 +39,21 @@ export const metadata: Metadata = {
 
 export default function MoviesPage() {
   return (
-    <div className="space-y-12">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-semibold tracking-tight">Movies &amp; shows</h1>
-          <p className="text-muted">In theatres and popular in your country and language.</p>
-        </div>
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Movies &amp; shows</h1>
         <Link href="/discover/movie-night" className="shrink-0 text-sm text-muted hover:text-accent">
           Plan a movie night →
         </Link>
-        <nav aria-label="Filter movies and series" className="-mx-3 flex w-full flex-wrap items-center gap-0.5">
+        <nav aria-label="Filter movies and series" className="flex w-full min-w-0 items-center gap-0.5">
           <Suspense fallback={<CategoryMenusFallback />}>
             <CategoryMenus />
           </Suspense>
-          <Link href="/browse" className="rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg">
-            Browse all
+          {/* Hidden on the narrowest phones so the menus stay on one line; the header search and genre rows lead there too. */}
+          <Link href="/browse" className="hidden whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg min-[400px]:block">
+            All
           </Link>
-          <Link href="/releases" className="rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg">
+          <Link href="/releases" className="hidden whitespace-nowrap rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:block">
             Release calendar
           </Link>
         </nav>
@@ -161,19 +159,20 @@ async function LocalRows() {
   const placeLabel = location.city ? `${location.city}, ${countryName}` : countryName;
 
   return (
-    <div className="space-y-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       {nowItems.length > 0 && (
         <TitleRow
-          title={`Now in theatres in ${countryName}`}
-          subtitle={`Released in ${countryName} cinemas in the last ${nowPlayingDays} days · ${location.languageName} first`}
+          title="Now in theatres"
+          tag={`${location.languageName} first`}
+          hint={`Released in ${countryName} cinemas in the last ${nowPlayingDays} days`}
           href={`/releases?country=${country}&when=now`}
           items={nowItems}
         />
       )}
       {soonItems.length > 0 && (
         <TitleRow
-          title={`Coming soon to theatres in ${countryName}`}
-          subtitle="Upcoming dates can still change"
+          title="Coming soon"
+          tag="Dates may change"
           href={`/releases?country=${country}&when=upcoming`}
           items={soonItems}
         />
@@ -181,7 +180,8 @@ async function LocalRows() {
       {itemsOf(popularNative).length > 0 && (
         <TitleRow
           title={`Popular in ${location.languageName}`}
-          subtitle={`Picked for ${placeLabel}`}
+          tag="Near you"
+          hint={`Picked for ${placeLabel}`}
           href={browseHref({ language, releasedTo })}
           items={itemsOf(popularNative)}
         />
@@ -208,7 +208,7 @@ async function RecentReleases() {
   ]);
 
   return (
-    <div className="space-y-10">
+    <div className="flex flex-col gap-4 sm:gap-6">
       {movies.length > 0 && <TitleRow title="Recent movies" href={browseHref({ kind: "movie", ...recent })} items={movies} />}
       {series.length > 0 && <TitleRow title="New series" href={browseHref({ kind: "series", ...recent })} items={series} />}
     </div>
@@ -233,25 +233,7 @@ async function GenreRows() {
   );
 
   return (
-    <div className="space-y-10">
-      <section aria-labelledby="genres" className="space-y-3">
-        <h2 id="genres" className="text-lg font-semibold tracking-tight">
-          Browse by genre
-        </h2>
-        <ul className="flex flex-wrap gap-2">
-          {terms.map((t) => (
-            <li key={t.code}>
-              <Link
-                href={browseHref({ genre: t.code })}
-                className="block rounded-full border border-border bg-surface px-3 py-1.5 text-sm hover:border-accent hover:text-accent"
-              >
-                {t.displayName}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
+    <div className="flex flex-col gap-4 sm:gap-6">
       {rows
         .filter((r) => r.items.length > 0)
         .map((r) => (

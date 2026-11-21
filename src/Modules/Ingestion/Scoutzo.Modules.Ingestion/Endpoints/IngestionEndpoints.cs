@@ -7,6 +7,8 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Scoutzo.Modules.Ingestion.Endpoints.Dtos;
+using Scoutzo.Modules.Ingestion.Endpoints.Mappings;
 
 namespace Scoutzo.Modules.Ingestion.Endpoints;
 
@@ -34,7 +36,7 @@ internal static class IngestionEndpoints
         return endpoints;
     }
 
-    private static async Task<Results<Ok<TmdbImportResult>, ValidationProblem, ProblemHttpResult>> ImportOne(
+    private static async Task<Results<Ok<TmdbImportResultDto>, ValidationProblem, ProblemHttpResult>> ImportOne(
         string mediaType,
         int tmdbId,
         TmdbImportManager importer,
@@ -52,14 +54,15 @@ internal static class IngestionEndpoints
             return problem;
         }
 
-        return TypedResults.Ok(await importer.ImportAsync(type.Value, tmdbId, cancellationToken));
+        return TypedResults.Ok((await importer.ImportAsync(type.Value, tmdbId, cancellationToken)).ToDto());
     }
 
-    private static async Task<Results<Ok<TmdbDiscoverResult>, ValidationProblem, ProblemHttpResult>> Discover(
-        TmdbDiscoverRequest request,
+    private static async Task<Results<Ok<TmdbDiscoverResultDto>, ValidationProblem, ProblemHttpResult>> Discover(
+        TmdbDiscoverRequestDto body,
         TmdbImportManager importer,
         CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         var errors = new Dictionary<string, string[]>();
         if (request.MediaType is null)
         {
@@ -93,7 +96,7 @@ internal static class IngestionEndpoints
 
         try
         {
-            return TypedResults.Ok(await importer.DiscoverAsync(request.MediaType!.Value, request, cancellationToken));
+            return TypedResults.Ok((await importer.DiscoverAsync(request.MediaType!.Value, request, cancellationToken)).ToDto());
         }
         catch (HttpRequestException ex)
         {
@@ -104,12 +107,13 @@ internal static class IngestionEndpoints
         }
     }
 
-    private static async Task<Results<Ok<TmdbDiscoverResult>, ValidationProblem, ProblemHttpResult>> ImportTheatrical(
-        TmdbTheatricalRequest request,
+    private static async Task<Results<Ok<TmdbDiscoverResultDto>, ValidationProblem, ProblemHttpResult>> ImportTheatrical(
+        TmdbTheatricalRequestDto body,
         TmdbImportManager importer,
         IMarkets markets,
         CancellationToken cancellationToken)
     {
+        var request = body.ToModel();
         var errors = new Dictionary<string, string[]>();
         var country = markets.ValidateCountry(request.Country, errors);
         if (request.Pages is < 1 or > TmdbImportManager.MaxTheatricalPages)
@@ -129,7 +133,7 @@ internal static class IngestionEndpoints
 
         try
         {
-            return TypedResults.Ok(await importer.ImportTheatricalAsync(country!, request.Pages, cancellationToken));
+            return TypedResults.Ok((await importer.ImportTheatricalAsync(country!, request.Pages, cancellationToken)).ToDto());
         }
         catch (HttpRequestException ex)
         {
