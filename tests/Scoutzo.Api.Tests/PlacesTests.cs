@@ -279,6 +279,46 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
     }
 
     [Fact]
+    public async Task A_cuisine_narrows_restaurant_searches_only()
+    {
+        var fake = new FakePlaces();
+        using var withProvider = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddScoped<IPlacesProvider>(_ => fake)));
+        var client = Client(withProvider);
+
+        var view = await client.PostAsJsonAsync("/api/discovery/places",
+            new { experienceId = await IdeaId(client, "dinner with a view"), country = "IN", city = "Hyderabad", cuisine = "South-Indian" });
+        Assert.Equal(HttpStatusCode.OK, view.StatusCode);
+        Assert.Equal("rooftop South Indian restaurant", fake.Last!.TextQuery);
+        Assert.Equal("rooftop South Indian restaurant in Hyderabad", (await view.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("query").GetString());
+
+        // Not a restaurant idea: the cuisine is ignored.
+        (await client.PostAsJsonAsync("/api/discovery/places",
+            new { experienceId = await IdeaId(client, "street food"), country = "IN", city = "Hyderabad", cuisine = "chinese" })).EnsureSuccessStatusCode();
+        Assert.Equal("street food", fake.Last.TextQuery);
+
+        // Combinations: only the restaurant step changes.
+        fake.Queries.Clear();
+        (await client.PostAsJsonAsync("/api/discovery/combination", new
+        {
+            experienceId = await IdeaId(client, "dinner and a movie"), country = "IN", latitude = 17.41, longitude = 78.44, startTime = "19:00", cuisine = "biryani",
+        })).EnsureSuccessStatusCode();
+        Assert.Equal(["movie theater", "biryani restaurant"], fake.Queries.Select(q => q.TextQuery));
+
+        var unknown = await client.PostAsJsonAsync("/api/discovery/places",
+            new { experienceId = await IdeaId(client, "dinner with a view"), country = "IN", city = "Hyderabad", cuisine = "martian" });
+        Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("restaurants", "South Indian restaurants")]
+    [InlineData("rooftop restaurant", "rooftop South Indian restaurant")]
+    [InlineData("Brunch Restaurant", "Brunch South Indian Restaurant")]
+    [InlineData("dessert shop", "dessert shop")]
+    [InlineData("movie theater", "movie theater")]
+    public void Cuisine_goes_before_the_word_restaurant(string search, string expected) =>
+        Assert.Equal(expected, CuisineSearch.Apply(search, new Scoutzo.Modules.Experiences.Contracts.CuisineItem("south-indian", "South Indian", "South Indian")));
+
+    [Fact]
     public void Travel_is_a_walk_when_close_and_a_drive_with_buffer_when_far()
     {
         var a = new PlaceCandidate("x", "a", "A", null, null, 17.400, 78.400, null, null, null, AvailabilityStatus.Unknown, [], null, [], [], "u", null, DateTimeOffset.UtcNow);

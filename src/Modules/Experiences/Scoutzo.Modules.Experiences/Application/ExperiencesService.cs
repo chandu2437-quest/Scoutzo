@@ -70,7 +70,8 @@ internal sealed class ExperiencesService(IExperienceSource source, TimeProvider 
     public ExperienceVocabulary GetVocabulary() => new(
         [.. ReferenceData.Occasions.Select(o => new VocabularyItem(o.Code, o.Name))],
         [.. ReferenceData.Categories.Select(c => new VocabularyItem(c.Code, c.Name))],
-        [.. ReferenceData.GoodFor.Select(g => new VocabularyItem(g.Code, g.Name))]);
+        [.. ReferenceData.GoodFor.Select(g => new VocabularyItem(g.Code, g.Name))],
+        ReferenceData.Cuisines);
 
     private static IQueryable<Experience> Filter(IQueryable<Experience> items, ExperienceQuery query, bool ignoreOccasion)
     {

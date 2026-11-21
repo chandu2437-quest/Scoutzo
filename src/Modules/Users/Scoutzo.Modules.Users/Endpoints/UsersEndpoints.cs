@@ -11,7 +11,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Scoutzo.Modules.Users.Endpoints;
 
-public sealed record RegisterRequest(string? Email, string? Password, string? DisplayName);
+/// <summary>All fields are required. The display name starts as the first name (editable later).</summary>
+public sealed record RegisterRequest(string? FirstName, string? LastName, string? Email, string? Password);
 
 public sealed record LoginRequest(string? Email, string? Password);
 
@@ -26,11 +27,15 @@ public sealed record ForgotPasswordRequest(string? Email);
 /// <summary>From the link in a password-reset email, plus the new password.</summary>
 public sealed record ResetPasswordRequest(Guid? UserId, string? Token, string? Password);
 
-public sealed record MeResponse(Guid Id, string DisplayName, string Email, bool EmailConfirmed, string? Country, DateTimeOffset CreatedAt);
+/// <param name="FirstName">Null for accounts created before names were collected.</param>
+public sealed record MeResponse(
+    Guid Id, string DisplayName, string? FirstName, string? LastName, string Email, bool EmailConfirmed, string? Country, DateTimeOffset CreatedAt);
 
 internal static class UsersEndpoints
 {
     public const int MaxDisplayName = 64;
+    public const int MaxNamePart = 50;
+    public const int MaxEmail = 256;
 
     public static IEndpointRouteBuilder MapUsersEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -39,7 +44,7 @@ internal static class UsersEndpoints
         auth.MapPost("/register", Register)
             .WithName("Auth_Register")
             .WithSummary("Creates an account and signs in (sets the HTTP-only auth cookie).")
-            .WithDescription("Password: at least 10 characters. Requires the X-Scoutzo-Csrf header.");
+            .WithDescription("First name, last name, email and password are required; password at least 8 characters with an uppercase letter, a number and a special character. Requires the X-Scoutzo-Csrf header.");
 
         auth.MapPost("/login", Login)
             .WithName("Auth_Login")
@@ -88,21 +93,22 @@ internal static class UsersEndpoints
         AccountEmails emails, ILoggerFactory loggers, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
+        var firstName = RequiredName(request.FirstName, "firstName", "first name", errors);
+        var lastName = RequiredName(request.LastName, "lastName", "last name", errors);
+
         var email = request.Email?.Trim();
-        if (string.IsNullOrEmpty(email) || !email.Contains('@'))
+        if (string.IsNullOrEmpty(email))
         {
-            errors["email"] = ["Enter a valid email address."];
+            errors["email"] = ["Enter your email address."];
+        }
+        else if (!IsEmailAddress(email))
+        {
+            errors["email"] = ["Enter a valid email address, like name@example.com."];
         }
 
         if (string.IsNullOrEmpty(request.Password))
         {
             errors["password"] = ["Enter a password."];
-        }
-
-        var displayName = request.DisplayName?.Trim();
-        if (displayName is { Length: > MaxDisplayName })
-        {
-            errors["displayName"] = [$"Display name can be at most {MaxDisplayName} characters."];
         }
 
         if (errors.Count > 0)
@@ -114,7 +120,9 @@ internal static class UsersEndpoints
         {
             UserName = email,
             Email = email,
-            DisplayName = string.IsNullOrEmpty(displayName) ? email!.Split('@')[0] : displayName,
+            FirstName = firstName,
+            LastName = lastName,
+            DisplayName = firstName,
             CreatedAt = time.GetUtcNow(),
         };
         var result = await users.CreateAsync(user, request.Password!);
@@ -286,6 +294,40 @@ internal static class UsersEndpoints
         return TypedResults.Ok(ToResponse(user));
     }
 
+    /// <summary>A trimmed, required name part (1–50 characters, no control characters), or null with an error added.</summary>
+    private static string? RequiredName(string? value, string field, string label, Dictionary<string, string[]> errors)
+    {
+        var name = value?.Trim();
+        if (string.IsNullOrEmpty(name))
+        {
+            errors[field] = [$"Enter your {label}."];
+            return null;
+        }
+
+        if (name.Length > MaxNamePart)
+        {
+            errors[field] = [$"Your {label} can be at most {MaxNamePart} characters."];
+            return null;
+        }
+
+        if (name.Any(char.IsControl))
+        {
+            errors[field] = [$"Your {label} contains characters we can't use."];
+            return null;
+        }
+
+        return name;
+    }
+
+    /// <summary>One plain address (no display name, no list) with a dot in the domain.</summary>
+    private static bool IsEmailAddress(string email) =>
+        email.Length <= MaxEmail
+        && System.Net.Mail.MailAddress.TryCreate(email, out var address)
+        && address.Address == email
+        && address.Host.Contains('.', StringComparison.Ordinal)
+        && !address.Host.StartsWith('.')
+        && !address.Host.EndsWith('.');
+
     /// <summary>Groups Identity errors by the form field they belong to.</summary>
     private static Dictionary<string, string[]> ToFieldErrors(IEnumerable<IdentityError> errors) =>
         errors
@@ -309,5 +351,5 @@ internal static class UsersEndpoints
         TypedResults.Problem(title: "Incorrect email or password", statusCode: StatusCodes.Status401Unauthorized);
 
     private static MeResponse ToResponse(ScoutzoUser user) =>
-        new(user.Id, user.DisplayName ?? user.Email ?? "", user.Email ?? "", user.EmailConfirmed, user.Country, user.CreatedAt);
+        new(user.Id, user.DisplayName ?? user.Email ?? "", user.FirstName, user.LastName, user.Email ?? "", user.EmailConfirmed, user.Country, user.CreatedAt);
 }

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/users/preferences/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The choices offered for each preference (no sign-in needed). */
+        get: operations["Users_GetPreferenceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/items": {
         parameters: {
             query?: never;
@@ -362,7 +379,7 @@ export interface paths {
         put?: never;
         /**
          * Creates an account and signs in (sets the HTTP-only auth cookie).
-         * @description Password: at least 10 characters. Requires the X-Scoutzo-Csrf header.
+         * @description First name, last name, email and password are required; password at least 8 characters with an uppercase letter, a number and a special character. Requires the X-Scoutzo-Csrf header.
          */
         post: operations["Auth_Register"];
         delete?: never;
@@ -497,6 +514,24 @@ export interface paths {
         put?: never;
         /** Sends the confirmation email again (at most once a minute). 204 if the email is already confirmed. */
         post: operations["Users_ResendVerificationEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/users/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in user's preferences (empty lists and a null updatedAt until first saved). */
+        get: operations["Users_GetPreferences"];
+        /** Saves the signed-in user's preferences (replaces all of them). */
+        put: operations["Users_UpdatePreferences"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -885,6 +920,7 @@ export interface components {
             startTime: null | string;
             /** Format: int32 */
             options: null | number;
+            cuisine?: null | string;
         };
         CombinationResponse: {
             available: boolean;
@@ -1020,6 +1056,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             displayName: string;
+            firstName: null | string;
+            lastName: null | string;
             email: string;
             emailConfirmed: boolean;
             country: null | string;
@@ -1050,6 +1088,7 @@ export interface components {
             maxPriceLevel?: null | number;
             /** Format: int32 */
             maxDistanceMeters?: null | number;
+            cuisine?: null | string;
         };
         NearbyPlacesResponse: {
             available: boolean;
@@ -1275,6 +1314,29 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        PreferenceOption: {
+            code: string;
+            name: string;
+        };
+        PreferenceOptionsResponse: {
+            interests: components["schemas"]["PreferenceOption"][];
+            cuisines: components["schemas"]["PreferenceOption"][];
+            movieLanguages: string[];
+            /** Format: int32 */
+            maxInterests: number;
+            /** Format: int32 */
+            maxCuisines: number;
+            /** Format: int32 */
+            maxMovieGenres: number;
+        };
+        PreferencesResponse: {
+            interests: string[];
+            cuisines: string[];
+            movieGenres: string[];
+            movieLanguages: string[];
+            /** Format: date-time */
+            updatedAt: null | string;
+        };
         PriceRange: {
             /** Format: double */
             min: null | number;
@@ -1321,9 +1383,10 @@ export interface components {
             places: components["schemas"]["PlacesStatus"];
         };
         RegisterRequest: {
+            firstName: null | string;
+            lastName: null | string;
             email: null | string;
             password: null | string;
-            displayName: null | string;
         };
         ReleaseCalendarEntry: {
             /** Format: uuid */
@@ -1492,6 +1555,12 @@ export interface components {
             currency: null | string;
             status: null | string;
         };
+        UpdatePreferencesRequest: {
+            interests: null | string[];
+            cuisines: null | string[];
+            movieGenres: null | string[];
+            movieLanguages: null | string[];
+        };
         VerifyEmailRequest: {
             /** Format: uuid */
             userId: null | string;
@@ -1529,6 +1598,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Market"][];
+                };
+            };
+        };
+    };
+    Users_GetPreferenceOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenceOptionsResponse"];
                 };
             };
         };
@@ -2416,6 +2505,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Users_GetPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesResponse"];
+                };
+            };
+        };
+    };
+    Users_UpdatePreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePreferencesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

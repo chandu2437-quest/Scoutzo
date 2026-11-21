@@ -43,9 +43,9 @@ async function Confirm({ searchParams }: { searchParams: Promise<Record<string, 
         signedIn.emailConfirmed ? (
           <p className="text-muted">Good news: your email is already confirmed.</p>
         ) : (
-          <p className="text-muted">
+          <div className="text-muted">
             Get a fresh link: <ResendVerificationButton />
-          </p>
+          </div>
         )
       ) : (
         <p className="text-muted">

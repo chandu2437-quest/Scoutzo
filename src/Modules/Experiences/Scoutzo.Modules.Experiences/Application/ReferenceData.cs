@@ -51,6 +51,31 @@ internal static class ReferenceData
         new("family", "Family"),
     ];
 
+    /// <summary>For preferences and for narrowing restaurant searches (India and US focus). Search terms are plain words.</summary>
+    public static readonly IReadOnlyList<CuisineItem> Cuisines =
+    [
+        new("south-indian", "South Indian", "South Indian"),
+        new("north-indian", "North Indian", "North Indian"),
+        new("biryani", "Biryani & Hyderabadi", "biryani"),
+        new("andhra", "Andhra & Telangana", "Andhra"),
+        new("street-food", "Street food & chaat", "street food"),
+        new("chinese", "Chinese & Indo-Chinese", "Chinese"),
+        new("italian", "Italian & pizza", "Italian"),
+        new("continental", "Continental", "continental"),
+        new("japanese", "Japanese & sushi", "Japanese"),
+        new("korean", "Korean", "Korean"),
+        new("thai", "Thai & Southeast Asian", "Thai"),
+        new("mexican", "Mexican", "Mexican"),
+        new("middle-eastern", "Middle Eastern & shawarma", "Middle Eastern"),
+        new("american", "Burgers & American", "burger"),
+        new("seafood", "Seafood", "seafood"),
+        new("bbq", "Barbecue & grills", "barbecue"),
+        new("healthy", "Healthy & salads", "healthy"),
+        new("cafe", "Cafés & bakeries", "cafe"),
+        new("desserts", "Desserts & ice cream", "dessert"),
+        new("vegetarian", "Pure vegetarian", "pure vegetarian"),
+    ];
+
     public static bool IsOccasion(string code) => Occasions.Any(o => o.Code == code);
 
     public static bool IsCategory(string code) => Categories.Any(c => c.Code == code);

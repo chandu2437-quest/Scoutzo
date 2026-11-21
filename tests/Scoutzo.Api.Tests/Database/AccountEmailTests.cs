@@ -14,7 +14,7 @@ public class AccountEmailTests(SqlServerFixture db)
     {
         var email = ApiClient.NewEmail();
         var client = ApiClient.Create(db.Factory);
-        (await client.PostAsJsonAsync("/api/auth/register", new { email, password = ApiClient.Password, displayName = "Asha <b>" })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/auth/register", ApiClient.Account(email, firstName: "Asha <b>", lastName: "Rao"))).EnsureSuccessStatusCode();
 
         // Option A: the account works straight away, unconfirmed.
         var me = await (await client.GetAsync("/api/users/me")).Json();
@@ -22,7 +22,8 @@ public class AccountEmailTests(SqlServerFixture db)
 
         var message = Assert.Single(db.Emails.To(email));
         Assert.Equal(ConfirmSubject, message.Subject);
-        Assert.Contains("Asha <b>", message.Paragraphs[0]); // plain text; the template encodes it
+        Assert.Contains("Hi Asha <b>,", message.Paragraphs[0]); // plain text; the template encodes it
+        Assert.Equal("Asha <b> Rao", message.ToName);
         var (path, userId, token) = db.Emails.LatestLink(email, ConfirmSubject);
         Assert.Equal("/verify-email", path);
         Assert.Equal("https", message.Action!.Url.Scheme);
@@ -43,7 +44,7 @@ public class AccountEmailTests(SqlServerFixture db)
     public async Task A_tampered_or_foreign_confirmation_link_is_rejected()
     {
         var email = ApiClient.NewEmail();
-        (await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/register", new { email, password = ApiClient.Password })).EnsureSuccessStatusCode();
+        (await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/register", ApiClient.Account(email))).EnsureSuccessStatusCode();
         var (_, userId, token) = db.Emails.LatestLink(email, ConfirmSubject);
         var client = ApiClient.Create(db.Factory);
 
@@ -53,7 +54,7 @@ public class AccountEmailTests(SqlServerFixture db)
 
         // Another account's token doesn't confirm this one.
         var other = ApiClient.NewEmail();
-        (await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/register", new { email = other, password = ApiClient.Password })).EnsureSuccessStatusCode();
+        (await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/register", ApiClient.Account(other))).EnsureSuccessStatusCode();
         var (_, otherId, _) = db.Emails.LatestLink(other, ConfirmSubject);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/auth/verify-email", new { userId = otherId, token })).StatusCode);
     }
@@ -63,7 +64,7 @@ public class AccountEmailTests(SqlServerFixture db)
     {
         var email = ApiClient.NewEmail();
         var client = ApiClient.Create(db.Factory);
-        (await client.PostAsJsonAsync("/api/auth/register", new { email, password = ApiClient.Password })).EnsureSuccessStatusCode();
+        (await client.PostAsJsonAsync("/api/auth/register", ApiClient.Account(email))).EnsureSuccessStatusCode();
 
         Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsync("/api/users/me/verification-email", null)).StatusCode);
 
@@ -87,7 +88,7 @@ public class AccountEmailTests(SqlServerFixture db)
     {
         var email = ApiClient.NewEmail();
         var original = ApiClient.Create(db.Factory);
-        (await original.PostAsJsonAsync("/api/auth/register", new { email, password = ApiClient.Password })).EnsureSuccessStatusCode();
+        (await original.PostAsJsonAsync("/api/auth/register", ApiClient.Account(email))).EnsureSuccessStatusCode();
 
         var forgot = await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/forgot-password", new { email = email.ToUpperInvariant() });
         Assert.Equal(HttpStatusCode.Accepted, forgot.StatusCode);
@@ -99,15 +100,15 @@ public class AccountEmailTests(SqlServerFixture db)
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
         Assert.True((await weak.Json()).GetProperty("errors").TryGetProperty("password", out _));
 
-        const string newPassword = "a brand new passphrase";
+        const string newPassword = "Brand new pass 8#";
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/reset-password", new { userId, token, password = newPassword })).StatusCode);
 
         // Used once only.
-        var reused = await client.PostAsJsonAsync("/api/auth/reset-password", new { userId, token, password = "another new passphrase" });
+        var reused = await client.PostAsJsonAsync("/api/auth/reset-password", new { userId, token, password = "Another new pass 1!" });
         Assert.Equal(HttpStatusCode.BadRequest, reused.StatusCode);
         Assert.Equal("This link is invalid or has expired", (await reused.Json()).GetProperty("title").GetString());
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/login", new { email, password = ApiClient.Password })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/auth/login", ApiClient.Account(email))).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/login", new { email, password = newPassword })).StatusCode);
         Assert.True((await (await client.GetAsync("/api/users/me")).Json()).GetProperty("emailConfirmed").GetBoolean());
     }
@@ -116,18 +117,18 @@ public class AccountEmailTests(SqlServerFixture db)
     public async Task Password_reset_unlocks_a_locked_account()
     {
         var email = ApiClient.NewEmail();
-        (await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/register", new { email, password = ApiClient.Password })).EnsureSuccessStatusCode();
+        (await ApiClient.Create(db.Factory).PostAsJsonAsync("/api/auth/register", ApiClient.Account(email))).EnsureSuccessStatusCode();
         var client = ApiClient.Create(db.Factory);
         for (var i = 0; i < 5; i++)
         {
             await client.PostAsJsonAsync("/api/auth/login", new { email, password = "wrong password!" });
         }
 
-        Assert.Equal((HttpStatusCode)423, (await client.PostAsJsonAsync("/api/auth/login", new { email, password = ApiClient.Password })).StatusCode);
+        Assert.Equal((HttpStatusCode)423, (await client.PostAsJsonAsync("/api/auth/login", ApiClient.Account(email))).StatusCode);
 
         (await client.PostAsJsonAsync("/api/auth/forgot-password", new { email })).EnsureSuccessStatusCode();
         var (_, userId, token) = db.Emails.LatestLink(email, ResetSubject);
-        const string newPassword = "unlocked at last, thanks";
+        const string newPassword = "Unlocked at last 9?";
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/auth/reset-password", new { userId, token, password = newPassword })).StatusCode);
 
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/auth/login", new { email, password = newPassword })).StatusCode);

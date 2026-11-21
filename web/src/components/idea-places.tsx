@@ -76,6 +76,8 @@ export function IdeaPlaces({
   searchLabel,
   steps,
   signedIn,
+  cuisines = [],
+  favouriteCuisines = [],
 }: {
   experienceId: string;
   ideaTitle: string;
@@ -85,6 +87,10 @@ export function IdeaPlaces({
   searchLabel: string;
   steps: { label: string; placeSearch: string; minutes: number }[];
   signedIn: boolean;
+  /** Offered only for restaurant ideas; empty otherwise. */
+  cuisines?: { code: string; name: string }[];
+  /** The viewer's saved cuisines (from Preferences), shown first. */
+  favouriteCuisines?: string[];
 }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
@@ -92,6 +98,9 @@ export function IdeaPlaces({
   const [areaInput, setAreaInput] = useState("");
   const [area, setArea] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>(noFilters);
+  // One cuisine at a time narrows the restaurant search (a new provider search, cached like any other).
+  const [cuisine, setCuisine] = useState<string | null>(null);
+  const cuisineName = cuisines.find((c) => c.code === cuisine)?.name ?? null;
 
   const locate = useCallback(() => {
     if (!navigator.geolocation) return;
@@ -259,6 +268,15 @@ export function IdeaPlaces({
               </button>
             ))}
         </div>
+        {cuisines.length > 0 && (
+          <CuisinePicker
+            cuisines={cuisines}
+            favourites={favouriteCuisines}
+            value={cuisine}
+            onChange={setCuisine}
+            signedIn={signedIn}
+          />
+        )}
       </section>
 
       {ready && steps.length >= 2 && (
@@ -272,6 +290,7 @@ export function IdeaPlaces({
           position={position}
           steps={steps}
           signedIn={signedIn}
+          cuisine={cuisine}
         />
       )}
 
@@ -283,8 +302,89 @@ export function IdeaPlaces({
           area={area}
           position={position}
           filters={filters}
-          heading={`${capitalise(steps.length >= 2 ? searchLabel : "places")} ${where ?? ""}`.trim()}
+          cuisine={cuisine}
+          heading={`${cuisineName ? `${cuisineName} · ` : ""}${capitalise(steps.length >= 2 ? searchLabel : "places")} ${where ?? ""}`.trim()}
         />
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Any" plus the viewer's favourite cuisines as chips, and every other cuisine in a menu. Picking one searches
+ * restaurants of that cuisine (one provider search per cuisine, then cached in this tab).
+ */
+function CuisinePicker({
+  cuisines,
+  favourites,
+  value,
+  onChange,
+  signedIn,
+}: {
+  cuisines: { code: string; name: string }[];
+  favourites: string[];
+  value: string | null;
+  onChange: (code: string | null) => void;
+  signedIn: boolean;
+}) {
+  const favouriteChoices = favourites
+    .map((code) => cuisines.find((c) => c.code === code))
+    .filter((c): c is { code: string; name: string } => !!c);
+  const chips = [
+    ...favouriteChoices,
+    // A cuisine picked from the menu shows as a chip too, so it's clear what's applied.
+    ...(value && !favourites.includes(value)
+      ? cuisines.filter((c) => c.code === value)
+      : []),
+  ];
+  const others = cuisines.filter((c) => !favourites.includes(c.code));
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" aria-label="Cuisine">
+      <span className="mr-1 text-xs text-muted">
+        {favouriteChoices.length > 0 ? "Your cuisines:" : "Cuisine:"}
+      </span>
+      <button
+        type="button"
+        aria-pressed={value === null}
+        onClick={() => onChange(null)}
+        className={chip(value === null)}
+      >
+        Any
+      </button>
+      {chips.map((c) => (
+        <button
+          key={c.code}
+          type="button"
+          aria-pressed={value === c.code}
+          onClick={() => onChange(value === c.code ? null : c.code)}
+          className={chip(value === c.code)}
+        >
+          {c.name}
+        </button>
+      ))}
+      <select
+        aria-label={favouriteChoices.length > 0 ? "Other cuisines" : "Choose a cuisine"}
+        value=""
+        onChange={(e) => onChange(e.target.value || null)}
+        className="h-8 rounded-full border border-border bg-surface px-3 text-xs hover:border-accent"
+      >
+        <option value="">
+          {favouriteChoices.length > 0 ? "Other cuisines…" : "Choose a cuisine…"}
+        </option>
+        {others.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      {favouriteChoices.length === 0 && (
+        <Link
+          href={signedIn ? "/preferences" : "/login?next=/preferences"}
+          className="text-xs text-muted underline hover:text-accent"
+        >
+          Save your favourites
+        </Link>
       )}
     </div>
   );
@@ -298,6 +398,7 @@ function PlacesList({
   position,
   filters,
   heading,
+  cuisine,
 }: {
   experienceId: string;
   country: string;
@@ -306,6 +407,7 @@ function PlacesList({
   position: Position | null;
   filters: Filters;
   heading: string;
+  cuisine: string | null;
 }) {
   // Results remember which request they answer; while they don't match the current one, we're loading.
   const requestKey = JSON.stringify([
@@ -315,6 +417,7 @@ function PlacesList({
     city,
     area,
     position,
+    cuisine,
   ]);
   const [answer, setAnswer] = useState<{
     key: string;
@@ -331,6 +434,7 @@ function PlacesList({
         area,
         latitude: position?.latitude ?? null,
         longitude: position?.longitude ?? null,
+        cuisine,
       }),
     ).then((r) => {
       if (!cancelled) setAnswer({ key: requestKey, result: r });
@@ -338,7 +442,7 @@ function PlacesList({
     return () => {
       cancelled = true;
     };
-  }, [requestKey, experienceId, country, city, area, position]);
+  }, [requestKey, experienceId, country, city, area, position, cuisine]);
 
   const loading = answer?.key !== requestKey;
   const result = loading ? null : answer!.result;
@@ -968,6 +1072,7 @@ function Combinations({
   position,
   steps,
   signedIn,
+  cuisine,
 }: {
   experienceId: string;
   ideaTitle: string;
@@ -978,6 +1083,7 @@ function Combinations({
   position: Position | null;
   steps: { label: string; placeSearch: string; minutes: number }[];
   signedIn: boolean;
+  cuisine: string | null;
 }) {
   const router = useRouter();
   const [startTime, setStartTime] = useState("19:00");
@@ -1010,6 +1116,7 @@ function Combinations({
     area,
     position,
     startTime,
+    cuisine,
   ]);
   const [answer, setAnswer] = useState<{
     key: string;
@@ -1033,6 +1140,7 @@ function Combinations({
         latitude: position?.latitude ?? null,
         longitude: position?.longitude ?? null,
         startTime,
+        cuisine,
       }),
     ).then((r) => {
       if (!cancelled) setAnswer({ key: requestKey, result: r });
@@ -1040,7 +1148,7 @@ function Combinations({
     return () => {
       cancelled = true;
     };
-  }, [requestKey, experienceId, country, city, area, position, startTime]);
+  }, [requestKey, experienceId, country, city, area, position, startTime, cuisine]);
 
   const loading = answer?.key !== requestKey;
   const result = loading ? null : answer!.result;

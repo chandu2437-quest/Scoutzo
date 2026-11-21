@@ -4,6 +4,7 @@ using Scoutzo.BuildingBlocks.Security;
 using Scoutzo.Modules.Collections.Contracts;
 using Scoutzo.Modules.Experiences.Contracts;
 using Scoutzo.Modules.Ingestion.Contracts;
+using Scoutzo.Modules.Users.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Scoutzo.Modules.Discovery.Application;
@@ -127,6 +128,14 @@ internal sealed class RecommendationService(
             assumptions.Add($"Assuming {zone.Id.Replace('_', ' ')} time; your browser didn't share a time zone.");
         }
 
+        // No interests picked for this search: a signed-in viewer's saved interests are the default (and we say so).
+        var interests = (request.Interests ?? []).Select(i => Normalize(i)!).Distinct().ToList();
+        if (interests.Count == 0 && await SavedInterestsAsync(vocabulary, ct) is { Count: > 0 } saved)
+        {
+            interests = saved;
+            assumptions.Add($"Using the interests from your preferences: {string.Join(", ", saved.Select(i => names.GetValueOrDefault(i, i)))}.");
+        }
+
         var criteria = new ResolvedCriteria(
             occasion,
             market.Country,
@@ -137,7 +146,7 @@ internal sealed class RecommendationService(
             Normalize(request.GoodFor),
             request.MaxCost is null ? null : CostLevels[request.MaxCost.Trim()],
             request.MaxMinutes,
-            [.. (request.Interests ?? []).Select(i => Normalize(i)!).Distinct()]);
+            interests);
 
         assumptions.Add("Times and costs are typical estimates, not prices or opening hours.");
         if (occasion == OccasionCodes.SurpriseMe)
@@ -178,6 +187,18 @@ internal sealed class RecommendationService(
     }
 
     /// <summary>The signed-in viewer's saved ideas and their categories. Anonymous viewers get none.</summary>
+    /// <summary>The signed-in viewer's saved interests that are still known categories (at most 10), or null.</summary>
+    private async Task<List<string>?> SavedInterestsAsync(ExperienceVocabulary vocabulary, CancellationToken ct)
+    {
+        if (currentUser.UserId is not { } userId || services.GetService<IUserPreferencesQueries>() is not { } preferences)
+        {
+            return null;
+        }
+
+        var saved = await preferences.GetAsync(userId, ct);
+        return saved?.Interests.Where(i => vocabulary.Categories.Any(c => c.Code == i)).Take(10).ToList();
+    }
+
     private async Task<Scoring.Viewer> ViewerAsync(CancellationToken ct)
     {
         if (currentUser.UserId is not { } userId || services.GetService<ISavedItemsQueries>() is not { } saved)

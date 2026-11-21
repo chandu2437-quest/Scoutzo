@@ -9,6 +9,7 @@ import { getExperience, getExperienceTags, getOccasions } from "@/lib/api/experi
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { costLabel, durationLabel } from "@/lib/experience-format";
 import { getViewerLocation } from "@/lib/location";
+import { getMyPreferences, getPreferenceChoices } from "@/lib/api/preferences";
 import { experiencePhoto, withReferral } from "@/lib/photos";
 
 type Props = PageProps<"/experiences/[id]">;
@@ -41,6 +42,9 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
   const photo = experiencePhoto(e);
 
   const signedIn = (await getCurrentUser()) !== null;
+  // Restaurant ideas (the API narrows only searches that name a restaurant) offer cuisines, the viewer's favourites first.
+  const takesCuisine = [e.placeSearch ?? "", ...e.steps.map((s) => s.placeSearch)].some((s) => /\brestaurants?\b/i.test(s));
+  const [choices, preferences] = takesCuisine ? await Promise.all([getPreferenceChoices(), getMyPreferences()]) : [null, null];
 
   return (
     <article className="space-y-5">
@@ -75,6 +79,8 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
           searchLabel={e.placeSearch}
           steps={e.steps}
           signedIn={signedIn}
+          cuisines={choices?.cuisines ?? []}
+          favouriteCuisines={preferences?.cuisines ?? []}
         />
       ) : (
         <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">

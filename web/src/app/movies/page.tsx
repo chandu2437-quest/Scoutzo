@@ -4,13 +4,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { CategoryMenus, CategoryMenusFallback } from "@/components/category-menus";
 import { HeroCarousel, type HeroSlide } from "@/components/hero-carousel";
-import { LocationPrompt } from "@/components/location-prompt";
 import { isTmdbPath } from "@/components/poster";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
 import { getCatalogItem, getVocabularyTerms, searchCatalogItems, type CatalogItemFilters, type CatalogItemSummary } from "@/lib/api/catalog";
 import { getReleaseCalendar } from "@/lib/api/releases";
 import { formatRating, formatShortDate } from "@/lib/format";
 import { languageName } from "@/lib/languages";
+import { withPreferredGenres, withPreferredLanguages } from "@/lib/api/preferences";
 import { getViewerLocation, type ViewerLocation } from "@/lib/location";
 import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
 import { browseHref } from "../browse/filters";
@@ -63,10 +63,6 @@ export default function MoviesPage() {
 
       <Suspense fallback={<div className="h-[26rem] animate-pulse rounded-2xl bg-surface sm:h-[30rem]" aria-label="Loading featured titles" />}>
         <FeaturedTitle />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <LocationPromptSlot />
       </Suspense>
 
       <Suspense fallback={<TitleRowSkeleton rows={3} />}>
@@ -141,17 +137,11 @@ function Intro() {
   );
 }
 
-/** While the location is only a guess, offer to detect it. */
-async function LocationPromptSlot() {
-  const { markets, ...location } = await getViewerLocation();
-  if (location.source === "gps" || location.source === "manual") return null;
-  return <LocationPrompt location={location} markets={markets} />;
-}
 
 /** Rows for the viewer's country and language: cinemas (real per-country data) and popularity by language. */
 async function LocalRows() {
   await connection();
-  const location = await getViewerLocation();
+  const location = await withPreferredLanguages(await getViewerLocation());
   const { country, countryName, language } = location;
   const today = isoDate();
   const releasedTo = today;
@@ -227,13 +217,13 @@ async function RecentReleases() {
 
 async function GenreRows() {
   await connection();
-  const location = await getViewerLocation();
+  const location = await withPreferredLanguages(await getViewerLocation());
   const releasedTo = isoDate();
-  const terms = await getVocabularyTerms("genre");
+  const [terms, genres] = await Promise.all([getVocabularyTerms("genre"), withPreferredGenres(homeGenres)]);
   const names = new Map(terms.map((t) => [t.code, t.displayName]));
 
   const rows = await Promise.all(
-    homeGenres
+    genres
       .filter((code) => names.has(code))
       .map(async (code) => ({
         code,

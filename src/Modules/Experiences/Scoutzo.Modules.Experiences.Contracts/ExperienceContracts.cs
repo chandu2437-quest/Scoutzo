@@ -74,11 +74,16 @@ public sealed record IdeaStep(string Label, string PlaceSearch, int Minutes);
 /// <summary>A code with its display name (an occasion, a category or a good-for value).</summary>
 public sealed record VocabularyItem(string Code, string Name);
 
-/// <summary>The fixed codes experiences are tagged with, in display order.</summary>
+/// <summary>A cuisine people can prefer and filter restaurant searches by.</summary>
+/// <param name="SearchTerm">Words put before "restaurant" in a place search, e.g. "South Indian".</param>
+public sealed record CuisineItem(string Code, string Name, string SearchTerm);
+
+/// <summary>The fixed codes experiences are tagged with (and cuisines for food ideas), in display order.</summary>
 public sealed record ExperienceVocabulary(
     IReadOnlyList<VocabularyItem> Occasions,
     IReadOnlyList<VocabularyItem> Categories,
-    IReadOnlyList<VocabularyItem> GoodFor);
+    IReadOnlyList<VocabularyItem> GoodFor,
+    IReadOnlyList<CuisineItem> Cuisines);
 
 /// <summary>Read side of the Experiences module for other modules.</summary>
 public interface IExperienceQueries

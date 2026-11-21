@@ -3,7 +3,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard } from "@/components/experience-card";
 import { ItemCard } from "@/components/item-card";
-import { LocationPrompt } from "@/components/location-prompt";
 import { OccasionCards, OccasionCardsSkeleton } from "@/components/occasion-cards";
 import { PlanCard } from "@/components/plan-card";
 import { ScrollRow } from "@/components/scroll-row";
@@ -18,6 +17,7 @@ import { formatShortDate } from "@/lib/format";
 import { getViewerTime, occasionForNow } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
+import { withPreferredLanguages } from "@/lib/api/preferences";
 
 /** "In theatres": cinema releases in the viewer's country within this many days. */
 const nowPlayingDays = 42;
@@ -49,10 +49,6 @@ export default function HomePage() {
 
       <Suspense fallback={null}>
         <SavedForLater />
-      </Suspense>
-
-      <Suspense fallback={null}>
-        <LocationPromptSlot />
       </Suspense>
 
       <Suspense fallback={<TitleRowSkeleton rows={2} />}>
@@ -184,12 +180,6 @@ async function SavedForLater() {
   );
 }
 
-/** While the location is only a guess, offer to detect it. */
-async function LocationPromptSlot() {
-  const { markets, ...location } = await getViewerLocation();
-  if (location.source === "gps" || location.source === "manual") return null;
-  return <LocationPrompt location={location} markets={markets} />;
-}
 
 /**
  * One short movie hook each for cinemas and OTT, from real per-country release dates (the full set lives on /movies).
@@ -197,7 +187,7 @@ async function LocationPromptSlot() {
  */
 async function MovieRows() {
   await connection();
-  const location = await getViewerLocation();
+  const location = await withPreferredLanguages(await getViewerLocation());
   const { country, countryName, language } = location;
   const today = isoDate();
   const [theatres, ott] = await Promise.all([

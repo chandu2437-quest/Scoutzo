@@ -131,7 +131,9 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
 - **Data rules apply to the UI too:** never show invented availability, providers or dates. Features whose
   backend module isn't built yet render a `ComingSoon` placeholder.
 - **Viewer location** (`src/lib/location.ts`): a `scoutzo-location` cookie (country, state, city, language; never coordinates),
-  set from the header's 📍 picker (browser GPS → BigDataCloud client-side reverse geocoding, or a manual choice); otherwise
+  set from the header's 📍 picker (browser GPS → BigDataCloud client-side reverse geocoding, or a manual choice), and once per
+  browser session by `AutoLocate` (header, so whichever page comes first): it shows the browser's location popup while the location
+  is a guess, refreshes a GPS location silently if still permitted, and never asks after a manual choice or a block; otherwise
   guessed from `Accept-Language`, then the first market. The state picks the language shown first (`src/lib/region-language.ts`:
   Telangana/AP → Telugu, Tamil Nadu → Tamil, Kerala → Malayalam, rest of India → Hindi, US → English). Rows put that language
   first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
@@ -153,7 +155,11 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   fields come only from `GetExtrasAsync` (Place Details) when the viewer opens "More". Filters run in the browser on the loaded
   results (no new calls). Combinations make one search per step (anchor + one partner search around all anchors), not one per
   option. The web keeps results in browser memory for 10 minutes per area/position (never on our servers). Photos load lazily.
-  Idea pages are places-first (compact header, area search, filters: open now / rating / price / distance). Place photos go
+  Idea pages are places-first (compact header, area search, filters: open now / rating / price / distance).
+  **Cuisines:** ideas whose place search (or a combination step) names a restaurant offer a cuisine picker ("Any", the viewer's
+  saved cuisines as chips, the rest in a menu). `cuisine` on `/places` and `/combination` puts the cuisine's search term before
+  "restaurant" (`CuisineSearch`: "rooftop restaurant" → "rooftop South Indian restaurant"); other searches are unchanged. Each
+  cuisine is one new search when picked (browser-cached like the rest), never several at once. Place photos go
   through `/place-photo` (Next route) → `GET /api/discovery/places/photo` → Google's short-lived URL, so the key stays server-side;
   photographers are credited on the image. Combination ideas (Experiences `Steps`, e.g. dinner + movie) use
   `POST /api/discovery/combination`: the longest step anchors (the cinema), the best-rated nearby place for each other step is
@@ -216,6 +222,21 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   (`CsrfHeaderMiddleware`). Auth endpoints are rate limited (`RateLimitPolicies.Auth`). The browser talks only to the
   Next.js app, which forwards the cookie server-side (`web/src/lib/api/session.ts`); personal data is never put in
   `"use cache"`. Per-user limits (e.g. `Collections:Limits`) are the hook for a future paid tier.
+- **Sign-up** asks for first name, last name, email, password and confirm password, all required. Rules live in
+  `web/src/lib/register-validation.ts` (the form checks on blur/submit, the server action re-checks) and again in the API
+  (`Register`: names 1–50 characters, one plain email address with a dotted domain). **Passwords** (owner's rule, 2026-11-21):
+  at least 8 characters with an uppercase letter, a number and a special character, enforced by Identity options (plain messages
+  from `ScoutzoIdentityErrors`); the sign-up and reset forms show a strength bar and live checklist (`web/src/lib/password-rules.ts`). The display name
+  starts as the first name. Older accounts have no first/last name (nullable).
+- **Preferences** (Users module, `users.Preferences`, one row per user, code lists as JSON): interests (the Experiences
+  categories: kinds of places and things to do), cuisines (editorial list in `PreferenceOptions`), movie genres (catalog genre
+  codes) and movie languages (market languages); all optional, with per-group limits. `GET /api/users/preferences/options`
+  (public), `GET|PUT /api/users/me/preferences`. After sign-up the web sends people to `/welcome` (a skippable pass at the
+  same form), then on to where they were going; `/preferences` edits them any time. Used today: Discovery takes saved
+  interests as the default when a search picks none (`IUserPreferencesQueries`, and says so in `assumptions`); `/movies`
+  and the home movie rows put preferred languages first, and `/movies` leads with preferred genres
+  (`withPreferredLanguages` / `withPreferredGenres`; only codes reach the cached queries, never the user). Cuisines (the
+  list lives in the Experiences vocabulary, with a search term each) narrow restaurant searches on idea pages: see Nearby places.
 - **Email** (transactional only, never marketing): `IEmailSender` in Notifications.Contracts; Notifications renders Scoutzo's
   layout (`EmailTemplate`, all caller text HTML-encoded) and sends through ZeptoMail (`Infrastructure/Email`, global data
   centre `api.zeptomail.com`, from `noreply@scoutzo.app`, open/click tracking off, no automatic retries). Key: user-secrets /

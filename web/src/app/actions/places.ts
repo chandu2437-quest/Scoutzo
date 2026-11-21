@@ -11,6 +11,7 @@ export type NearbyPlacesResponse = Schemas["NearbyPlacesResponse"];
 export type CombinationResponse = Schemas["CombinationResponse"];
 
 const uuid = /^[0-9a-f-]{36}$/i;
+const cuisineCode = /^[a-z][a-z-]{0,39}$/;
 
 export type PlaceExtras = Schemas["PlaceExtras"];
 
@@ -26,8 +27,10 @@ export async function findPlaces(input: {
   area: string | null;
   latitude: number | null;
   longitude: number | null;
+  /** Narrows a restaurant idea's search, e.g. "south-indian". One search per cuisine, cached in the browser. */
+  cuisine?: string | null;
 }): Promise<NearbyPlacesResponse | null> {
-  if (!uuid.test(input.experienceId)) return null;
+  if (!uuid.test(input.experienceId) || (input.cuisine && !cuisineCode.test(input.cuisine))) return null;
   try {
     const result = await sessionFetch<NearbyPlacesResponse>("/api/discovery/places", {
       method: "POST",
@@ -59,8 +62,9 @@ export async function findCombination(input: {
   latitude: number | null;
   longitude: number | null;
   startTime: string;
+  cuisine?: string | null;
 }): Promise<CombinationResponse | null> {
-  if (!uuid.test(input.experienceId) || !/^\d{2}:\d{2}$/.test(input.startTime)) return null;
+  if (!uuid.test(input.experienceId) || !/^\d{2}:\d{2}$/.test(input.startTime) || (input.cuisine && !cuisineCode.test(input.cuisine))) return null;
   try {
     const result = await sessionFetch<CombinationResponse>("/api/discovery/combination", {
       method: "POST",
