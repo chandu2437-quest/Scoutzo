@@ -259,6 +259,38 @@ namespace Scoutzo.Modules.Users.Repositories.Migrations
                     b.ToTable("AspNetUsers", "users");
                 });
 
+            modelBuilder.Entity("Scoutzo.Modules.Users.DataObjects.SearchHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset>("SearchedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "SearchedAt");
+
+                    b.ToTable("SearchHistory", "users");
+                });
+
             modelBuilder.Entity("Scoutzo.Modules.Users.DataObjects.UserPreferences", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -335,6 +367,15 @@ namespace Scoutzo.Modules.Users.Repositories.Migrations
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<System.Guid>", b =>
+                {
+                    b.HasOne("Scoutzo.Modules.Users.DataObjects.ScoutzoUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Scoutzo.Modules.Users.DataObjects.SearchHistoryEntry", b =>
                 {
                     b.HasOne("Scoutzo.Modules.Users.DataObjects.ScoutzoUser", null)
                         .WithMany()

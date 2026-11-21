@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AddToPlanSlot } from "@/components/add-to-plan-slot";
 import { IdeaPlaces } from "@/components/idea-places";
+import { RememberSearch } from "@/components/remember-search";
 import { SaveButton } from "@/components/save-button";
 import { getExperience, getExperienceTags, getOccasions } from "@/lib/api/experiences";
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
@@ -69,6 +70,7 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
         </Suspense>
       </header>
 
+      {signedIn && <RememberSearch kind="idea" value={e.id} label={e.title} />}
       {e.placeSearch ? (
         <IdeaPlaces
           experienceId={e.id}

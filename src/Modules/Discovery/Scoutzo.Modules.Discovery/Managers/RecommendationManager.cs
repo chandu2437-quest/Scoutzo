@@ -25,13 +25,6 @@ internal sealed class RecommendationManager(
     public const int DefaultLimit = 12;
     public const int MaxLimit = 50;
 
-    /// <summary>Used when the browser didn't send a time zone. A guess, and the response says so.</summary>
-    private static readonly Dictionary<string, string> DefaultTimeZones = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["IN"] = "Asia/Kolkata",
-        ["US"] = "America/New_York",
-    };
-
     private static readonly Dictionary<string, CostLevel> CostLevels = new(StringComparer.OrdinalIgnoreCase)
     {
         ["free"] = CostLevel.Free,
@@ -60,7 +53,7 @@ internal sealed class RecommendationManager(
             errors["country"] = [$"country must be one of: {string.Join(", ", markets.All.Select(m => m.Country))}."];
         }
 
-        if (request.TimeZone is not null && FindTimeZone(request.TimeZone) is null)
+        if (request.TimeZone is not null && LocalClock.FindTimeZone(request.TimeZone) is null)
         {
             errors["timeZone"] = ["timeZone must be an IANA time zone, e.g. Asia/Kolkata."];
         }
@@ -120,9 +113,7 @@ internal sealed class RecommendationManager(
             assumptions.Add($"Showing ideas for {market.Name}.");
         }
 
-        var zone = request.TimeZone is { } requested ? FindTimeZone(requested)! : null;
-        var fromBrowser = zone is not null;
-        zone ??= FindTimeZone(DefaultTimeZones.GetValueOrDefault(market.Country, "UTC")) ?? TimeZoneInfo.Utc;
+        var zone = LocalClock.Resolve(request.TimeZone, market.Country, out var fromBrowser);
         var localTime = TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone);
         if (!fromBrowser)
         {
@@ -226,9 +217,6 @@ internal sealed class RecommendationManager(
         BitConverter.TryWriteBytes(input[16..], DateOnly.FromDateTime(localTime.DateTime).DayNumber);
         return BitConverter.ToInt32(SHA256.HashData(input));
     }
-
-    private static TimeZoneInfo? FindTimeZone(string id) =>
-        id.Length <= 64 && TimeZoneInfo.TryFindSystemTimeZoneById(id.Trim(), out var zone) ? zone : null;
 
     private static ExperienceSetting? ParseSetting(string value) => value.Trim().ToLowerInvariant() switch
     {

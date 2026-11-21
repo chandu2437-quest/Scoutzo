@@ -2,19 +2,19 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard } from "@/components/experience-card";
+import { HomePlaces } from "@/components/home-places";
 import { ItemCard } from "@/components/item-card";
 import { OccasionCards, OccasionCardsSkeleton } from "@/components/occasion-cards";
 import { PlanCard } from "@/components/plan-card";
 import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRow, TitleRowSkeleton } from "@/components/title-row";
-import { recommend } from "@/lib/api/discovery";
 import { getOccasions } from "@/lib/api/experiences";
 import { listPlans } from "@/lib/api/plans";
 import { getReleaseCalendar } from "@/lib/api/releases";
 import { getCurrentUser, sessionFetch, type CollectionDetails, type CollectionSummary } from "@/lib/api/session";
 import { formatShortDate } from "@/lib/format";
-import { getViewerTime, occasionForNow } from "@/lib/local-time";
+import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
 import { withPreferredLanguages } from "@/lib/api/preferences";
@@ -40,7 +40,7 @@ export default function HomePage() {
       </section>
 
       <Suspense fallback={<RowSkeleton />}>
-        <RightNow />
+        <NearbyNow />
       </Suspense>
 
       <Suspense fallback={null}>
@@ -66,40 +66,18 @@ async function Occasions() {
 }
 
 /**
- * Ideas that fit the viewer's local day and time (weekday evening → Tonight, weekend → Weekend, late → Stay In),
- * ranked by the recommender (personalised when signed in).
+ * Food and things to do nearby, picked by the viewer's local time (and, signed in, their recent searches and preferences).
+ * The rows fetch their places only when scrolled into view, so this part costs nothing until then. Also keeps the
+ * browser's time zone cookie in sync.
  */
-async function RightNow() {
+async function NearbyNow() {
   const location = await getViewerLocation();
   const time = await getViewerTime(location.country);
-  const { occasion, heading } = occasionForNow(time);
-  const ranked = await recommend({ occasion, country: location.country, timeZone: time.browserZone, limit: 8 });
-  if (!ranked || ranked.results.length === 0) return null;
-
   return (
-    <section aria-labelledby="right-now" className="space-y-3">
+    <>
       <TimeZoneSync current={time.browserZone} />
-      <div className="flex items-baseline justify-between gap-4">
-        <div className="min-w-0">
-          <h2 id="right-now" className="text-lg font-semibold tracking-tight">
-            {heading}
-          </h2>
-          <p className="text-xs text-muted">
-            Picked for {time.label} {time.browserZone ? "your time" : `(assuming ${time.timeZone.replace(/_/g, " ")} time)`}
-          </p>
-        </div>
-        <Link href={`/discover/${occasion}`} className="shrink-0 text-sm text-muted hover:text-accent">
-          See all →
-        </Link>
-      </div>
-      <ScrollRow label={heading}>
-        {ranked.results.map((r) => (
-          <li key={r.experience.id} className="w-64 shrink-0 snap-start sm:w-72">
-            <ExperienceCard experience={r.experience} occasion={occasion} reasons={r.matchReasons} saved={r.isSaved} />
-          </li>
-        ))}
-      </ScrollRow>
-    </section>
+      <HomePlaces country={location.country} />
+    </>
   );
 }
 

@@ -9,6 +9,7 @@ import { getViewerLocation } from "@/lib/location";
 
 export type NearbyPlacesResponse = Schemas["NearbyPlacesResponse"];
 export type CombinationResponse = Schemas["CombinationResponse"];
+export type HomePlacesResponse = Schemas["HomePlacesResponse"];
 
 const uuid = /^[0-9a-f-]{36}$/i;
 const cuisineCode = /^[a-z][a-z-]{0,39}$/;
@@ -151,4 +152,31 @@ export async function saveCombinationAsPlan(input: {
   }
 
   return { ok: true, planId };
+}
+
+/**
+ * One of Home's places rows ("food" or "activity"): the API picks the search from the viewer's local time and, when signed in,
+ * their recent searches and preferences. Called only when the row scrolls into view; the position (if the browser already
+ * allowed it) is passed through for this request only. Returns null on failure.
+ */
+export async function findHomePlaces(input: { kind: "food" | "activity"; latitude: number | null; longitude: number | null }): Promise<HomePlacesResponse | null> {
+  if (input.kind !== "food" && input.kind !== "activity") return null;
+  try {
+    const location = await getViewerLocation();
+    const time = await getViewerTime(location.country);
+    const result = await sessionFetch<HomePlacesResponse>("/api/discovery/home-places", {
+      method: "POST",
+      body: {
+        kind: input.kind,
+        country: location.country,
+        city: location.city ?? null,
+        latitude: input.latitude,
+        longitude: input.longitude,
+        timeZone: time.browserZone ?? null,
+      },
+    });
+    return result.ok ? result.data : null;
+  } catch {
+    return null;
+  }
 }

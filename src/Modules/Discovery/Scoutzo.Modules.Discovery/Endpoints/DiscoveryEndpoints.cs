@@ -22,6 +22,13 @@ internal static class DiscoveryEndpoints
                              "who it suits 10, similarity to saved ideas 5 (signed in). Setting, who, budget and time are " +
                              "must-haves when given. Works signed out; signed in, saved ideas personalise the order.");
 
+        group.MapPost("/home-places", HomePlaces)
+            .WithName("Discovery_HomePlaces")
+            .WithSummary("Home's food or things-to-do row: one places search chosen by local time and (signed in) recent searches and preferences.")
+            .WithDescription("POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. " +
+                             "The web calls it only when the row scrolls into view. Rate limited (paid provider).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         group.MapPost("/places", Places)
             .WithName("Discovery_Places")
             .WithSummary("Real places for an idea from the licensed places provider, with distances from the viewer's shared position.")
@@ -103,5 +110,14 @@ internal static class DiscoveryEndpoints
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok(await recommendations.RecommendAsync(request, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<HomePlacesResponse>, ValidationProblem>> HomePlaces(
+        HomePlacesRequest request, HomePlacesManager home, CancellationToken cancellationToken)
+    {
+        var errors = home.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok(await home.GetAsync(request, cancellationToken));
     }
 }

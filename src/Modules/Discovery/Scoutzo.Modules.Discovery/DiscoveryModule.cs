@@ -18,6 +18,8 @@ public sealed class DiscoveryModule : IModule
     {
         services.TryAddSingleton(TimeProvider.System);
         // Managers (no repositories or external services of its own: Discovery works through other modules' contracts)
+        services.AddScoped<SearchMemory>();
+        services.AddScoped<HomePlacesManager>();
         services.AddScoped<RecommendationManager>();
         services.AddScoped<NearbyPlacesManager>();
         services.AddScoped<EveningPlanManager>();
