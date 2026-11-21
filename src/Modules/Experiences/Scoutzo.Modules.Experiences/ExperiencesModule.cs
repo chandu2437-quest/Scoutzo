@@ -1,9 +1,9 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
-using Scoutzo.Modules.Experiences.Application;
 using Scoutzo.Modules.Experiences.Contracts;
 using Scoutzo.Modules.Experiences.Endpoints;
-using Scoutzo.Modules.Experiences.Infrastructure;
+using Scoutzo.Modules.Experiences.Managers;
+using Scoutzo.Modules.Experiences.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,15 +21,18 @@ public sealed class ExperiencesModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<ExperiencesDbContext>(ExperiencesDbContext.Schema);
 
-        // SQL Server when ConnectionStrings:Scoutzo is set, otherwise the in-memory seed ideas.
+        // Repositories: SQL Server when ConnectionStrings:Scoutzo is set, otherwise the in-memory seed ideas.
         services.AddSingleton<SeedExperienceSource>();
         services.AddScoped<EfExperienceSource>();
         services.AddScoped<IExperienceSource>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
             ? sp.GetRequiredService<EfExperienceSource>()
             : sp.GetRequiredService<SeedExperienceSource>());
 
-        services.AddScoped<ExperiencesService>();
-        services.AddScoped<IExperienceQueries>(sp => sp.GetRequiredService<ExperiencesService>());
+        services.AddScoped<IExperiencesRepository, ExperiencesRepository>();
+
+        // Managers (the experience queries contract is answered by the manager)
+        services.AddScoped<ExperiencesManager>();
+        services.AddScoped<IExperienceQueries>(sp => sp.GetRequiredService<ExperiencesManager>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

@@ -1,9 +1,9 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
-using Scoutzo.Modules.Collections.Application;
 using Scoutzo.Modules.Collections.Contracts;
 using Scoutzo.Modules.Collections.Endpoints;
-using Scoutzo.Modules.Collections.Infrastructure;
+using Scoutzo.Modules.Collections.Managers;
+using Scoutzo.Modules.Collections.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,9 +20,14 @@ public sealed class CollectionsModule : IModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<CollectionsDbContext>(CollectionsDbContext.Schema);
+
+        // Repositories
+        services.AddScoped<ICollectionsRepository, CollectionsRepository>();
+
+        // Managers (the saved-items contract is answered by the manager)
         services.AddOptions<Limits>().Bind(configuration.GetSection("Collections:Limits"));
-        services.AddScoped<CollectionsService>();
-        services.AddScoped<ISavedItemsQueries>(sp => sp.GetRequiredService<CollectionsService>());
+        services.AddScoped<CollectionsManager>();
+        services.AddScoped<ISavedItemsQueries>(sp => sp.GetRequiredService<CollectionsManager>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

@@ -1,11 +1,11 @@
 using System.Net.Http.Headers;
 using Scoutzo.BuildingBlocks.Modules;
-using Scoutzo.Modules.Ingestion.Application;
 using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Ingestion.Endpoints;
-using Scoutzo.Modules.Ingestion.Infrastructure.Places;
-using Scoutzo.Modules.Ingestion.Infrastructure.Places.Google;
-using Scoutzo.Modules.Ingestion.Infrastructure.Tmdb;
+using Scoutzo.Modules.Ingestion.ExternalServices;
+using Scoutzo.Modules.Ingestion.ExternalServices.GooglePlaces;
+using Scoutzo.Modules.Ingestion.ExternalServices.Tmdb;
+using Scoutzo.Modules.Ingestion.Managers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,22 +33,25 @@ public sealed class IngestionModule : IModule
                 }
             })
             .AddStandardResilienceHandler();
-        services.AddScoped<TmdbImportService>();
+        services.AddScoped<TmdbImportManager>();
 
         // Places (plan v3 §6): Google Places when GooglePlaces:ApiKey is set (user-secrets), otherwise an adapter that
         // returns nothing, so the UI says places aren't available instead of inventing any. Read at resolve time.
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<GooglePlacesOptions>().Bind(configuration.GetSection(GooglePlacesOptions.Section));
-        services.AddHttpClient<GooglePlacesProvider>((sp, http) =>
+        services.AddHttpClient<GooglePlacesClient>((sp, http) =>
             {
                 http.BaseAddress = sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.BaseUrl;
                 http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
             .AddStandardResilienceHandler();
-        services.AddSingleton<NotConfiguredPlacesProvider>();
-        services.AddScoped<IPlacesProvider>(sp => sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.IsConfigured
-            ? sp.GetRequiredService<GooglePlacesProvider>()
-            : sp.GetRequiredService<NotConfiguredPlacesProvider>());
+        services.AddSingleton<NotConfiguredPlacesClient>();
+        services.AddScoped<IPlacesClient>(sp => sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.IsConfigured
+            ? sp.GetRequiredService<GooglePlacesClient>()
+            : sp.GetRequiredService<NotConfiguredPlacesClient>());
+
+        // Managers (the places contract is answered by the manager)
+        services.AddScoped<IPlacesProvider, PlacesManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

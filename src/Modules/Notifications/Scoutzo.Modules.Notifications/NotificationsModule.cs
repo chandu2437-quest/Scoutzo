@@ -1,6 +1,8 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.Modules.Notifications.Contracts;
-using Scoutzo.Modules.Notifications.Infrastructure.Email;
+using Scoutzo.Modules.Notifications.ExternalServices;
+using Scoutzo.Modules.Notifications.ExternalServices.ZeptoMail;
+using Scoutzo.Modules.Notifications.Managers;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,19 +17,22 @@ public sealed class NotificationsModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        // ZeptoMail when ZeptoMail:ApiKey is set (user-secrets / Key Vault), otherwise a sender that only logs.
-        // Read at resolve time so test hosts can override it.
+        // Managers
         services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.Section));
+        services.AddScoped<IEmailSender, EmailManager>();
+
+        // External services: ZeptoMail when ZeptoMail:ApiKey is set (user-secrets / Key Vault), otherwise one that only logs.
+        // Read at resolve time so test hosts can override it.
         services.AddOptions<ZeptoMailOptions>().Bind(configuration.GetSection(ZeptoMailOptions.Section));
-        services.AddHttpClient<ZeptoMailEmailSender>((sp, http) =>
+        services.AddHttpClient<ZeptoMailClient>((sp, http) =>
         {
             http.BaseAddress = sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.BaseUrl;
             http.Timeout = TimeSpan.FromSeconds(15);
         });
-        services.AddSingleton<NotConfiguredEmailSender>();
-        services.AddScoped<IEmailSender>(sp => sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.IsConfigured
-            ? sp.GetRequiredService<ZeptoMailEmailSender>()
-            : sp.GetRequiredService<NotConfiguredEmailSender>());
+        services.AddSingleton<NotConfiguredEmailDelivery>();
+        services.AddScoped<IEmailDeliveryService>(sp => sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.IsConfigured
+            ? sp.GetRequiredService<ZeptoMailClient>()
+            : sp.GetRequiredService<NotConfiguredEmailDelivery>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

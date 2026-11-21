@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Security;
-using Scoutzo.Modules.Discovery.Application;
+using Scoutzo.Modules.Discovery.BusinessObjects;
+using Scoutzo.Modules.Discovery.Managers;
 using Scoutzo.Modules.Ingestion.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -48,9 +49,9 @@ internal static class DiscoveryEndpoints
     }
 
     private static async Task<Results<Ok<CombinationResponse>, NotFound, ValidationProblem>> Combination(
-        CombinationRequest request, EveningPlanner planner, CancellationToken cancellationToken)
+        CombinationRequest request, EveningPlanManager planner, CancellationToken cancellationToken)
     {
-        var errors = planner.Validate(request);
+        var errors = await planner.ValidateAsync(request, cancellationToken);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -60,7 +61,7 @@ internal static class DiscoveryEndpoints
     }
 
     private static async Task<Results<Ok<PlaceExtras>, NotFound, ValidationProblem>> Extras(
-        PlaceExtrasRequest request, NearbyPlacesService places, CancellationToken cancellationToken)
+        PlaceExtrasRequest request, NearbyPlacesManager places, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.PlaceId) || request.PlaceId.Length > 300)
         {
@@ -71,7 +72,7 @@ internal static class DiscoveryEndpoints
     }
 
     private static async Task<Results<Ok<PlacePhotoResponse>, NotFound, ValidationProblem>> Photo(
-        NearbyPlacesService places, CancellationToken cancellationToken, string? name = null, int maxWidth = 480)
+        NearbyPlacesManager places, CancellationToken cancellationToken, string? name = null, int maxWidth = 480)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 1400 || maxWidth is < 100 or > 1600)
         {
@@ -84,9 +85,9 @@ internal static class DiscoveryEndpoints
     }
 
     private static async Task<Results<Ok<NearbyPlacesResponse>, NotFound, ValidationProblem>> Places(
-        NearbyPlacesRequest request, NearbyPlacesService places, CancellationToken cancellationToken)
+        NearbyPlacesRequest request, NearbyPlacesManager places, CancellationToken cancellationToken)
     {
-        var errors = places.Validate(request);
+        var errors = await places.ValidateAsync(request, cancellationToken);
         if (errors.Count > 0)
         {
             return TypedResults.ValidationProblem(errors);
@@ -96,9 +97,9 @@ internal static class DiscoveryEndpoints
     }
 
     private static async Task<Results<Ok<RecommendResponse>, ValidationProblem>> Recommend(
-        RecommendRequest request, RecommendationService recommendations, CancellationToken cancellationToken)
+        RecommendRequest request, RecommendationManager recommendations, CancellationToken cancellationToken)
     {
-        var errors = recommendations.Validate(request);
+        var errors = await recommendations.ValidateAsync(request, cancellationToken);
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok(await recommendations.RecommendAsync(request, cancellationToken));

@@ -1,6 +1,7 @@
 using Scoutzo.BuildingBlocks.Modules;
-using Scoutzo.Modules.Availability.Application;
 using Scoutzo.Modules.Availability.Endpoints;
+using Scoutzo.Modules.Availability.Managers;
+using Scoutzo.Modules.Availability.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,8 +17,11 @@ public sealed class AvailabilityModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton(TimeProvider.System);
-        // Layer 2: in-memory stub. Layer 3 swaps this for the database-backed implementation.
-        services.AddSingleton<IAvailabilityService, StubAvailabilityService>();
+        // Repositories: labelled sample offers until a licensed availability provider is connected.
+        services.AddSingleton<IAvailabilityRepository, SampleAvailabilityRepository>();
+
+        // Managers
+        services.AddScoped<AvailabilityManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

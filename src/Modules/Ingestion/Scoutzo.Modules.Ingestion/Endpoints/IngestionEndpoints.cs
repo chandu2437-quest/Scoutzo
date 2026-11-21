@@ -1,15 +1,12 @@
 using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Markets;
-using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.BuildingBlocks.Security;
-using Scoutzo.Modules.Ingestion.Application;
-using Scoutzo.Modules.Ingestion.Infrastructure.Tmdb;
+using Scoutzo.Modules.Ingestion.BusinessObjects;
+using Scoutzo.Modules.Ingestion.Managers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Options;
 
 namespace Scoutzo.Modules.Ingestion.Endpoints;
 
@@ -40,9 +37,7 @@ internal static class IngestionEndpoints
     private static async Task<Results<Ok<TmdbImportResult>, ValidationProblem, ProblemHttpResult>> ImportOne(
         string mediaType,
         int tmdbId,
-        TmdbImportService importer,
-        IOptions<TmdbOptions> tmdb,
-        IConfiguration configuration,
+        TmdbImportManager importer,
         CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -52,7 +47,7 @@ internal static class IngestionEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        if (NotReady(tmdb.Value, configuration) is { } problem)
+        if (NotReady(importer) is { } problem)
         {
             return problem;
         }
@@ -62,9 +57,7 @@ internal static class IngestionEndpoints
 
     private static async Task<Results<Ok<TmdbDiscoverResult>, ValidationProblem, ProblemHttpResult>> Discover(
         TmdbDiscoverRequest request,
-        TmdbImportService importer,
-        IOptions<TmdbOptions> tmdb,
-        IConfiguration configuration,
+        TmdbImportManager importer,
         CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
@@ -73,9 +66,9 @@ internal static class IngestionEndpoints
             errors["mediaType"] = ["mediaType is required: movie or tv."];
         }
 
-        if (request.Pages is < 1 or > TmdbImportService.MaxDiscoverPages)
+        if (request.Pages is < 1 or > TmdbImportManager.MaxDiscoverPages)
         {
-            errors["pages"] = [$"pages must be between 1 and {TmdbImportService.MaxDiscoverPages}."];
+            errors["pages"] = [$"pages must be between 1 and {TmdbImportManager.MaxDiscoverPages}."];
         }
 
         if (request.OriginalLanguage is { } language && (language.Length != 2 || !language.All(char.IsAsciiLetterLower)))
@@ -93,7 +86,7 @@ internal static class IngestionEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        if (NotReady(tmdb.Value, configuration) is { } problem)
+        if (NotReady(importer) is { } problem)
         {
             return problem;
         }
@@ -113,17 +106,15 @@ internal static class IngestionEndpoints
 
     private static async Task<Results<Ok<TmdbDiscoverResult>, ValidationProblem, ProblemHttpResult>> ImportTheatrical(
         TmdbTheatricalRequest request,
-        TmdbImportService importer,
+        TmdbImportManager importer,
         IMarkets markets,
-        IOptions<TmdbOptions> tmdb,
-        IConfiguration configuration,
         CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var country = markets.ValidateCountry(request.Country, errors);
-        if (request.Pages is < 1 or > TmdbImportService.MaxTheatricalPages)
+        if (request.Pages is < 1 or > TmdbImportManager.MaxTheatricalPages)
         {
-            errors["pages"] = [$"pages must be between 1 and {TmdbImportService.MaxTheatricalPages}."];
+            errors["pages"] = [$"pages must be between 1 and {TmdbImportManager.MaxTheatricalPages}."];
         }
 
         if (errors.Count > 0)
@@ -131,7 +122,7 @@ internal static class IngestionEndpoints
             return TypedResults.ValidationProblem(errors);
         }
 
-        if (NotReady(tmdb.Value, configuration) is { } problem)
+        if (NotReady(importer) is { } problem)
         {
             return problem;
         }
@@ -149,25 +140,9 @@ internal static class IngestionEndpoints
         }
     }
 
-    /// <summary>503 when TMDB or the database is not configured, with what to set.</summary>
-    private static ProblemHttpResult? NotReady(TmdbOptions tmdb, IConfiguration configuration)
-    {
-        if (!tmdb.IsConfigured)
-        {
-            return TypedResults.Problem(
-                title: "TMDB is not configured",
-                detail: "Set Tmdb:ReadAccessToken with dotnet user-secrets (or the Tmdb__ReadAccessToken environment variable).",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        if (!ModuleDatabase.IsConfigured(configuration))
-        {
-            return TypedResults.Problem(
-                title: "No database configured",
-                detail: $"Set ConnectionStrings:{ModuleDatabase.ConnectionStringName}; imports need SQL Server.",
-                statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        return null;
-    }
+    /// <summary>503 when an import can't run yet (TMDB or the database not configured), with what to set.</summary>
+    private static ProblemHttpResult? NotReady(TmdbImportManager importer) =>
+        importer.CheckReady() is { } missing
+            ? TypedResults.Problem(title: missing.Title, detail: missing.Detail, statusCode: StatusCodes.Status503ServiceUnavailable)
+            : null;
 }

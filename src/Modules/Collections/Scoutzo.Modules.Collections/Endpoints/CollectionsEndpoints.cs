@@ -1,6 +1,7 @@
 using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Security;
-using Scoutzo.Modules.Collections.Application;
+using Scoutzo.Modules.Collections.BusinessObjects;
+using Scoutzo.Modules.Collections.Managers;
 using Scoutzo.Modules.Collections.Contracts;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -8,6 +9,12 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 
 namespace Scoutzo.Modules.Collections.Endpoints;
+
+public sealed record CreateCollectionRequest(string? Name);
+
+public sealed record RenameCollectionRequest(string? Name);
+
+public sealed record AddItemRequest(SavedItemType? ItemType, Guid? ItemId);
 
 internal static class CollectionsEndpoints
 {
@@ -50,11 +57,11 @@ internal static class CollectionsEndpoints
         return endpoints;
     }
 
-    private static async Task<Ok<IReadOnlyList<CollectionSummary>>> List(ICurrentUser user, CollectionsService service, CancellationToken ct) =>
+    private static async Task<Ok<IReadOnlyList<CollectionSummary>>> List(ICurrentUser user, CollectionsManager service, CancellationToken ct) =>
         TypedResults.Ok(await service.ListAsync(user.RequiredUserId, ct));
 
     private static async Task<Results<Created<CollectionSummary>, ValidationProblem, ProblemHttpResult>> Create(
-        CreateCollectionRequest request, ICurrentUser user, CollectionsService service, CancellationToken ct)
+        CreateCollectionRequest request, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var result = await service.CreateAsync(user.RequiredUserId, request.Name, ct);
         return result.Outcome switch
@@ -66,7 +73,7 @@ internal static class CollectionsEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<CollectionMembership>>, ValidationProblem>> Membership(
-        ICurrentUser user, CollectionsService service, CancellationToken ct, string? itemType = null, Guid? itemId = null)
+        ICurrentUser user, CollectionsManager service, CancellationToken ct, string? itemType = null, Guid? itemId = null)
     {
         var errors = new Dictionary<string, string[]>();
         var type = QueryValues.ParseEnum<SavedItemType>(itemType, "itemType", errors, SavedItemType.Title);
@@ -84,7 +91,7 @@ internal static class CollectionsEndpoints
     }
 
     private static async Task<Results<Ok<CollectionDetails>, NotFound, ValidationProblem>> Get(
-        Guid id, ICurrentUser user, CollectionsService service, CancellationToken ct, int page = 1, int pageSize = Paging.DefaultPageSize)
+        Guid id, ICurrentUser user, CollectionsManager service, CancellationToken ct, int page = 1, int pageSize = Paging.DefaultPageSize)
     {
         var errors = new Dictionary<string, string[]>();
         Paging.Validate(page, pageSize, errors);
@@ -98,7 +105,7 @@ internal static class CollectionsEndpoints
     }
 
     private static async Task<Results<Ok<CollectionSummary>, NotFound, ValidationProblem, ProblemHttpResult>> Rename(
-        Guid id, RenameCollectionRequest request, ICurrentUser user, CollectionsService service, CancellationToken ct)
+        Guid id, RenameCollectionRequest request, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var result = await service.RenameAsync(user.RequiredUserId, id, request.Name, ct);
         return result.Outcome switch
@@ -111,7 +118,7 @@ internal static class CollectionsEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> Delete(
-        Guid id, ICurrentUser user, CollectionsService service, CancellationToken ct) =>
+        Guid id, ICurrentUser user, CollectionsManager service, CancellationToken ct) =>
         await service.DeleteAsync(user.RequiredUserId, id, ct) switch
         {
             Outcome.Ok => TypedResults.NoContent(),
@@ -120,7 +127,7 @@ internal static class CollectionsEndpoints
         };
 
     private static async Task<Results<Created<SavedItem>, NotFound, ValidationProblem, ProblemHttpResult>> AddItem(
-        Guid id, AddItemRequest request, ICurrentUser user, CollectionsService service, CancellationToken ct)
+        Guid id, AddItemRequest request, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var result = await service.AddItemAsync(user.RequiredUserId, id, request.ItemType, request.ItemId, ct);
         return result.Outcome switch
@@ -133,7 +140,7 @@ internal static class CollectionsEndpoints
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> RemoveItem(
-        Guid id, string itemType, Guid itemId, ICurrentUser user, CollectionsService service, CancellationToken ct)
+        Guid id, string itemType, Guid itemId, ICurrentUser user, CollectionsManager service, CancellationToken ct)
     {
         var errors = new Dictionary<string, string[]>();
         var type = QueryValues.ParseEnum<SavedItemType>(itemType, "itemType", errors);

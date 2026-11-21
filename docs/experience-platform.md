@@ -90,7 +90,7 @@ AI only for free-text intent extraction and, later, richer itineraries.
 7. Return explanation (`matchReasons`), estimated cost, **verified vs estimated** status and actionable links.
 8. Log anonymised funnel metrics; allow save or dismiss.
 
-Score weights as implemented (`Discovery/Application/Scoring.cs`, deterministic, tune with real engagement): interests 35,
+Score weights as implemented (`Discovery/Managers/Scoring.cs`, deterministic, tune with real engagement): interests 35,
 occasion + local time of day 20, budget 15, time available 15, who it suits 10, similarity to saved ideas 5. Setting, who,
 budget and time are must-haves when chosen. Travel time and quality join when places data exists. Missing data never counts
 as a match and never produces a reason.

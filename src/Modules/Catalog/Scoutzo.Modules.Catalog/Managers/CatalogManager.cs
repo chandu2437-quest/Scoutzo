@@ -1,0 +1,44 @@
+using Scoutzo.Modules.Catalog.BusinessObjects;
+using Scoutzo.Modules.Catalog.Contracts;
+using Scoutzo.Modules.Catalog.Repositories;
+using Scoutzo.SharedKernel;
+
+namespace Scoutzo.Modules.Catalog.Managers;
+
+/// <summary>
+/// The catalog for the HTTP endpoints and for other modules: lookups (<see cref="ICatalogQueries"/>) and provider imports
+/// (<see cref="ICatalogImporter"/>). An import must name the provider id that identifies the title.
+/// </summary>
+internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider time) : ICatalogQueries, ICatalogImporter
+{
+    public Task<PagedResult<CatalogItemSummary>> SearchItemsAsync(CatalogItemQuery query, CancellationToken cancellationToken) =>
+        catalog.SearchItemsAsync(query, cancellationToken);
+
+    public Task<CatalogItemDetails?> GetItemAsync(Guid id, CancellationToken cancellationToken) =>
+        catalog.GetItemAsync(id, cancellationToken);
+
+    public Task<IReadOnlyList<ContentKindDto>> GetKindsAsync(CancellationToken cancellationToken) =>
+        catalog.GetKindsAsync(cancellationToken);
+
+    public Task<IReadOnlyList<VocabularyDto>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
+        catalog.GetVocabulariesAsync(cancellationToken);
+
+    public Task<IReadOnlyList<TaxonomyTermDto>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken) =>
+        catalog.GetTermsAsync(vocabularyCode, cancellationToken);
+
+    public Task<Guid?> FindIdByExternalIdAsync(string source, string value, CancellationToken cancellationToken) =>
+        catalog.FindIdByExternalIdAsync(source, value, cancellationToken);
+
+    public Task<IReadOnlyList<CatalogItemSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
+        catalog.GetSummariesAsync(ids, cancellationToken);
+
+    public Task<CatalogImportResult> UpsertAsync(ImportedCatalogItem source, CancellationToken cancellationToken)
+    {
+        if (!source.ExternalIds.TryGetValue(source.Source, out var key) || string.IsNullOrWhiteSpace(key))
+        {
+            throw new ArgumentException($"ExternalIds must contain the '{source.Source}' id that identifies the item.", nameof(source));
+        }
+
+        return catalog.UpsertFromProviderAsync(source, key, time.GetUtcNow(), cancellationToken);
+    }
+}

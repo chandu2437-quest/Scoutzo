@@ -1,9 +1,9 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
-using Scoutzo.Modules.Releases.Application;
 using Scoutzo.Modules.Releases.Contracts;
 using Scoutzo.Modules.Releases.Endpoints;
-using Scoutzo.Modules.Releases.Infrastructure;
+using Scoutzo.Modules.Releases.Managers;
+using Scoutzo.Modules.Releases.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,14 +21,16 @@ public sealed class ReleasesModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<ReleasesDbContext>(ReleasesDbContext.Schema);
 
-        // With a database: real release events. Without one: empty results (release dates are never invented).
-        services.AddSingleton<EmptyReleasesService>();
-        services.AddScoped<EfReleasesService>();
-        services.AddScoped<IReleasesService>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
-            ? sp.GetRequiredService<EfReleasesService>()
-            : sp.GetRequiredService<EmptyReleasesService>());
+        // Repositories: SQL Server when a database is configured, otherwise none (release dates are never invented).
+        services.AddSingleton<EmptyReleasesRepository>();
+        services.AddScoped<ReleasesRepository>();
+        services.AddScoped<IReleasesRepository>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+            ? sp.GetRequiredService<ReleasesRepository>()
+            : sp.GetRequiredService<EmptyReleasesRepository>());
 
-        services.AddScoped<IReleaseImporter, ReleaseImporter>();
+        // Managers (the importer contract is the manager's import operation).
+        services.AddScoped<ReleasesManager>();
+        services.AddScoped<IReleaseImporter>(sp => sp.GetRequiredService<ReleasesManager>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)
