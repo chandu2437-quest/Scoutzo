@@ -32,7 +32,7 @@ type Position = { latitude: number; longitude: number };
 type Filters = PlaceFilters;
 
 export const chip = (on: boolean) =>
-  `h-7 shrink-0 whitespace-nowrap rounded-full border px-3 text-xs transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
+  `h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
 
 /**
  * Browser-memory cache for this visit: going back to an area or position you already searched costs no new provider
@@ -251,7 +251,7 @@ export function CuisinePicker({
         }
         value=""
         onChange={(e) => onChange(e.target.value || null)}
-        className="h-7 shrink-0 rounded-full border border-border bg-surface px-3 text-xs hover:border-accent"
+        className="h-9 shrink-0 rounded-full border border-border bg-surface px-3 text-[13px] hover:border-accent"
       >
         <option value="">
           {favouriteChoices.length > 0

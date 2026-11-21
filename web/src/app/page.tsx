@@ -2,24 +2,27 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard } from "@/components/experience-card";
-import { HomeHero } from "@/components/home-hero";
+import { ChooseCityButton } from "@/components/choose-city-button";
+import { HomeIdeas, type HomeIdea } from "@/components/home-ideas";
 import { HomePlaces } from "@/components/home-places";
 import { ItemCard } from "@/components/item-card";
-import { OccasionChips } from "@/components/occasion-chips";
-import { QuickActions } from "@/components/quick-actions";
+import { OccasionGrid } from "@/components/occasion-grid";
 import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRowSkeleton } from "@/components/title-row";
 import { WatchTabs } from "@/components/watch-tabs";
-import { getOccasions, listExperiences } from "@/lib/api/experiences";
+import { recommend } from "@/lib/api/discovery";
+import { getOccasions, listExperiences, type ExperienceSummary } from "@/lib/api/experiences";
 import { listPlans } from "@/lib/api/plans";
 import { withPreferredLanguages } from "@/lib/api/preferences";
 import { getReleaseCalendar } from "@/lib/api/releases";
 import { getCurrentUser, sessionFetch, type CollectionDetails, type CollectionSummary } from "@/lib/api/session";
+import { costLabel, durationLabel } from "@/lib/experience-format";
 import { formatShortDate } from "@/lib/format";
 import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 import { formatDateRange, formatTime } from "@/lib/plan-format";
+import { experiencePhoto } from "@/lib/photos";
 import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
 
 /** "In theatres": cinema releases in the viewer's country within this many days. */
@@ -28,21 +31,21 @@ const nowPlayingDays = 42;
 const newOnOttDays = 60;
 
 /**
- * Home answers "what should I do now?": one ready-made plan for now (highlighted), your next plan, four shortcuts, the
- * occasions as chips, food and things to do nearby, and one tabbed movie row. Everything else lives on its own page.
+ * Home answers "what should I do now?" (UX plan, phase 1): a short headline with the seven occasions as one-tap tiles,
+ * your next plan, three complete ideas for this time of day (the first planned with real places nearby), food and things
+ * to do nearby, and one tabbed movie row. Everything else lives on its own page.
  */
 export default function HomePage() {
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
-      <Suspense fallback={<div className="h-48 animate-pulse rounded-2xl bg-surface" />}>
-        <Hero />
+      <Suspense fallback={<div className="h-52 animate-pulse rounded-2xl bg-surface" />}>
+        <Welcome />
       </Suspense>
       <Suspense fallback={null}>
         <NextPlan />
       </Suspense>
-      <QuickActions />
-      <Suspense fallback={<div className="h-9 animate-pulse rounded-full bg-surface" />}>
-        <Occasions />
+      <Suspense fallback={<IdeasSkeleton />}>
+        <Ideas />
       </Suspense>
       <Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-surface" />}>
         <NearbyNow />
@@ -57,7 +60,7 @@ export default function HomePage() {
   );
 }
 
-/** A two-stop idea for the hour of day; the hero plans it with real places nearby. */
+/** A two-stop idea for the hour of day; the first idea card plans it with real places nearby. */
 function ideaForHour(hour: number): string {
   if (hour >= 5 && hour < 11) return "market-and-brunch";
   if (hour >= 11 && hour < 17) return "activity-then-food";
@@ -72,24 +75,85 @@ function greetingFor(hour: number): string {
   return "Up late";
 }
 
-/** The greeting and "right now" plan. Also keeps the browser's time zone cookie in sync. */
-async function Hero() {
+function partOfDay(hour: number): string {
+  if (hour >= 5 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 17) return "afternoon";
+  if (hour >= 17 && hour < 22) return "evening";
+  return "night";
+}
+
+/** Weekends get weekend ideas; any other day, ideas for today. */
+function occasionFor(weekday: number): string {
+  return weekday === 0 || weekday === 6 ? "weekend" : "tonight";
+}
+
+/** Greeting, headline and the occasions. Also keeps the browser's time zone cookie in sync. */
+async function Welcome() {
+  await connection();
   const location = await getViewerLocation();
-  const [time, user, ideas] = await Promise.all([getViewerTime(location.country), getCurrentUser(), listExperiences({ pageSize: 100 })]);
-  const slug = ideaForHour(time.hour);
-  const idea = ideas.items.find((e) => e.slug === slug);
+  const [time, user, occasions] = await Promise.all([getViewerTime(location.country), getCurrentUser(), getOccasions()]);
   const name = user?.firstName ?? user?.displayName;
+  const where = location.city ?? location.countryName;
   return (
-    <>
+    <section
+      aria-labelledby="welcome"
+      className="space-y-3 rounded-2xl bg-gradient-to-br from-accent/12 via-accent/5 to-transparent p-4 ring-1 ring-accent/20 sm:p-5"
+    >
       <TimeZoneSync current={time.browserZone} />
-      <HomeHero
-        greeting={`${greetingFor(time.hour)}${name ? `, ${name}` : ""}`}
-        subline={`${time.label} · ${location.city ?? location.countryName}${time.browserZone ? "" : ` (assuming ${time.timeZone.replace(/_/g, " ")} time)`}`}
-        idea={idea ? { id: idea.id, title: idea.title, summary: idea.summary, occasion: idea.occasions[0] ?? "tonight" } : null}
-        country={location.country}
-        city={location.city ?? null}
-      />
-    </>
+      <div className="space-y-1">
+        <p className="text-sm text-muted">
+          {greetingFor(time.hour)}
+          {name ? `, ${name}` : ""} · {time.label} · {where}
+          {time.browserZone ? "" : ` (assuming ${time.timeZone.replace(/_/g, " ")} time)`}
+        </p>
+        <h1 id="welcome" className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-4xl">
+          Make your free time count.
+        </h1>
+        <p className="text-base text-muted">What are you in the mood for?</p>
+      </div>
+      {occasions.length > 0 && <OccasionGrid occasions={occasions} />}
+      {/* Without a city we can't show anything nearby: one clear way to fix that, and general ideas meanwhile. */}
+      {!location.city && <ChooseCityButton />}
+    </section>
+  );
+}
+
+/** Three complete ideas for this time of day: the two-stop idea for the hour first, then the best matches for today. */
+async function Ideas() {
+  await connection();
+  const location = await getViewerLocation();
+  const time = await getViewerTime(location.country);
+  const occasion = occasionFor(time.weekday);
+  const [all, picks] = await Promise.all([
+    listExperiences({ pageSize: 100 }),
+    recommend({ occasion, country: location.country, timeZone: time.browserZone, limit: 8 }),
+  ]);
+  const combination = all.items.find((e) => e.slug === ideaForHour(time.hour));
+  const others = (picks?.results ?? []).map((r) => r.experience).filter((e) => e.id !== combination?.id);
+  const chosen = [...(combination ? [combination] : []), ...others].slice(0, 3);
+
+  const ideas: HomeIdea[] = chosen.map((e: ExperienceSummary) => ({
+    id: e.id,
+    title: e.title,
+    summary: e.summary,
+    occasion: e.occasions.includes(occasion) ? occasion : (e.occasions[0] ?? occasion),
+    facts: [durationLabel(e.durationMinutes), costLabel(e.costLevel)].filter((f): f is string => !!f),
+    photo: experiencePhoto(e)?.src ?? null,
+    planNearby: e.id === combination?.id,
+  }));
+  return <HomeIdeas heading={`Ideas for your ${partOfDay(time.hour)}`} ideas={ideas} country={location.country} city={location.city ?? null} />;
+}
+
+function IdeasSkeleton() {
+  return (
+    <div className="space-y-2" aria-label="Loading ideas">
+      <div className="h-6 w-48 animate-pulse rounded bg-surface-2" />
+      <div className="flex gap-3 overflow-hidden sm:grid sm:grid-cols-3 sm:gap-4">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="aspect-[4/3] w-[78%] shrink-0 animate-pulse rounded-2xl bg-surface sm:w-auto" />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -115,13 +179,6 @@ async function NextPlan() {
       <span className="shrink-0 text-sm text-muted">Open →</span>
     </Link>
   );
-}
-
-/** The occasions, as one compact row of chips. Fetched per request (cached), so builds never need the API. */
-async function Occasions() {
-  await connection();
-  const occasions = await getOccasions();
-  return occasions.length > 0 ? <OccasionChips occasions={occasions} /> : null;
 }
 
 /** Food and things to do nearby; each panel fetches its places only when scrolled into view. */

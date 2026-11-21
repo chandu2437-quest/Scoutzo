@@ -149,25 +149,29 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   first. "Now in theatres" / "Coming soon" use real per-country release dates; nothing is labelled "trending near you"
   because no per-location trending data exists.
 - **Home vs Movies** (owner's decisions, 2026-11-20/21): Home answers "what should I do now?", top to bottom:
-  1. **Hero** (`HomeHero`, accent panel): greeting with the first name, local time and city, and one ready-made two-stop plan
-     for the hour (brunch / activity + food / dinner + a movie / dessert + a walk) from `POST /api/discovery/combination` with
-     real places and a timeline, plus "Plan this" (the idea page) and "Other ideas".
+  1. **Welcome** (accent panel): greeting, local time and city, "Make your free time count.", and the seven occasions as
+     one-tap tiles (`OccasionGrid`: 4 per row on phones, 7 from sm up). Without a city, one "Choose your city" action
+     (`ChooseCityButton`, opens the header's location picker via the `scoutzo:open-location` event).
   2. **Next up** strip (signed in): the next upcoming plan, or a draft to finish.
-  3. **Quick actions** (`QuickActions`): Find food, Something to do, What to watch, Plan a day out.
-  4. **Occasion chips** (`OccasionChips`), compact; the big occasion cards are gone from Home.
+  3. **Ideas for your morning/afternoon/evening/night** (`HomeIdeas`, UX plan phase 1): three complete ideas with two facts
+     (duration, cost estimate) and one action. The first is the two-stop idea for the hour (brunch / activity + food /
+     dinner + a movie / dessert + a walk), planned with real places via `POST /api/discovery/combination` (one search pair,
+     tab-cached); "Planned near you" only when places were found. The other two come from `recommend` (weekend on Sat/Sun,
+     otherwise tonight) and cost no provider calls. Phones: a sideways row; sm+: three columns.
+  4. (Quick actions and occasion chips were removed in phase 1: the header nav and the occasion grid cover them.)
   5. **Food and things to do** (`HomePlaces`): two side-by-side panels, each one featured place and three one-line places
      (`PlaceCard` variants `featured` / `row`, same details dialog), "See all" to `/restaurants` / `/activities`. One search
      each via `POST /api/discovery/home-places` (`HomePlacesManager`: local hour, then recent searches and preferences when
      signed in; the reasons are shown), fetched only when scrolled into view.
   6. **What to watch** (`WatchTabs`): one row with In theatres / New on OTT tabs (real per-country release dates), 12 each.
   7. Saved for later (signed in), 8 items.
-  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
+  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Chips and filter buttons are 36px tall (`h-9`), occasion tiles 72px; card summaries use 16px text. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
   "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer
   why as its tooltip. Filters take one line: places pages share `PlaceToolbar` (area · Near me · a Filters menu, then one
   scrolling row of cuisines/kinds); /movies has one row of Genre/Language/Type/Year menus; occasion pages (`/discover/[occasion]`) have a Filters
   menu (`FilterMenu`: where, with, budget, time) beside one scrolling row of interests, and their small print sits behind an ⓘ;
   `/releases` puts channel, window, country and languages on one scrolling line. Sections are 16px apart on phones and 24px on larger screens (`flex flex-col gap-4 sm:gap-6`). Local time comes from the
-  browser's IANA zone (`scoutzo-tz` cookie, `src/lib/local-time.ts`), otherwise a labelled per-country guess. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has logo, **Movies / Restaurants / Activities** (the last two in the ☰ menu on phones), location, search and the ☰ menu.
+  browser's IANA zone (`scoutzo-tz` cookie, `src/lib/local-time.ts`), otherwise a labelled per-country guess. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has logo, **Movies / Restaurants / Activities / My plans** (Restaurants and Activities in the ☰ menu on phones, My plans from lg up), location, search and the ☰ menu.
   **Header search** (`HeaderSearch`) covers movies, restaurants and activities: the empty box cycles "Search movies… /
   restaurants… / activities…"; while typing, a menu offers the three with the likeliest first (food words → Restaurants,
   things to do → Activities, else Movies; Enter picks it). Movies go to `/browse?q=`; places to `/restaurants?q=` or

@@ -108,7 +108,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
                 key={c}
                 href={href({ channel: c })}
                 aria-current={c === channel ? "page" : undefined}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${c === channel ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
+                className={`inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-sm ${c === channel ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
               >
                 {c === "ott" ? "OTT" : "Theatres"}
               </Link>
@@ -120,7 +120,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
                 key={w}
                 href={href({ when: w })}
                 aria-current={w === when ? "page" : undefined}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${w === when ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
+                className={`inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-sm ${w === when ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
               >
                 {w === "now" ? "Recent" : "Coming soon"}
               </Link>
@@ -130,7 +130,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
           <nav aria-label="Language" className="flex shrink-0 gap-1">
             <Link
               href={href({ language: null })}
-              className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs ${!language ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
+              className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] ${!language ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
             >
               All languages
             </Link>
@@ -138,7 +138,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
               <Link
                 key={l}
                 href={href({ language: l })}
-                className={`whitespace-nowrap rounded-full border px-3 py-1 text-xs ${language === l ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
+                className={`inline-flex h-9 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] ${language === l ? "border-accent text-fg" : "border-border text-muted hover:text-fg"}`}
               >
                 {languageName(l)}
               </Link>

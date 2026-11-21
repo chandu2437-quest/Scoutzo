@@ -61,7 +61,7 @@ export function ExperienceCard({
       )}
       <div className="flex flex-1 flex-col gap-2 p-4">
         <h3 className="font-semibold leading-snug group-hover:text-accent">{experience.title}</h3>
-        <p className="text-sm text-muted">{experience.summary}</p>
+        <p className="text-base text-muted">{experience.summary}</p>
         {reasons.length > 0 && (
           <ul className="space-y-1 text-xs" aria-label="Why it matches">
             {reasons.slice(0, 2).map((r) => (

@@ -23,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
-          {/* One row: logo, Movies / Restaurants / Activities, location + search, menu. The movie filters live on /movies. */}
+          {/* One row: logo, Movies / Restaurants / Activities / My plans, location + search, menu. The movie filters live on /movies. */}
           <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">
             <Link href="/" className="flex h-14 shrink-0 items-center gap-2 font-semibold tracking-tight" aria-label="Scoutzo home">
               <LogoMark className="size-7 text-accent" />
@@ -39,6 +39,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
               <Link href="/activities" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:inline-block">
                 Activities
+              </Link>
+              {/* Shown where there's room; always in the ☰ menu. */}
+              <Link href="/plans" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg lg:inline-block">
+                My plans
               </Link>
             </nav>
             <div className="flex min-w-0 flex-1 items-center gap-2 md:ml-auto md:flex-none">
