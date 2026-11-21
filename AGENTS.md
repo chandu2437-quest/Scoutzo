@@ -185,7 +185,18 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   visible filter row, 4-column grid, collections (each one typed search). My plans: tabs Upcoming / Drafts / Past / Saved;
   a plan shows the gap between steps, Directions (map search), and a sticky summary with Add to calendar (.ics); Share and
   Reminders are marked "soon". Not built (need data or Sprint 4): theatre comparison and movie-first experience pages,
-  maps, events, Free/Indoor/Outdoor filters, plan sharing and reminders. **Section states:** each places section shows "couldn't be loaded"
+  maps, events, Free/Indoor/Outdoor filters, plan sharing and reminders. **Where to watch** (phase 2c): Availability is fed by TMDB's watch providers (powered by JustWatch; credit it) through
+  Ingestion's `IWatchProviderFeed` and Catalog's `GetExternalIdAsync`. With a database, `availability.Offers` keeps each
+  title × country × provider × access type with first observed / last verified / removed, and `availability.Checks` the last
+  fetch: a title is re-fetched at most every 24 h when its page asks. Offers already there at the first check have no start
+  date (never shown as "new"); later arrivals get "first seen" dates and feed `/new-and-leaving`. Departures aren't
+  announced, so "Leaving" is always empty. Without a database offers are shown live, without history. No sample data.
+  Title pages: an ⓘ next to the rating opens the details (release, language, runtime, status, tagline, budget, box office,
+  US/IN age ratings, IMDb/TMDB links); the viewer's age rating shows as a chip; key crew sit under the synopsis; "Where to
+  watch" shows provider logo icons per Stream / Free / With ads / Rent / Buy (no prices: the free feed has none); a Release &
+  streaming timeline merges TMDB release dates with services; "Top billed cast" (photos link to TMDB). Cast (15), key crew,
+  budget, revenue and age ratings come from the TMDB import (`credits`, `content_ratings`) into the item's attributes JSON;
+  existing titles need a re-import to get them. **Section states:** each places section shows "couldn't be loaded"
   with Retry (`LoadError`; Retry is a fresh request, never the cached failure); "no location" asks for one instead. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
   "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer
   why as its tooltip. Filters take one line: places pages share `PlaceToolbar` (area · Near me · a Filters menu, then one

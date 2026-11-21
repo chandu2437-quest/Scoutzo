@@ -49,11 +49,17 @@ internal sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options)
 
     /// <returns>The movie, or null when TMDB has no movie with that id.</returns>
     public Task<TmdbMovie?> GetMovieAsync(int id, CancellationToken cancellationToken) =>
-        GetOrNullAsync<TmdbMovie>($"movie/{id}?append_to_response=external_ids,release_dates&language={Language}", cancellationToken);
+        GetOrNullAsync<TmdbMovie>($"movie/{id}?append_to_response=external_ids,release_dates,credits&language={Language}", cancellationToken);
 
     /// <returns>The series, or null when TMDB has no TV show with that id.</returns>
     public Task<TmdbTv?> GetTvAsync(int id, CancellationToken cancellationToken) =>
-        GetOrNullAsync<TmdbTv>($"tv/{id}?append_to_response=external_ids&language={Language}", cancellationToken);
+        GetOrNullAsync<TmdbTv>($"tv/{id}?append_to_response=external_ids,credits,content_ratings&language={Language}", cancellationToken);
+
+    /// <returns>Where the title streams, per country (TMDB, powered by JustWatch), or null when TMDB doesn't know it.</returns>
+    public Task<TmdbWatchProviders?> GetWatchProvidersAsync(bool tv, int id, CancellationToken cancellationToken) =>
+        GetOrNullAsync<TmdbWatchProviders>($"{(tv ? "tv" : "movie")}/{id}/watch/providers", cancellationToken);
+
+    public bool IsConfigured => options.Value.IsConfigured;
 
     /// <summary>One page of <c>discover/movie</c> or <c>discover/tv</c>, most popular first.</summary>
     public async Task<TmdbDiscoverPage> DiscoverAsync(

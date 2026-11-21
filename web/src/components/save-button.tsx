@@ -8,7 +8,7 @@ import type { CollectionMembership } from "@/lib/api/session";
 import { BookmarkIcon, ChevronDown } from "./icons";
 import { useDismiss } from "./use-dismiss";
 
-const primaryClass = "inline-flex h-10 items-center gap-2 px-4 text-sm font-semibold transition disabled:opacity-60";
+const primaryClass = "inline-flex h-8 items-center gap-1.5 px-3 text-[13px] font-semibold transition disabled:opacity-60";
 
 /**
  * "Save" for a title or an experience: one click saves to the Watchlist; the menu saves to other collections or a new one.
@@ -79,7 +79,7 @@ function SignedInSaveButton({ item, returnTo, initial }: { item: SavedRef; retur
           aria-expanded={open}
           aria-controls={menuId}
           onClick={() => setOpen((o) => !o)}
-          className={`grid h-10 w-9 place-items-center border-l ${saved ? "border-accent-fg/20 hover:opacity-90" : "border-border hover:bg-surface"}`}
+          className={`grid h-8 w-7 place-items-center border-l ${saved ? "border-accent-fg/20 hover:opacity-90" : "border-border hover:bg-surface"}`}
         >
           <ChevronDown className="size-4" />
         </button>

@@ -50,7 +50,8 @@ internal static class AvailabilityDtoMappings
         x.LeavingOn,
         x.LeavingKind,
         x.Source,
-        x.LastVerifiedAt);
+        x.LastVerifiedAt,
+        x.LogoPath);
 
     public static Offer ToModel(this OfferDto x) => new(
         x.ProviderId,
@@ -65,7 +66,8 @@ internal static class AvailabilityDtoMappings
         x.LeavingOn,
         x.LeavingKind,
         x.Source,
-        x.LastVerifiedAt);
+        x.LastVerifiedAt,
+        x.LogoPath);
 
     public static ProviderDto ToDto(this ProviderItem x) => new(
         x.Id,

@@ -28,6 +28,19 @@ internal static class TmdbMapper
         var attributes = new JsonObject();
         AddIfPresent(attributes, "status", movie.Status is null ? null : Slugify(movie.Status));
         AddIfPresent(attributes, "tagline", movie.Tagline);
+        if (movie.Budget is > 0)
+        {
+            attributes["budget"] = movie.Budget;
+        }
+
+        if (movie.Revenue is > 0)
+        {
+            attributes["revenue"] = movie.Revenue;
+        }
+
+        AddPeople(attributes, movie.Credits, []);
+        AddRatings(attributes, (movie.ReleaseDates?.Results ?? [])
+            .Select(c => (c.Country, Rating: c.ReleaseDates.Where(r => r.Type is 2 or 3).Select(r => r.Certification).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r)))));
 
         return new ImportedCatalogItem(
             Source,
@@ -68,6 +81,8 @@ internal static class TmdbMapper
 
         AddIfPresent(attributes, "status", tv.Status is null ? null : SeriesStatus(tv.Status));
         AddIfPresent(attributes, "tagline", tv.Tagline);
+        AddPeople(attributes, tv.Credits, [.. (tv.CreatedBy ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name)).Select(c => (c.Id, c.Name!, "Creator"))]);
+        AddRatings(attributes, (tv.ContentRatings?.Results ?? []).Select(r => (r.Country, r.Rating)));
 
         return new ImportedCatalogItem(
             Source,
@@ -167,6 +182,59 @@ internal static class TmdbMapper
         DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>How many cast members are kept (billing order), and which crew jobs.</summary>
+    internal const int CastLimit = 15;
+
+    private static readonly string[] CrewJobs = ["Director", "Screenplay", "Writer", "Story", "Novel", "Original Music Composer"];
+
+    /// <summary>
+    /// Top-billed cast (<c>cast</c>: id, name, character, profilePath) and key crew (<c>crew</c>: id, name, job), as TMDB
+    /// reports them. Profile photos are TMDB image paths (never stored files).
+    /// </summary>
+    private static void AddPeople(JsonObject attributes, TmdbCredits? credits, IReadOnlyList<(int Id, string Name, string Job)> creators)
+    {
+        var cast = (credits?.Cast ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name)).OrderBy(c => c.Order).Take(CastLimit).ToList();
+        if (cast.Count > 0)
+        {
+            attributes["cast"] = new JsonArray([.. cast.Select(c => (JsonNode)new JsonObject
+            {
+                ["id"] = c.Id,
+                ["name"] = c.Name!.Trim(),
+                ["character"] = NullIfBlank(c.Character),
+                ["profilePath"] = NullIfBlank(c.ProfilePath),
+            })]);
+        }
+
+        var crew = creators
+            .Concat((credits?.Crew ?? []).Where(c => !string.IsNullOrWhiteSpace(c.Name) && CrewJobs.Contains(c.Job)).Select(c => (c.Id, c.Name!.Trim(), c.Job!)))
+            .GroupBy(c => c.Item1)
+            .Select(g => (g.Key, g.First().Item2, string.Join(", ", g.Select(x => x.Item3).Distinct())))
+            .Take(8)
+            .ToList();
+        if (crew.Count > 0)
+        {
+            attributes["crew"] = new JsonArray([.. crew.Select(c => (JsonNode)new JsonObject { ["id"] = c.Item1, ["name"] = c.Item2, ["job"] = c.Item3 })]);
+        }
+    }
+
+    /// <summary>The age rating per country (e.g. {"US":"PG-13","IN":"UA"}), where the source has one.</summary>
+    private static void AddRatings(JsonObject attributes, IEnumerable<(string Country, string? Rating)> ratings)
+    {
+        var known = new JsonObject();
+        foreach (var (country, rating) in ratings)
+        {
+            if (!string.IsNullOrWhiteSpace(rating) && country.Length == 2 && !known.ContainsKey(country.ToUpperInvariant()))
+            {
+                known[country.ToUpperInvariant()] = rating.Trim();
+            }
+        }
+
+        if (known.Count > 0)
+        {
+            attributes["ratings"] = known;
+        }
+    }
 
     private static void AddIfPresent(JsonObject attributes, string name, string? value)
     {

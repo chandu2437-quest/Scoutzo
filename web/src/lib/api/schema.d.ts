@@ -1264,6 +1264,7 @@ export interface components {
             source: string;
             /** Format: date-time */
             lastVerifiedAt: string;
+            logoPath?: null | string;
         };
         PagedResultOfAvailabilityChange: {
             items: components["schemas"]["AvailabilityChange"][];

@@ -75,7 +75,11 @@ async function Changes({ searchParams }: Pick<PageProps<"/new-and-leaving">, "se
       </div>
 
       {data.items.length === 0 ? (
-        <p className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted">Nothing here for {market.name} right now.</p>
+        <p className="rounded-xl border border-border bg-surface p-10 text-center text-sm text-muted">
+          {type === "leaving"
+            ? `Leaving dates aren't announced in our streaming data for ${market.name}, so we don't guess them.`
+            : `No new arrivals noticed in ${market.name} in the last 30 days. We notice a title arriving on a service when we check it (at most daily).`}
+        </p>
       ) : (
         <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
           {data.items.map((c) => (

@@ -10,7 +10,7 @@ import { useDismiss } from "./use-dismiss";
 
 type PlanOption = { id: string; title: string; status: string; startDate: string | null; endDate: string | null };
 
-const buttonClass = "inline-flex h-10 items-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold transition hover:border-accent disabled:opacity-60";
+const buttonClass = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[13px] font-semibold transition hover:border-accent disabled:opacity-60";
 
 /**
  * "Add to plan" for an idea or a title: pick one of the viewer's draft/upcoming plans, or start a new one

@@ -227,6 +227,9 @@ internal sealed class SampleCatalogRepository : ICatalogRepository
     public Task<Guid?> FindIdByExternalIdAsync(string source, string value, CancellationToken cancellationToken) =>
         Task.FromResult(Items.FirstOrDefault(i => i.Details.ExternalIds.TryGetValue(source, out var v) && v == value)?.Details.Id);
 
+    public Task<string?> GetExternalIdAsync(Guid itemId, string source, CancellationToken cancellationToken) =>
+        Task.FromResult(ItemsById.TryGetValue(itemId, out var item) && item.Details.ExternalIds.TryGetValue(source, out var v) ? v : null);
+
     public Task<CatalogImportResult> UpsertFromProviderAsync(ImportedCatalogItem item, string externalKey, DateTimeOffset now, CancellationToken cancellationToken) =>
         throw new InvalidOperationException("Importing titles needs a database (ConnectionStrings:Scoutzo).");
 
