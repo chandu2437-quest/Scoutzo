@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Http;
-using Scoutzo.Modules.Experiences.Application;
+using Scoutzo.Modules.Experiences.BusinessObjects;
+using Scoutzo.Modules.Experiences.Managers;
 using Scoutzo.Modules.Experiences.Contracts;
 using Scoutzo.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -38,7 +39,7 @@ internal static class ExperiencesEndpoints
     }
 
     private static async Task<Results<Ok<PagedResult<ExperienceSummary>>, ValidationProblem>> List(
-        ExperiencesService experiences,
+        ExperiencesManager experiences,
         CancellationToken cancellationToken,
         string? occasion = null,
         string? category = null,
@@ -93,7 +94,7 @@ internal static class ExperiencesEndpoints
     }
 
     private static async Task<Results<Ok<ExperienceDetails>, NotFound>> Get(
-        Guid id, ExperiencesService experiences, CancellationToken cancellationToken) =>
+        Guid id, ExperiencesManager experiences, CancellationToken cancellationToken) =>
         await experiences.GetAsync(id, cancellationToken) is { } details ? TypedResults.Ok(details) : TypedResults.NotFound();
 
     private static string? Code(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();

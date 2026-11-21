@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Modules;
-using Scoutzo.Modules.Discovery.Application;
+using Scoutzo.Modules.Discovery.BusinessObjects;
+using Scoutzo.Modules.Discovery.Managers;
 using Scoutzo.Modules.Discovery.Endpoints;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -16,9 +17,10 @@ public sealed class DiscoveryModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton(TimeProvider.System);
-        services.AddScoped<RecommendationService>();
-        services.AddScoped<NearbyPlacesService>();
-        services.AddScoped<EveningPlanner>();
+        // Managers (no repositories or external services of its own: Discovery works through other modules' contracts)
+        services.AddScoped<RecommendationManager>();
+        services.AddScoped<NearbyPlacesManager>();
+        services.AddScoped<EveningPlanManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

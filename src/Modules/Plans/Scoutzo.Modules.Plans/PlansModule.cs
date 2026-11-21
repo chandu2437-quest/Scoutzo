@@ -1,8 +1,8 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
-using Scoutzo.Modules.Plans.Application;
 using Scoutzo.Modules.Plans.Endpoints;
-using Scoutzo.Modules.Plans.Infrastructure;
+using Scoutzo.Modules.Plans.Managers;
+using Scoutzo.Modules.Plans.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,8 +19,13 @@ public sealed class PlansModule : IModule
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<PlansDbContext>(PlansDbContext.Schema);
+
+        // Repositories
+        services.AddScoped<IPlansRepository, PlansRepository>();
+
+        // Managers
         services.AddOptions<Limits>().Bind(configuration.GetSection("Plans:Limits"));
-        services.AddScoped<PlansService>();
+        services.AddScoped<PlansManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

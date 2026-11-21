@@ -18,7 +18,7 @@ src/
 └── Modules/
     └── <Name>/
         ├── Scoutzo.Modules.<Name>.Contracts   public: interfaces, DTOs, integration events
-        └── Scoutzo.Modules.<Name>             private: Domain/ Application/ Infrastructure/ Endpoints/
+        └── Scoutzo.Modules.<Name>             private: Endpoints/ Managers/ BusinessObjects/ DataObjects/ Repositories/ ExternalServices/ (docs/architecture.md)
 tests/
 └── Scoutzo.ArchitectureTests     fails the build if a module reaches into another module's internals
 ```

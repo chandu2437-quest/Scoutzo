@@ -1,9 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Scoutzo.Modules.Discovery.Application;
+using Scoutzo.Modules.Discovery.BusinessObjects;
+using Scoutzo.Modules.Discovery.Managers;
 using Scoutzo.Modules.Ingestion.Contracts;
-using Scoutzo.Modules.Ingestion.Infrastructure.Places.Google;
+using Scoutzo.Modules.Ingestion.ExternalServices.GooglePlaces;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -74,7 +75,7 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
     public async Task Google_request_sends_the_key_field_mask_and_city_or_location_bias()
     {
         var handler = new RecordingHandler(GoogleResponse);
-        var provider = new GooglePlacesProvider(
+        var provider = new GooglePlacesClient(
             new HttpClient(handler) { BaseAddress = new Uri("https://places.googleapis.com/v1/") },
             Options.Create(new GooglePlacesOptions { ApiKey = "test-key" }),
             TimeProvider.System);
@@ -124,7 +125,7 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
               "reviews": [ { "rating": 5, "text": { "text": "Lovely view." }, "authorAttribution": { "displayName": "C. Reviewer" } } ]
             }
             """);
-        var provider = new GooglePlacesProvider(
+        var provider = new GooglePlacesClient(
             new HttpClient(handler) { BaseAddress = new Uri("https://places.googleapis.com/v1/") },
             Options.Create(new GooglePlacesOptions { ApiKey = "test-key" }),
             TimeProvider.System);
@@ -156,7 +157,7 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
     public async Task Google_photos_resolve_to_a_short_lived_url_without_exposing_the_key()
     {
         var handler = new RecordingHandler("""{ "name": "places/ChIJabc/photos/AbC_1", "photoUri": "https://lh3.googleusercontent.com/p/xyz" }""");
-        var provider = new GooglePlacesProvider(
+        var provider = new GooglePlacesClient(
             new HttpClient(handler) { BaseAddress = new Uri("https://places.googleapis.com/v1/") },
             Options.Create(new GooglePlacesOptions { ApiKey = "test-key" }),
             TimeProvider.System);
@@ -175,7 +176,7 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
     public void Distance_is_great_circle_metres()
     {
         // Charminar to Hyderabad's Golconda Fort is about 8.6 km.
-        Assert.InRange(NearbyPlacesService.DistanceMeters(17.3616, 78.4747, 17.3833, 78.4011), 8_000, 8_800);
+        Assert.InRange(NearbyPlacesManager.DistanceMeters(17.3616, 78.4747, 17.3833, 78.4011), 8_000, 8_800);
     }
 
     [Fact]
@@ -325,9 +326,9 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
         var near = a with { ExternalId = "b", Latitude = 17.405 };  // ~550 m
         var far = a with { ExternalId = "c", Latitude = 17.450 };   // ~5.5 km
 
-        Assert.Equal("walk", EveningPlanner.Travel(a, near).Mode);
-        Assert.InRange(EveningPlanner.Travel(a, near).Minutes, 7, 9);
-        var drive = EveningPlanner.Travel(a, far);
+        Assert.Equal("walk", EveningPlanManager.Travel(a, near).Mode);
+        Assert.InRange(EveningPlanManager.Travel(a, near).Minutes, 7, 9);
+        var drive = EveningPlanManager.Travel(a, far);
         Assert.Equal("drive", drive.Mode);
         Assert.InRange(drive.Minutes, 25, 28); // ~16 min at city speed + 10 min buffer
     }
@@ -375,9 +376,8 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
 
         public PlaceQuery? Last => Queries.LastOrDefault();
 
-        public bool IsConfigured => true;
-
-        public string? ProviderName => "Fake Maps";
+        public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new PlacesProviderStatus(true, "Fake Maps"));
 
         public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken)
         {

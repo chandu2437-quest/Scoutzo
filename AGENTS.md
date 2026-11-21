@@ -78,7 +78,7 @@ src/
 │   └── Scoutzo.Api               wires modules together. NO business logic here.
 └── Modules/<Name>/
     ├── Scoutzo.Modules.<Name>.Contracts   PUBLIC: interfaces, DTOs, integration events for other modules
-    └── Scoutzo.Modules.<Name>             PRIVATE: Domain/ Application/ Infrastructure/ Endpoints/
+    └── Scoutzo.Modules.<Name>             PRIVATE: Endpoints/ Managers/ BusinessObjects/ DataObjects/ Repositories/ ExternalServices/
 tests/
 ├── Scoutzo.ArchitectureTests     enforces the rules below
 └── Scoutzo.Api.Tests             WebApplicationFactory integration tests, one per endpoint
@@ -115,6 +115,12 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
 5. A module owns its tables (its own schema). It never queries another module's tables.
 6. Cross-module communication: call an interface from the other module's Contracts (queries/commands),
    or publish/handle an `IIntegrationEvent` declared in the publisher's Contracts.
+7. **Layers inside a module** (`docs/architecture.md`, enforced by `LayerTests`): Endpoints (HTTP only) → Managers (business
+   logic) → Repositories (the only database code; return business objects) / ExternalServices (outside APIs). BusinessObjects
+   are shared records; DataObjects (EF rows) never leave Repositories. Contract implementations are managers. One exception:
+   Users managers use ASP.NET Identity's `ScoutzoUser` (Identity is the account store).
+8. **Contracts are remote-ready** (`ContractTests`): async methods only, no properties, records/enums/constants for data,
+   so any module can later become its own service behind the same interface.
 
 ### Frontend (`web/`)
 
@@ -144,7 +150,7 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   release dates, not a per-service ranking) and one "In theatres" row. All other movie content, and the Genre/Language/Type/Year filter menus (`CategoryMenus`), live on `/movies`; the header has only logo, Movies, location, search and the ☰ menu.
   `/releases?channel=ott|theatrical` shows one channel per page. Anything reading the clock awaits `connection()` first.
 - **Nearby places** (idea pages): Google Places API (New) Text Search through `IPlacesProvider` (Ingestion,
-  `Infrastructure/Places/Google`), called by `POST /api/discovery/places` (Discovery; rate limited `RateLimitPolicies.Places`).
+  `ExternalServices/GooglePlaces`, answered to other modules by `Managers/PlacesManager`), called by `POST /api/discovery/places` (Discovery; rate limited `RateLimitPolicies.Places`).
   Each idea has an editorial `PlaceSearch` phrase (Experiences seed); at-home/far-away ideas have none. Key: user-secrets
   `GooglePlaces:ApiKey`; without it the adapter returns nothing and the UI says so. The viewer's position is sent only per
   request (POST body, never URLs/logs), rounded to 3 decimals, never stored. Show only provider-reported facts (no invented
@@ -238,7 +244,7 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   (`withPreferredLanguages` / `withPreferredGenres`; only codes reach the cached queries, never the user). Cuisines (the
   list lives in the Experiences vocabulary, with a search term each) narrow restaurant searches on idea pages: see Nearby places.
 - **Email** (transactional only, never marketing): `IEmailSender` in Notifications.Contracts; Notifications renders Scoutzo's
-  layout (`EmailTemplate`, all caller text HTML-encoded) and sends through ZeptoMail (`Infrastructure/Email`, global data
+  layout (`EmailTemplate`, all caller text HTML-encoded) and sends through ZeptoMail (`ExternalServices/ZeptoMail`, global data
   centre `api.zeptomail.com`, from `noreply@scoutzo.app`, open/click tracking off, no automatic retries). Key: user-secrets /
   Key Vault `ZeptoMail:ApiKey`; without it (or with the `not-configured` placeholder) emails are logged as skipped. Logs never
   contain recipient addresses or links (they carry one-time tokens). Account emails live in Users (`AccountEmails`):
@@ -266,7 +272,7 @@ dotnet run --project src/Host/Scoutzo.Api      # http://localhost:5080/health, /
 scripts/dev-setup.sh                 # once: .env SA password + user-secrets (connection string, admin key)
 docker compose up -d                 # SQL Server 2025 on localhost:1433; the API applies migrations on startup
 scripts/import-starter-catalog.sh    # popular te/hi/ta/ml/ko/en titles from TMDB (needs Tmdb:ReadAccessToken)
-dotnet ef migrations add <Name> -p src/Modules/Catalog/Scoutzo.Modules.Catalog -s src/Host/Scoutzo.Api -o Infrastructure/Migrations
+dotnet ef migrations add <Name> -p src/Modules/Catalog/Scoutzo.Modules.Catalog -s src/Host/Scoutzo.Api -o Repositories/Migrations
 
 cd web
 npm install
@@ -283,14 +289,14 @@ so the API shape can be reviewed in OpenAPI and the frontend can be built agains
 ### How to structure stubs, so layer 3 only swaps implementations
 
 Per module:
-- `Application/I<Module>Service.cs` defines the operations the endpoints need (internal to the module).
-- `Application/Stub<Module>Service.cs` returns realistic, deterministic in-memory sample data
+- `Repositories/I<Module>Repository.cs` defines the data operations; `Managers/<Module>Manager.cs` the operations the endpoints need.
+- `Repositories/Sample<Module>Repository.cs` returns realistic, deterministic in-memory sample data
   (use a few real-looking titles: e.g. a Telugu thriller, a Korean drama, a Hollywood movie).
 - `Endpoints/<Module>Endpoints.cs` holds minimal API route groups (`MapGroup("/api/<name>")`, `.WithTags(...)`, `.WithName(...)`)
   and calls the service only.
-- HTTP request/response records go in the module (`Endpoints/` or `Application/`). Types other modules need go in `.Contracts`.
+- HTTP request/response records go in `BusinessObjects/` (or `Endpoints/` when only the endpoint uses them). Types other modules need go in `.Contracts`.
 - Register the stub in `<Module>Module.RegisterServices`, then call the endpoints from `MapEndpoints`.
-- In layer 3, replace `Stub<Module>Service` with the real implementation. The endpoints don't change.
+- In layer 3, add the database repository next to the sample one. The manager and endpoints don't change.
 
 ### Common conventions
 

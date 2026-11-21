@@ -1,4 +1,4 @@
-using Scoutzo.Modules.Ingestion.Infrastructure.Tmdb;
+using Scoutzo.Modules.Ingestion.ExternalServices.Tmdb;
 
 namespace Scoutzo.Api.Tests;
 

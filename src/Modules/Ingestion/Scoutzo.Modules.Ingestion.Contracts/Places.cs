@@ -99,16 +99,16 @@ public sealed record PlaceExtras(
     string? NextOpensAt,
     string? NextClosesAt);
 
+/// <summary>Whether a places provider is configured, and its display name for attribution (e.g. "Google Maps").</summary>
+public sealed record PlacesProviderStatus(bool IsConfigured, string? ProviderName);
+
 /// <summary>
-/// Adapter for a licensed places provider (plan v3 §6). Without configuration the registered implementation reports
-/// <see cref="IsConfigured"/> = false and returns nothing, so the UI says so instead of showing invented venues.
+/// Places from a licensed provider (plan v3 §6). Without configuration <see cref="GetStatusAsync"/> reports
+/// IsConfigured = false and nothing is returned, so the UI says so instead of showing invented venues.
 /// </summary>
 public interface IPlacesProvider
 {
-    bool IsConfigured { get; }
-
-    /// <summary>The provider's display name for attribution, e.g. "Google Maps"; null when none is configured.</summary>
-    string? ProviderName { get; }
+    Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken);
 

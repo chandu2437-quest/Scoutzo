@@ -1,6 +1,7 @@
 using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Markets;
-using Scoutzo.Modules.Availability.Application;
+using Scoutzo.Modules.Availability.BusinessObjects;
+using Scoutzo.Modules.Availability.Managers;
 using Scoutzo.Modules.Availability.Contracts;
 using Scoutzo.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -35,7 +36,7 @@ internal static class AvailabilityEndpoints
     }
 
     private static async Task<Results<Ok<ItemAvailability>, NotFound, ValidationProblem>> GetItemAvailability(
-        Guid itemId, string? country, IMarkets markets, IAvailabilityService availability, CancellationToken cancellationToken)
+        Guid itemId, string? country, IMarkets markets, AvailabilityManager availability, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var market = markets.ValidateCountry(country, errors);
@@ -50,7 +51,7 @@ internal static class AvailabilityEndpoints
     }
 
     private static async Task<Results<Ok<IReadOnlyList<ProviderDto>>, ValidationProblem>> GetProviders(
-        string? country, IMarkets markets, IAvailabilityService availability, CancellationToken cancellationToken)
+        string? country, IMarkets markets, AvailabilityManager availability, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var market = markets.ValidateCountry(country, errors);
@@ -64,7 +65,7 @@ internal static class AvailabilityEndpoints
 
     private static async Task<Results<Ok<PagedResult<AvailabilityChange>>, ValidationProblem>> GetChanges(
         IMarkets markets,
-        IAvailabilityService availability,
+        AvailabilityManager availability,
         CancellationToken cancellationToken,
         string? country = null,
         DateOnly? since = null,

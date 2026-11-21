@@ -1,9 +1,9 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
-using Scoutzo.Modules.Catalog.Application;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Catalog.Endpoints;
-using Scoutzo.Modules.Catalog.Infrastructure;
+using Scoutzo.Modules.Catalog.Managers;
+using Scoutzo.Modules.Catalog.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,17 +22,18 @@ public sealed class CatalogModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<CatalogDbContext>(CatalogDbContext.Schema);
 
-        // The endpoints use the database when ConnectionStrings:Scoutzo is set, and the in-memory
-        // sample data otherwise (so the API and its tests run without SQL Server).
-        services.AddSingleton<StubCatalogService>();
-        services.AddScoped<EfCatalogService>();
-        services.AddScoped<ICatalogService>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
-            ? sp.GetRequiredService<EfCatalogService>()
-            : sp.GetRequiredService<StubCatalogService>());
+        // Repositories: SQL Server when ConnectionStrings:Scoutzo is set, otherwise in-memory sample titles
+        // (so the API and its tests run without SQL Server; importing needs the database).
+        services.AddSingleton<SampleCatalogRepository>();
+        services.AddScoped<CatalogRepository>();
+        services.AddScoped<ICatalogRepository>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+            ? sp.GetRequiredService<CatalogRepository>()
+            : sp.GetRequiredService<SampleCatalogRepository>());
 
-        // Public contracts for other modules. These always need the database.
-        services.AddScoped<ICatalogImporter, CatalogImporter>();
-        services.AddScoped<ICatalogQueries, CatalogQueries>();
+        // Managers (the public lookup and import contracts are answered by the manager)
+        services.AddScoped<CatalogManager>();
+        services.AddScoped<ICatalogQueries>(sp => sp.GetRequiredService<CatalogManager>());
+        services.AddScoped<ICatalogImporter>(sp => sp.GetRequiredService<CatalogManager>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

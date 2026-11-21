@@ -1,8 +1,8 @@
 using System.Net;
 using System.Text.Json;
-using Scoutzo.Modules.Notifications.Application;
 using Scoutzo.Modules.Notifications.Contracts;
-using Scoutzo.Modules.Notifications.Infrastructure.Email;
+using Scoutzo.Modules.Notifications.ExternalServices.ZeptoMail;
+using Scoutzo.Modules.Notifications.Managers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -82,12 +82,14 @@ public class EmailTests
         Assert.Contains("This link works for 3 days.", EmailTemplate.Text(Message));
     }
 
-    private static ZeptoMailEmailSender CreateSender(RecordingHandler handler, string apiKey) =>
-        new(
-            new HttpClient(handler) { BaseAddress = new Uri("https://api.zeptomail.com/") },
-            Options.Create(new ZeptoMailOptions { ApiKey = apiKey }),
-            Options.Create(new EmailOptions()),
-            NullLogger<ZeptoMailEmailSender>.Instance);
+    /// <summary>The email manager (layout, sender) wired to the real ZeptoMail client over a recording handler.</summary>
+    private static IEmailSender CreateSender(RecordingHandler handler, string apiKey) =>
+        new EmailManager(
+            new ZeptoMailClient(
+                new HttpClient(handler) { BaseAddress = new Uri("https://api.zeptomail.com/") },
+                Options.Create(new ZeptoMailOptions { ApiKey = apiKey }),
+                NullLogger<ZeptoMailClient>.Instance),
+            Options.Create(new EmailOptions()));
 
     private sealed class RecordingHandler(HttpStatusCode status) : HttpMessageHandler
     {

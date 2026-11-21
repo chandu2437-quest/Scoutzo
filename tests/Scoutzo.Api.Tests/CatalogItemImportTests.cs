@@ -1,5 +1,5 @@
 using Scoutzo.Modules.Catalog.Contracts;
-using Scoutzo.Modules.Catalog.Domain;
+using Scoutzo.Modules.Catalog.DataObjects;
 
 namespace Scoutzo.Api.Tests;
 

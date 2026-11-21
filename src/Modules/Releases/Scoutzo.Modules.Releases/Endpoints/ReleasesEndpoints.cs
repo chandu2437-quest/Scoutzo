@@ -1,6 +1,7 @@
 using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Markets;
-using Scoutzo.Modules.Releases.Application;
+using Scoutzo.Modules.Releases.BusinessObjects;
+using Scoutzo.Modules.Releases.Managers;
 using Scoutzo.Modules.Releases.Contracts;
 using Scoutzo.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -35,7 +36,7 @@ internal static class ReleasesEndpoints
 
     private static async Task<Results<Ok<PagedResult<ReleaseCalendarEntry>>, ValidationProblem>> GetCalendar(
         IMarkets markets,
-        IReleasesService releases,
+        ReleasesManager releases,
         TimeProvider time,
         CancellationToken cancellationToken,
         string? country = null,
@@ -80,7 +81,7 @@ internal static class ReleasesEndpoints
     }
 
     private static async Task<Results<Ok<ItemReleases>, ValidationProblem>> GetItemReleases(
-        Guid itemId, string? country, IMarkets markets, IReleasesService releases, CancellationToken cancellationToken)
+        Guid itemId, string? country, IMarkets markets, ReleasesManager releases, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var market = markets.ValidateCountry(country, errors);

@@ -1,10 +1,11 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
-using Scoutzo.Modules.Users.Application;
 using Scoutzo.Modules.Users.Contracts;
-using Scoutzo.Modules.Users.Domain;
+using Scoutzo.Modules.Users.DataObjects;
 using Scoutzo.Modules.Users.Endpoints;
-using Scoutzo.Modules.Users.Infrastructure;
+using Scoutzo.Modules.Users.Managers;
+using Scoutzo.Modules.Users.Managers.Identity;
+using Scoutzo.Modules.Users.Repositories;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -76,8 +77,18 @@ public sealed class UsersModule : IModule
 
         services.AddMemoryCache();
         services.AddOptions<AppLinkOptions>().Bind(configuration.GetSection(AppLinkOptions.Section));
+        // Repositories: preferences in SQL Server when a database is configured (signing in needs one anyway).
+        services.AddSingleton<EmptyPreferencesRepository>();
+        services.AddScoped<PreferencesRepository>();
+        services.AddScoped<IPreferencesRepository>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+            ? sp.GetRequiredService<PreferencesRepository>()
+            : sp.GetRequiredService<EmptyPreferencesRepository>());
+
+        // Managers (Identity's UserManager/SignInManager are the account store; see AccountManager)
         services.AddScoped<AccountEmails>();
-        services.AddScoped<IUserPreferencesQueries, UserPreferencesQueries>();
+        services.AddScoped<AccountManager>();
+        services.AddScoped<PreferencesManager>();
+        services.AddScoped<IUserPreferencesQueries>(sp => sp.GetRequiredService<PreferencesManager>());
 
         services.ConfigureApplicationCookie(cookie =>
         {

@@ -97,5 +97,6 @@ public interface IExperienceQueries
     /// </summary>
     Task<IReadOnlyList<ExperienceSummary>> GetCandidatesAsync(string? occasion, string? country, CancellationToken cancellationToken);
 
-    ExperienceVocabulary GetVocabulary();
+    /// <summary>The occasion, category, good-for and cuisine codes, with display names.</summary>
+    Task<ExperienceVocabulary> GetVocabularyAsync(CancellationToken cancellationToken);
 }

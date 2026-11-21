@@ -15,8 +15,9 @@ MOD="Scoutzo.Modules.$NAME"
 CON="$MOD.Contracts"
 [[ -e "$DIR" ]] && { echo "Module $NAME already exists at $DIR" >&2; exit 1; }
 
-mkdir -p "$DIR/$CON" "$DIR/$MOD"/{Domain,Application,Infrastructure,Endpoints}
-touch "$DIR/$MOD"/{Domain,Application,Infrastructure,Endpoints}/.gitkeep
+# The layers every module uses (docs/architecture.md; enforced by tests/Scoutzo.ArchitectureTests/LayerTests.cs).
+mkdir -p "$DIR/$CON" "$DIR/$MOD"/{Endpoints,Managers,BusinessObjects,DataObjects,Repositories,ExternalServices}
+touch "$DIR/$MOD"/{Endpoints,Managers,BusinessObjects,DataObjects,Repositories,ExternalServices}/.gitkeep
 
 cat > "$DIR/$CON/$CON.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">
@@ -33,6 +34,8 @@ cat > "$DIR/$CON/README.md" <<MD
 
 Public contracts of the **$NAME** module. Put here only what other modules need:
 query/command interfaces, DTOs and integration events. No EF Core, no ASP.NET, no implementation.
+Keep them remote-ready: async methods only (no properties), records/enums for data (tests/Scoutzo.ArchitectureTests/ContractTests.cs).
+Implement them in the module's Managers.
 MD
 
 cat > "$DIR/$MOD/$MOD.csproj" <<XML

@@ -1,4 +1,5 @@
-using Scoutzo.Modules.Discovery.Application;
+using Scoutzo.Modules.Discovery.BusinessObjects;
+using Scoutzo.Modules.Discovery.Managers;
 using Scoutzo.Modules.Experiences.Contracts;
 
 namespace Scoutzo.Api.Tests;

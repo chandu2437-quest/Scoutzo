@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Http;
-using Scoutzo.Modules.Catalog.Application;
+using Scoutzo.Modules.Catalog.BusinessObjects;
+using Scoutzo.Modules.Catalog.Managers;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.SharedKernel;
 using Microsoft.AspNetCore.Builder;
@@ -42,7 +43,7 @@ internal static class CatalogEndpoints
     }
 
     private static async Task<Results<Ok<PagedResult<CatalogItemSummary>>, ValidationProblem>> SearchItems(
-        ICatalogService catalog,
+        CatalogManager catalog,
         CancellationToken cancellationToken,
         string? q = null,
         string? kind = null,
@@ -93,21 +94,21 @@ internal static class CatalogEndpoints
     }
 
     private static async Task<Results<Ok<CatalogItemDetails>, NotFound>> GetItem(
-        Guid id, ICatalogService catalog, CancellationToken cancellationToken) =>
+        Guid id, CatalogManager catalog, CancellationToken cancellationToken) =>
         await catalog.GetItemAsync(id, cancellationToken) is { } item
             ? TypedResults.Ok(item)
             : TypedResults.NotFound();
 
     private static async Task<Ok<IReadOnlyList<ContentKindDto>>> GetKinds(
-        ICatalogService catalog, CancellationToken cancellationToken) =>
+        CatalogManager catalog, CancellationToken cancellationToken) =>
         TypedResults.Ok(await catalog.GetKindsAsync(cancellationToken));
 
     private static async Task<Ok<IReadOnlyList<VocabularyDto>>> GetVocabularies(
-        ICatalogService catalog, CancellationToken cancellationToken) =>
+        CatalogManager catalog, CancellationToken cancellationToken) =>
         TypedResults.Ok(await catalog.GetVocabulariesAsync(cancellationToken));
 
     private static async Task<Results<Ok<IReadOnlyList<TaxonomyTermDto>>, NotFound>> GetTerms(
-        string code, ICatalogService catalog, CancellationToken cancellationToken) =>
+        string code, CatalogManager catalog, CancellationToken cancellationToken) =>
         await catalog.GetTermsAsync(code, cancellationToken) is { } terms
             ? TypedResults.Ok(terms)
             : TypedResults.NotFound();
