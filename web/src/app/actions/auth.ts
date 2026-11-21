@@ -59,3 +59,40 @@ export async function updateDisplayName(_: AuthFormState, form: FormData): Promi
   const fieldErrors = result.problem?.errors ?? undefined;
   return { displayName, fieldErrors, error: fieldErrors ? undefined : "Couldn't save your name." };
 }
+
+export type EmailFormState = { error?: string; fieldErrors?: Record<string, string[]>; done?: boolean; email?: string };
+
+const tooManyAttempts = "Too many attempts from this device. Wait a minute and try again.";
+
+/** "Forgot password": the API answers the same whether or not the account exists, and so does this. */
+export async function requestPasswordReset(_: EmailFormState, form: FormData): Promise<EmailFormState> {
+  const email = String(form.get("email") ?? "").trim();
+  if (!email.includes("@")) return { email, fieldErrors: { email: ["Enter the email you signed up with."] } };
+  const result = await sessionFetch("/api/auth/forgot-password", { method: "POST", body: { email } });
+  if (!result.ok) return { email, error: result.status === 429 ? tooManyAttempts : "We couldn't send the email right now. Please try again." };
+  return { email, done: true };
+}
+
+/** Sets a new password from the emailed link, then sends the visitor to sign in with it. */
+export async function resetPassword(_: EmailFormState, form: FormData): Promise<EmailFormState> {
+  const password = String(form.get("password") ?? "");
+  if (password !== String(form.get("confirm") ?? "")) return { fieldErrors: { confirm: ["The passwords don't match."] } };
+  const result = await sessionFetch("/api/auth/reset-password", {
+    method: "POST",
+    body: { userId: String(form.get("userId") ?? ""), token: String(form.get("token") ?? ""), password },
+  });
+  if (result.ok) redirect("/login?reset=1");
+  if (result.status === 429) return { error: tooManyAttempts };
+  const fieldErrors = result.problem?.errors ?? undefined;
+  if (fieldErrors) return { fieldErrors };
+  return {
+    error: result.status === 400 ? "This link is invalid, already used or expired. Request a new one below." : "We couldn't change your password right now. Please try again.",
+  };
+}
+
+/** Sends the confirmation email again (the API allows one a minute). */
+export async function resendVerification(): Promise<EmailFormState> {
+  const result = await sessionFetch("/api/users/me/verification-email", { method: "POST" });
+  if (result.ok) return { done: true };
+  return { error: result.status === 401 ? "Sign in again to resend the email." : result.status === 429 ? tooManyAttempts : "We couldn't send the email right now." };
+}

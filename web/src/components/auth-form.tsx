@@ -8,7 +8,7 @@ const inputClass =
   "h-11 w-full rounded-lg border border-border bg-bg px-3 text-sm outline-none placeholder:text-muted focus:border-accent aria-[invalid=true]:border-danger";
 
 /** Sign-in or registration form. Errors come back from the server action; nothing is validated only in the browser. */
-export function AuthForm({ mode, next }: { mode: "signin" | "register"; next: string }) {
+export function AuthForm({ mode, next, notice }: { mode: "signin" | "register"; next: string; notice?: string }) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(mode === "signin" ? signIn : register, {});
   const errors = state.fieldErrors ?? {};
   const isRegister = mode === "register";
@@ -16,6 +16,11 @@ export function AuthForm({ mode, next }: { mode: "signin" | "register"; next: st
   return (
     <form action={action} className="space-y-4" noValidate>
       <input type="hidden" name="next" value={next} />
+      {notice && !state.error && (
+        <p role="status" className="rounded-lg bg-accent/10 px-3 py-2 text-sm">
+          {notice}
+        </p>
+      )}
       {state.error && (
         <p role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">
           {state.error}
@@ -41,6 +46,13 @@ export function AuthForm({ mode, next }: { mode: "signin" | "register"; next: st
           aria-invalid={!!errors.password}
         />
       </Field>
+      {!isRegister && (
+        <p className="-mt-2 text-right text-sm">
+          <Link href="/forgot-password" className="text-muted underline hover:text-accent">
+            Forgot password?
+          </Link>
+        </p>
+      )}
       {errors.account && <p className="text-sm text-danger">{errors.account.join(" ")}</p>}
 
       <button type="submit" disabled={pending} className="h-11 w-full rounded-lg bg-accent text-sm font-semibold text-accent-fg hover:opacity-90 disabled:opacity-60">

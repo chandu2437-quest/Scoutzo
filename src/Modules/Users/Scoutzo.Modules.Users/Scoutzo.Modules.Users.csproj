@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Scoutzo.Modules.Users.Contracts\Scoutzo.Modules.Users.Contracts.csproj" />
+    <!-- Account emails (verification, password reset) go out through the Notifications module's public contract. -->
+    <ProjectReference Include="..\..\Notifications\Scoutzo.Modules.Notifications.Contracts\Scoutzo.Modules.Notifications.Contracts.csproj" />
   </ItemGroup>
 </Project>

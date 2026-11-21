@@ -1,11 +1,13 @@
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Security;
+using Scoutzo.Modules.Users.Application;
 using Scoutzo.Modules.Users.Domain;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Logging;
 
 namespace Scoutzo.Modules.Users.Endpoints;
 
@@ -16,7 +18,15 @@ public sealed record LoginRequest(string? Email, string? Password);
 /// <summary>Only the fields to change; null leaves a field as it is.</summary>
 public sealed record UpdateMeRequest(string? DisplayName, string? Country);
 
-public sealed record MeResponse(Guid Id, string DisplayName, string Email, string? Country, DateTimeOffset CreatedAt);
+/// <summary>From the link in a confirmation email: <c>user</c> and <c>token</c> query values.</summary>
+public sealed record VerifyEmailRequest(Guid? UserId, string? Token);
+
+public sealed record ForgotPasswordRequest(string? Email);
+
+/// <summary>From the link in a password-reset email, plus the new password.</summary>
+public sealed record ResetPasswordRequest(Guid? UserId, string? Token, string? Password);
+
+public sealed record MeResponse(Guid Id, string DisplayName, string Email, bool EmailConfirmed, string? Country, DateTimeOffset CreatedAt);
 
 internal static class UsersEndpoints
 {
@@ -40,6 +50,21 @@ internal static class UsersEndpoints
             .WithName("Auth_Logout")
             .WithSummary("Signs out (clears the auth cookie).");
 
+        auth.MapPost("/verify-email", VerifyEmail)
+            .WithName("Auth_VerifyEmail")
+            .WithSummary("Confirms an email address with the token from the confirmation email. Works signed in or out.")
+            .WithDescription("204 when confirmed (or already confirmed); 400 when the link is invalid or expired.");
+
+        auth.MapPost("/forgot-password", ForgotPassword)
+            .WithName("Auth_ForgotPassword")
+            .WithSummary("Emails a password-reset link if an account uses this address.")
+            .WithDescription("Always 202, whether or not the account exists, so the answer doesn't reveal who has an account.");
+
+        auth.MapPost("/reset-password", ResetPassword)
+            .WithName("Auth_ResetPassword")
+            .WithSummary("Sets a new password with the token from the reset email. Signs out other sessions.")
+            .WithDescription("204 on success; 400 for a weak password or an invalid, used or expired link.");
+
         var me = endpoints.MapGroup("/api/users").WithTags("Users").RequireAuthorization();
 
         me.MapGet("/me", GetMe)
@@ -50,11 +75,17 @@ internal static class UsersEndpoints
             .WithName("Users_UpdateMe")
             .WithSummary("Updates the signed-in user's display name or country.");
 
+        me.MapPost("/me/verification-email", ResendVerification)
+            .RequireRateLimiting(RateLimitPolicies.Auth)
+            .WithName("Users_ResendVerificationEmail")
+            .WithSummary("Sends the confirmation email again (at most once a minute). 204 if the email is already confirmed.");
+
         return endpoints;
     }
 
     private static async Task<Results<Created<MeResponse>, ValidationProblem>> Register(
-        RegisterRequest request, UserManager<ScoutzoUser> users, SignInManager<ScoutzoUser> signIn, TimeProvider time)
+        RegisterRequest request, UserManager<ScoutzoUser> users, SignInManager<ScoutzoUser> signIn, TimeProvider time,
+        AccountEmails emails, ILoggerFactory loggers, CancellationToken cancellationToken)
     {
         var errors = new Dictionary<string, string[]>();
         var email = request.Email?.Trim();
@@ -93,6 +124,17 @@ internal static class UsersEndpoints
         }
 
         await signIn.SignInAsync(user, isPersistent: true);
+
+        // The account works right away; a failed email never fails sign-up (the user can resend it).
+        try
+        {
+            await emails.SendVerificationAsync(user, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            loggers.CreateLogger(typeof(UsersEndpoints)).LogError(ex, "Couldn't send the confirmation email after sign-up");
+        }
+
         return TypedResults.Created("/api/users/me", ToResponse(user));
     }
 
@@ -121,6 +163,85 @@ internal static class UsersEndpoints
     {
         await signIn.SignOutAsync();
         return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<NoContent, ProblemHttpResult>> VerifyEmail(VerifyEmailRequest request, UserManager<ScoutzoUser> users)
+    {
+        var token = AccountEmails.DecodeToken(request.Token);
+        var user = request.UserId is { } id && token is not null ? await users.FindByIdAsync(id.ToString()) : null;
+        if (user is null || token is null)
+        {
+            return InvalidLink();
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return TypedResults.NoContent();
+        }
+
+        return (await users.ConfirmEmailAsync(user, token)).Succeeded ? TypedResults.NoContent() : InvalidLink();
+    }
+
+    private static async Task<Accepted> ForgotPassword(
+        ForgotPasswordRequest request, UserManager<ScoutzoUser> users, AccountEmails emails, CancellationToken cancellationToken)
+    {
+        // Sent to the account's address even before it is confirmed: only that inbox can use the link,
+        // and resetting through it proves the address (see ResetPassword).
+        var email = request.Email?.Trim();
+        if (!string.IsNullOrEmpty(email) && email.Length <= 256 && await users.FindByEmailAsync(email) is { } user)
+        {
+            await emails.SendPasswordResetAsync(user, cancellationToken);
+        }
+
+        return TypedResults.Accepted((string?)null);
+    }
+
+    private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> ResetPassword(
+        ResetPasswordRequest request, UserManager<ScoutzoUser> users)
+    {
+        var token = AccountEmails.DecodeToken(request.Token);
+        var user = request.UserId is { } id && token is not null ? await users.FindByIdAsync(id.ToString()) : null;
+        if (user is null || token is null)
+        {
+            return InvalidLink();
+        }
+
+        if (string.IsNullOrEmpty(request.Password))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["password"] = ["Enter a new password."] });
+        }
+
+        var result = await users.ResetPasswordAsync(user, token, request.Password);
+        if (!result.Succeeded)
+        {
+            return result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken))
+                ? InvalidLink()
+                : TypedResults.ValidationProblem(ToFieldErrors(result.Errors));
+        }
+
+        // The link reached this inbox, so the address is confirmed; and a forgotten password shouldn't stay locked out.
+        user.EmailConfirmed = true;
+        user.LockoutEnd = null;
+        user.AccessFailedCount = 0;
+        await users.UpdateAsync(user);
+        return TypedResults.NoContent();
+    }
+
+    private static async Task<Results<Accepted, NoContent, UnauthorizedHttpResult>> ResendVerification(
+        ICurrentUser current, UserManager<ScoutzoUser> users, AccountEmails emails, CancellationToken cancellationToken)
+    {
+        if (await users.FindByIdAsync(current.RequiredUserId.ToString()) is not { } user)
+        {
+            return TypedResults.Unauthorized();
+        }
+
+        if (user.EmailConfirmed)
+        {
+            return TypedResults.NoContent();
+        }
+
+        await emails.SendVerificationAsync(user, cancellationToken);
+        return TypedResults.Accepted((string?)null);
     }
 
     private static async Task<Results<Ok<MeResponse>, UnauthorizedHttpResult>> GetMe(ICurrentUser current, UserManager<ScoutzoUser> users) =>
@@ -178,9 +299,15 @@ internal static class UsersEndpoints
             .GroupBy(e => e.Item1)
             .ToDictionary(g => g.Key, g => g.Select(e => e.Item2).Distinct().ToArray());
 
+    private static ProblemHttpResult InvalidLink() =>
+        TypedResults.Problem(
+            title: "This link is invalid or has expired",
+            detail: "Request a new email and use the latest link.",
+            statusCode: StatusCodes.Status400BadRequest);
+
     private static ProblemHttpResult InvalidCredentials() =>
         TypedResults.Problem(title: "Incorrect email or password", statusCode: StatusCodes.Status401Unauthorized);
 
     private static MeResponse ToResponse(ScoutzoUser user) =>
-        new(user.Id, user.DisplayName ?? user.Email ?? "", user.Email ?? "", user.Country, user.CreatedAt);
+        new(user.Id, user.DisplayName ?? user.Email ?? "", user.Email ?? "", user.EmailConfirmed, user.Country, user.CreatedAt);
 }

@@ -3,4 +3,7 @@
     <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Scoutzo.Modules.Notifications.Contracts\Scoutzo.Modules.Notifications.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scoutzo.Api.Tests" />
+  </ItemGroup>
 </Project>

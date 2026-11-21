@@ -62,7 +62,8 @@ jobs:
           # Settings are applied with the image (idempotent), so renamed settings never run ahead of or behind the code.
           # The old BingeRadar-era names are removed once the new ones exist.
           az containerapp update -g "$RG" -n "$API_APP" --image "$SERVER/api:$SHA" \
-            --set-env-vars "ConnectionStrings__Scoutzo=secretref:sql-connection-string" --output none
+            --set-env-vars "ConnectionStrings__Scoutzo=secretref:sql-connection-string" "App__PublicUrl=${{ vars.PUBLIC_URL || 'https://scoutzo.app' }}" \
+            --output none
           az containerapp update -g "$RG" -n "$API_APP" --remove-env-vars ConnectionStrings__BingeRadar --output none || true
           az containerapp update -g "$RG" -n "$WEB_APP" --image "$SERVER/web:$SHA" \
             --set-env-vars "SCOUTZO_API_URL=http://$API_APP" --output none

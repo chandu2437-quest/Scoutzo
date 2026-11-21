@@ -6,6 +6,7 @@ import { HeaderSearch } from "@/components/header-search";
 import { LocationSlot, LocationSlotFallback } from "@/components/location-slot";
 import { LogoMark } from "@/components/logo";
 import { UserMenuFallback, UserMenuSlot } from "@/components/user-menu-slot";
+import { VerifyEmailBanner } from "@/components/verify-email-banner";
 import { unsplashHome } from "@/lib/photos";
 import "./globals.css";
 
@@ -44,6 +45,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Suspense>
           </div>
         </header>
+        <Suspense fallback={null}>
+          <VerifyEmailBanner />
+        </Suspense>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
         <footer className="space-y-1 border-t border-border px-4 py-6 text-center text-xs text-muted">
           <p>Scoutzo · preview</p>

@@ -408,6 +408,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirms an email address with the token from the confirmation email. Works signed in or out.
+         * @description 204 when confirmed (or already confirmed); 400 when the link is invalid or expired.
+         */
+        post: operations["Auth_VerifyEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emails a password-reset link if an account uses this address.
+         * @description Always 202, whether or not the account exists, so the answer doesn't reveal who has an account.
+         */
+        post: operations["Auth_ForgotPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets a new password with the token from the reset email. Signs out other sessions.
+         * @description 204 on success; 400 for a weak password or an invalid, used or expired link.
+         */
+        post: operations["Auth_ResetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/me": {
         parameters: {
             query?: never;
@@ -424,6 +484,23 @@ export interface paths {
         head?: never;
         /** Updates the signed-in user's display name or country. */
         patch: operations["Users_UpdateMe"];
+        trace?: never;
+    };
+    "/api/users/me/verification-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the confirmation email again (at most once a minute). 204 if the email is already confirmed. */
+        post: operations["Users_ResendVerificationEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/collections": {
@@ -885,6 +962,9 @@ export interface components {
         };
         /** @enum {unknown} */
         ExperienceType: "idea" | "place" | "event";
+        ForgotPasswordRequest: {
+            email: null | string;
+        };
         HttpValidationProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -941,6 +1021,7 @@ export interface components {
             id: string;
             displayName: string;
             email: string;
+            emailConfirmed: boolean;
             country: null | string;
             /** Format: date-time */
             createdAt: string;
@@ -1275,6 +1356,12 @@ export interface components {
         ReorderPlanItemsRequest: {
             itemIds: null | string[];
         };
+        ResetPasswordRequest: {
+            /** Format: uuid */
+            userId: null | string;
+            token: null | string;
+            password: null | string;
+        };
         ResolvedCriteria: {
             occasion: string;
             country: string;
@@ -1404,6 +1491,11 @@ export interface components {
             clearBudget: null | boolean;
             currency: null | string;
             status: null | string;
+        };
+        VerifyEmailRequest: {
+            /** Format: uuid */
+            userId: null | string;
+            token: null | string;
         };
         /** @enum {unknown} */
         VideoQuality: "sd" | "hd" | "uhd" | null;
@@ -2174,6 +2266,81 @@ export interface operations {
             };
         };
     };
+    Auth_VerifyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Auth_ForgotPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Auth_ResetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
     Users_GetMe: {
         parameters: {
             query?: never;
@@ -2224,6 +2391,31 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    Users_ResendVerificationEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

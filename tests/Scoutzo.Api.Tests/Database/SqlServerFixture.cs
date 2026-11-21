@@ -1,4 +1,6 @@
 using Scoutzo.Modules.Catalog.Contracts;
+using Scoutzo.Modules.Notifications.Contracts;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
@@ -17,14 +19,18 @@ public sealed class SqlServerFixture : IAsyncLifetime
 
     public WebApplicationFactory<Program> Factory { get; private set; } = null!;
 
+    /// <summary>Captures every email the API sends (nothing leaves the test).</summary>
+    public FakeEmailSender Emails { get; } = new();
+
     /// <summary>A real catalog title that tests can save.</summary>
     public Guid TitleId { get; private set; }
 
     public async Task InitializeAsync()
     {
         await _container.StartAsync();
-        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-            builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
+        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails))
+            .ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Scoutzo"] = _container.GetConnectionString() + ";Database=ScoutzoTests",
                 ["Database:MigrateOnStartup"] = "true",
@@ -34,6 +40,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 ["RateLimits:AuthPerMinute"] = "1000",
                 ["Collections:Limits:MaxCollections"] = "4",
                 ["Plans:Limits:MaxItemsPerPlan"] = "5",
+                ["ZeptoMail:ApiKey"] = "",
+                ["App:PublicUrl"] = "https://scoutzo.test",
             })));
 
         // Creating a client starts the host, which applies the migrations.

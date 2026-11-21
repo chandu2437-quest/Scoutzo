@@ -1,15 +1,21 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.Modules.Users.Application;
 using Scoutzo.Modules.Users.Domain;
 using Scoutzo.Modules.Users.Endpoints;
 using Scoutzo.Modules.Users.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Scoutzo.Modules.Users;
 
@@ -25,6 +31,18 @@ public sealed class UsersModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<UsersDbContext>(UsersDbContext.Schema);
 
+        // The key ring that protects the auth cookie and email-link tokens. Kept in the database (users.DataProtectionKeys)
+        // when one is configured, so sign-ins and links survive restarts, scale-to-zero and multiple replicas.
+        // Decided at resolve time, so test hosts can override the connection string.
+        services.AddDataProtection().SetApplicationName("Scoutzo");
+        services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp => new ConfigureOptions<KeyManagementOptions>(options =>
+        {
+            if (ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>()))
+            {
+                options.XmlRepository = new EntityFrameworkCoreXmlRepository<UsersDbContext>(sp, sp.GetRequiredService<ILoggerFactory>());
+            }
+        }));
+
         services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
         services.AddAuthorization();
         services.AddIdentityCore<ScoutzoUser>(options =>
@@ -39,10 +57,22 @@ public sealed class UsersModule : IModule
                 options.Lockout.AllowedForNewUsers = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                // Option A: accounts work before the email is confirmed; reminders and other mail wait for it.
+                options.SignIn.RequireConfirmedEmail = false;
+                options.Tokens.EmailConfirmationTokenProvider = EmailConfirmationTokenProvider.ProviderName;
             })
             .AddEntityFrameworkStores<UsersDbContext>()
             .AddSignInManager()
-            .AddDefaultTokenProviders();
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<EmailConfirmationTokenProvider>(EmailConfirmationTokenProvider.ProviderName);
+
+        // Password-reset links (default provider) are short-lived; confirmation links last longer.
+        services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(AccountEmails.ResetLinkHours));
+        services.Configure<EmailConfirmationTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromDays(AccountEmails.VerificationLinkDays));
+
+        services.AddMemoryCache();
+        services.AddOptions<AppLinkOptions>().Bind(configuration.GetSection(AppLinkOptions.Section));
+        services.AddScoped<AccountEmails>();
 
         services.ConfigureApplicationCookie(cookie =>
         {

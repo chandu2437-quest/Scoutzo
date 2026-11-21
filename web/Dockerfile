@@ -11,7 +11,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # The build never calls the API (static shells only), so no API URL is needed here.
-RUN npm run build
+# public/ may be empty, and git doesn't keep empty folders: make sure it exists for the copy below.
+RUN mkdir -p public && npm run build
 
 FROM node:24-alpine AS run
 WORKDIR /app

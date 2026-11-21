@@ -8,7 +8,8 @@ export async function AuthFormLoader({ searchParams, mode }: { searchParams: Pro
   const params = await searchParams;
   const next = typeof params.next === "string" && params.next.startsWith("/") && !params.next.startsWith("//") ? params.next : "/";
   if (await getCurrentUser()) redirect(next);
-  return <AuthForm mode={mode} next={next} />;
+  const notice = mode === "signin" && params.reset === "1" ? "Your password was changed. Sign in with the new one." : undefined;
+  return <AuthForm mode={mode} next={next} notice={notice} />;
 }
 
 export function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
