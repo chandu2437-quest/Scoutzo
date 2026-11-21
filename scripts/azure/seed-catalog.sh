@@ -16,6 +16,8 @@ MY_IP="$(curl -s https://api.ipify.org)"
 
 cleanup() {
   [[ -n "${API_PID:-}" ]] && kill "$API_PID" 2>/dev/null || true
+  # `dotnet run` starts the API as a child process: stop whatever still listens on the port.
+  lsof -ti "tcp:$PORT" | xargs kill 2>/dev/null || true
   az sql server firewall-rule delete -g "$RG" -s "$SERVER" -n seed-from-laptop --output none 2>/dev/null || true
 }
 trap cleanup EXIT
