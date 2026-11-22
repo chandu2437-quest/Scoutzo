@@ -33,6 +33,7 @@ import {
 import { instantiate, startFor, type PlanTemplate } from "@/lib/plan-templates";
 import { isTmdbPath, tmdbSrc } from "../poster";
 import { duration, SummaryFacts } from "./summary-panel";
+import { PlanScheduleDialog } from "../plan-schedule-dialog";
 import { TemplateDialog, TemplateStarter } from "./templates";
 import {
   categories,
@@ -142,6 +143,8 @@ export function PlanBuilder({
     target: PickerTarget;
   } | null>(null);
   const [review, setReview] = useState(false);
+  /** The saved plan being scheduled (Save & schedule saves first, then asks to confirm). */
+  const [scheduling, setScheduling] = useState<string | null>(null);
   // The whole draft before a template replaced the steps, for Undo.
   const [replaced, setReplaced] = useState<BuilderDraft | null>(null);
   const [templates, setTemplates] = useState(false);
@@ -259,6 +262,11 @@ export function PlanBuilder({
           setConflict(false);
           setSaved(contentOf(draft));
           setAnnounce("Saved");
+          if (schedule) {
+            setReview(false);
+            setScheduling(result.planId);
+            return;
+          }
           router.push(`/plans/${result.planId}`);
           router.refresh();
         } else if ("signedOut" in result) {
@@ -684,6 +692,22 @@ export function PlanBuilder({
           }}
           onFill={(key, patch) => dispatch({ type: "update", key, patch })}
           onClose={closePicker}
+        />
+      )}
+      {scheduling && (
+        <PlanScheduleDialog
+          planId={scheduling}
+          currency={currency}
+          // Saved either way: closing leaves it a draft on its plan page.
+          onClose={() => {
+            router.push(`/plans/${scheduling}`);
+            router.refresh();
+          }}
+          onScheduled={() => {
+            router.push(`/plans/${scheduling}`);
+            router.refresh();
+          }}
+          onFixDate={() => router.push(`/plans/${scheduling}`)}
         />
       )}
     </div>

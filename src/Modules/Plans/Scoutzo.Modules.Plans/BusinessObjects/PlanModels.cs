@@ -267,7 +267,8 @@ public sealed record PlanDetails(
     PlanSharing? Sharing = null,
     int? TotalMinutes = null,
     string? RouteUrl = null,
-    string? Version = null);
+    string? Version = null,
+    PlanValidation? Validation = null);
 
 /// <summary>Which plans to list: upcoming (scheduled, not yet over), drafts, past (done, cancelled or over), or all.</summary>
 internal enum PlanView

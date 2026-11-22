@@ -134,7 +134,7 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
                 {plan.area}
               </span>
             )}
-            <details className="group open:basis-full lg:relative lg:open:basis-auto">
+            <details id="plan-details" className="group open:basis-full lg:relative lg:open:basis-auto">
               <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent hover:underline [&::-webkit-details-marker]:hidden">
                 {when ? "Edit date, time & place" : "Set date, time & place"}
               </summary>
@@ -201,7 +201,7 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
             <EventMenu
               planId={plan.id}
               status={plan.status}
-              hasDate={plan.startDate !== null}
+              currency={plan.currency}
             />
             {(total !== null || details.budgetAmount !== null) && (
               <span

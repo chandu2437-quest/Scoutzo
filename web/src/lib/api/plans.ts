@@ -7,6 +7,7 @@ export type PlanSummary = Schemas["PlanSummary"];
 export type PlanDetails = Schemas["PlanDetails"];
 export type PlanItemView = Schemas["PlanItemView"];
 export type PlanStatus = Schemas["PlanStatus"];
+export type PlanValidation = Schemas["PlanValidation"];
 export type PlanView = "all" | "upcoming" | "drafts" | "past";
 
 /** The signed-in user's plans; empty when signed out. Personal data: never cached. */

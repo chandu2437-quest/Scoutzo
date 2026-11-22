@@ -845,6 +845,40 @@ export interface paths {
         patch: operations["Plans_Update"];
         trace?: never;
     };
+    "/api/plans/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read-only check before scheduling: errors (block it), warnings (need acknowledging), ambiguous times (need a choice), known total. With a body (the same shape as PUT), checks those proposed edits without saving them. */
+        post: operations["Plans_Validate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Schedules a draft (If-Match with its version): every current warning key acknowledged and every ambiguous time chosen. 422 with the current validation otherwise; 412 when the plan changed; already scheduled → 200 (safe to retry). Not a booking. */
+        post: operations["Plans_Schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/{id}/items": {
         parameters: {
             query?: never;
@@ -1116,6 +1150,19 @@ export interface components {
             placeName?: null | string;
             placeKind?: null | string;
             stepKind?: null | string;
+        };
+        AmbiguousPlanTime: {
+            /** Format: uuid */
+            itemId: string;
+            field: string;
+            itemTitle: string;
+            /** Format: date-time */
+            local: string;
+            /** Format: int32 */
+            earlierOffsetMinutes: number;
+            /** Format: int32 */
+            laterOffsetMinutes: number;
+            chosen: string;
         };
         AvailabilityChange: {
             /** Format: uuid */
@@ -1707,6 +1754,15 @@ export interface components {
             totalMinutes?: null | number;
             routeUrl?: null | string;
             version?: null | string;
+            validation?: null | components["schemas"]["PlanValidation"];
+        };
+        PlanIssue: {
+            code: string;
+            key: string;
+            message: string;
+            field?: null | string;
+            /** Format: uuid */
+            itemId?: null | string;
         };
         PlanItemPreview: {
             /** Format: uuid */
@@ -1836,6 +1892,22 @@ export interface components {
              * @default 1
              */
             partySize: number;
+        };
+        PlanTimeChoice: {
+            /** Format: uuid */
+            itemId: string;
+            field: string;
+            choice: string;
+        };
+        PlanValidation: {
+            ready: boolean;
+            errors: components["schemas"]["PlanIssue"][];
+            warnings: components["schemas"]["PlanIssue"][];
+            ambiguousTimes: components["schemas"]["AmbiguousPlanTime"][];
+            /** Format: double */
+            knownTotal: null | number;
+            /** Format: int32 */
+            unknownCostCount: number;
         };
         PreferenceOption: {
             code: string;
@@ -2057,6 +2129,10 @@ export interface components {
             notes: null | string;
             status: null | string;
             items: null | components["schemas"]["SavePlanItem"][];
+        };
+        SchedulePlanRequest: {
+            acknowledgedWarnings?: null | string[];
+            timeChoices?: null | components["schemas"]["PlanTimeChoice"][];
         };
         SetPlanItemPlaceRequest: {
             placeId: null | string;
@@ -4080,6 +4156,99 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Plans_Validate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SavePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanValidation"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_Schedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SchedulePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanValidation"];
+                };
             };
         };
     };

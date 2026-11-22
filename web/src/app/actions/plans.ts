@@ -2,7 +2,12 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import type { PlanDetails, PlanItemView, PlanSummary } from "@/lib/api/plans";
+import type {
+  PlanDetails,
+  PlanItemView,
+  PlanSummary,
+  PlanValidation,
+} from "@/lib/api/plans";
 import { problemMessage, sessionFetch } from "@/lib/api/session";
 import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
@@ -505,4 +510,64 @@ export async function repairStepPlace(
   }
   refresh();
   return { ok: true };
+}
+
+export type ScheduleResult =
+  | { ok: true }
+  | { ok: false; validation: PlanValidation }
+  | { ok: false; stale: true; error: string }
+  | { ok: false; error: string };
+
+/** The plan's current check before scheduling (errors, warnings, ambiguous times); null when it can't be read. */
+export async function validatePlan(
+  planId: string,
+): Promise<{ validation: PlanValidation; version: string | null } | null> {
+  if (!uuid.test(planId)) return null;
+  // GET carries the validation and the version the schedule call must match.
+  const result = await sessionFetch<PlanDetails>(`/api/plans/${planId}`);
+  if (!result.ok || !result.data.validation) return null;
+  return {
+    validation: result.data.validation,
+    version: result.data.version ?? null,
+  };
+}
+
+/**
+ * Schedules the plan at the version the dialog showed: the warning keys the person acknowledged and a choice for each time
+ * that happens twice. Anything new or unacknowledged comes back as the current validation; nothing changes then.
+ */
+export async function schedulePlan(
+  planId: string,
+  version: string | null,
+  acknowledgedWarnings: string[],
+  timeChoices: { itemId: string; field: string; choice: "earlier" | "later" }[],
+): Promise<ScheduleResult> {
+  if (!uuid.test(planId)) return { ok: false, error: "Plan not found." };
+  const result = await sessionFetch<PlanDetails>(
+    `/api/plans/${planId}/schedule`,
+    {
+      method: "POST",
+      body: { acknowledgedWarnings, timeChoices },
+      headers: { "If-Match": `"${version ?? ""}"` },
+    },
+  );
+  if (result.ok) {
+    refresh();
+    return { ok: true };
+  }
+  if (result.status === 422 && result.problem)
+    return {
+      ok: false,
+      validation: result.problem as unknown as PlanValidation,
+    };
+  if (result.status === 412 || result.status === 428)
+    return {
+      ok: false,
+      stale: true,
+      error: "This plan changed since you opened this. Check it again.",
+    };
+  return {
+    ok: false,
+    error: problemMessage(result, "Couldn't schedule the plan."),
+  };
 }

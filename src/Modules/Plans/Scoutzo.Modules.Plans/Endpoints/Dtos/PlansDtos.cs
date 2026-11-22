@@ -70,7 +70,24 @@ public sealed record PlanDetailsDto(
     PlanSharingDto? Sharing = null,
     int? TotalMinutes = null,
     string? RouteUrl = null,
-    string? Version = null);
+    string? Version = null,
+    PlanValidationDto? Validation = null);
+
+public sealed record PlanIssueDto(string Code, string Key, string Message, string? Field = null, Guid? ItemId = null);
+
+public sealed record AmbiguousPlanTimeDto(Guid ItemId, string Field, string ItemTitle, DateTime Local, int EarlierOffsetMinutes, int LaterOffsetMinutes, string Chosen);
+
+public sealed record PlanValidationDto(
+    bool Ready,
+    IReadOnlyList<PlanIssueDto> Errors,
+    IReadOnlyList<PlanIssueDto> Warnings,
+    IReadOnlyList<AmbiguousPlanTimeDto> AmbiguousTimes,
+    decimal? KnownTotal,
+    int UnknownCostCount);
+
+public sealed record PlanTimeChoiceDto(Guid ItemId, string Field, string Choice);
+
+public sealed record SchedulePlanRequestDto(IReadOnlyList<string>? AcknowledgedWarnings = null, IReadOnlyList<PlanTimeChoiceDto>? TimeChoices = null);
 
 public sealed record PlanItemPreviewDto(
     Guid Id,

@@ -527,6 +527,125 @@ public class PlansTests(SqlServerFixture db)
         HttpClient app() => db.Factory.CreateClient();
     }
 
+    [Fact]
+    public async Task Scheduling_validates_first_and_needs_every_warning_acknowledged()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+
+        // AT-08: no date → saving as a draft works, scheduling is blocked by an error naming the date.
+        var undated = await NewPlan(owner, new { title = "Someday", timeZone = "Asia/Kolkata", clientDraftId = Guid.NewGuid(), items = new object[] { new { itemType = "custom", title = "Picnic", stepKind = "custom" } } });
+        var check = await (await owner.PostAsync($"/api/plans/{undated}/validate", null)).Json();
+        Assert.False(check.GetProperty("ready").GetBoolean());
+        Assert.Equal("startDate", check.GetProperty("errors").EnumerateArray().Single().GetProperty("field").GetString());
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await Schedule(owner, undated, new { }, null)).StatusCode);
+        var blocked = await Schedule(owner, undated, new { }, await ETag(owner, undated));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, blocked.StatusCode);
+        Assert.Equal("noDate", (await blocked.Json()).GetProperty("errors")[0].GetProperty("code").GetString());
+
+        // A dated plan with an overlap (AT-07), a step still to choose and unknown costs: ready, but with warnings.
+        var created = await (await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Date night", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), durationMinutes = 90, placeName = "Rooftop Grill" },
+                new { itemType = "custom", title = "Movie", stepKind = "movie", startsAt = At(Saturday, 19, 0) },
+            },
+        })).Json();
+        var id = created.GetProperty("plan").GetProperty("id").GetGuid();
+        var movie = created.GetProperty("items")[1].GetProperty("id").GetGuid();
+        var validation = created.GetProperty("validation");
+        Assert.True(validation.GetProperty("ready").GetBoolean());
+        var keys = validation.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("key").GetString()!).ToList();
+        Assert.Equal(["unchosen", "unknownCost", $"overlap:{movie}"], keys);
+        Assert.Contains("Start it at 7:30 pm", validation.GetProperty("warnings")[2].GetProperty("message").GetString());
+
+        // Proposed edits are checked without being saved.
+        var proposed = await (await owner.PostAsJsonAsync($"/api/plans/{id}/validate", new
+        {
+            title = "Date night", startDate = $"{Saturday:yyyy-MM-dd}",
+            items = new object[]
+            {
+                new { id = created.GetProperty("items")[0].GetProperty("id").GetGuid(), itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), durationMinutes = 90, placeName = "Rooftop Grill", estimatedCost = 1200 },
+                new { id = movie, itemType = "custom", title = "Movie", stepKind = "movie", startsAt = At(Saturday, 19, 30), estimatedCost = 600 },
+            },
+        })).Json();
+        Assert.Equal(["unchosen"], proposed.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("key").GetString()!));
+        Assert.Equal(1800, proposed.GetProperty("knownTotal").GetDecimal());
+        Assert.Equal(3, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("validation").GetProperty("warnings").GetArrayLength());
+
+        // Scheduling without acknowledging every warning changes nothing; a stale version is 412.
+        var etag = await ETag(owner, id);
+        var unacknowledged = await Schedule(owner, id, new { acknowledgedWarnings = new[] { "unchosen", "unknownCost" } }, etag);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, unacknowledged.StatusCode);
+        Assert.Equal(3, (await unacknowledged.Json()).GetProperty("warnings").GetArrayLength());
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Schedule(owner, id, new { acknowledgedWarnings = keys }, "\"AAAAAAAAB9E=\"")).StatusCode);
+
+        var scheduled = await Schedule(owner, id, new { acknowledgedWarnings = keys }, etag);
+        Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
+        Assert.Equal("scheduled", (await scheduled.Json()).GetProperty("plan").GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await Schedule(owner, id, new { acknowledgedWarnings = keys }, etag)).StatusCode); // a retry is harmless
+
+        // Someone else's plan stays a 404.
+        var other = await ApiClient.SignedInAsync(db.Factory);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/plans/{id}/validate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Schedule(other, undated, new { }, "\"AAAAAAAAB9E=\"")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_time_that_happens_twice_needs_a_choice_that_later_saves_keep()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        // New York's clocks go back at 2:00 on 7 Nov 2027, so 1:30 happens twice (EDT −4 h, then EST −5 h).
+        var night = new DateOnly(2027, 11, 7);
+        var created = await (await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Late show", timeZone = "America/New_York", startDate = $"{night:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[] { new { itemType = "custom", title = "Late show", stepKind = "custom", startsAt = At(night, 1, 30), estimatedCost = 20 } },
+        })).Json();
+        var id = created.GetProperty("plan").GetProperty("id").GetGuid();
+        var step = created.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var ambiguous = created.GetProperty("validation").GetProperty("ambiguousTimes").EnumerateArray().Single();
+        Assert.Equal("startsAt", ambiguous.GetProperty("field").GetString());
+        Assert.Equal(-240, ambiguous.GetProperty("earlierOffsetMinutes").GetInt32());
+        Assert.Equal(-300, ambiguous.GetProperty("laterOffsetMinutes").GetInt32());
+        Assert.Equal("later", ambiguous.GetProperty("chosen").GetString());
+
+        var etag = await ETag(owner, id);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Schedule(owner, id, new { }, etag)).StatusCode); // no choice yet
+        Assert.Equal(HttpStatusCode.BadRequest, (await Schedule(owner, id, new { timeChoices = new[] { new { itemId = step, field = "startsAt", choice = "middle" } } }, etag)).StatusCode);
+
+        var scheduled = await Schedule(owner, id, new { timeChoices = new[] { new { itemId = step, field = "startsAt", choice = "earlier" } } }, etag);
+        Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
+        var item = (await scheduled.Json()).GetProperty("items")[0];
+        Assert.Equal(new DateTimeOffset(2027, 11, 7, 5, 30, 0, TimeSpan.Zero), item.GetProperty("startsAtUtc").GetDateTimeOffset());
+
+        // Saving the plan again with the same local time keeps the chosen occurrence.
+        var saved = await Put(owner, id, new
+        {
+            title = "Late show", startDate = $"{night:yyyy-MM-dd}",
+            items = new object[] { new { id = step, itemType = "custom", title = "Late show", stepKind = "custom", startsAt = At(night, 1, 30), estimatedCost = 25 } },
+        }, await ETag(owner, id));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var after = await saved.Json();
+        Assert.Equal(new DateTimeOffset(2027, 11, 7, 5, 30, 0, TimeSpan.Zero), after.GetProperty("items")[0].GetProperty("startsAtUtc").GetDateTimeOffset());
+        Assert.Equal("earlier", after.GetProperty("validation").GetProperty("ambiguousTimes")[0].GetProperty("chosen").GetString());
+    }
+
+    private static Task<HttpResponseMessage> Schedule(HttpClient client, Guid id, object body, string? ifMatch)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{id}/schedule") { Content = JsonContent.Create(body) };
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return client.SendAsync(request);
+    }
+
+    private static async Task<string> ETag(HttpClient client, Guid id) =>
+        (await client.GetAsync($"/api/plans/{id}")).Headers.ETag!.Tag;
+
     private static Task<HttpResponseMessage> Put(HttpClient client, Guid id, object body, string? ifMatch)
     {
         var request = new HttpRequestMessage(HttpMethod.Put, $"/api/plans/{id}") { Content = JsonContent.Create(body) };

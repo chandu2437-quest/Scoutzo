@@ -33,6 +33,14 @@ internal static class PlansEndpoints
             .WithName("Plans_SaveAll")
             .WithSummary("Saves the whole plan (fields and the full itinerary in order) in one transaction. Needs If-Match with the plan's version (ETag): 412 when it changed since, 428 without it.");
 
+        group.MapPost("/{id:guid}/validate", Validate)
+            .WithName("Plans_Validate")
+            .WithSummary("Read-only check before scheduling: errors (block it), warnings (need acknowledging), ambiguous times (need a choice), known total. With a body (the same shape as PUT), checks those proposed edits without saving them.");
+
+        group.MapPost("/{id:guid}/schedule", Schedule)
+            .WithName("Plans_Schedule")
+            .WithSummary("Schedules a draft (If-Match with its version): every current warning key acknowledged and every ambiguous time chosen. 422 with the current validation otherwise; 412 when the plan changed; already scheduled → 200 (safe to retry). Not a booking.");
+
         group.MapPatch("/{id:guid}", Update)
             .WithName("Plans_Update")
             .WithSummary("Changes title, notes, dates, budget, currency, time zone or status. Only the fields sent change.");
@@ -152,6 +160,38 @@ internal static class PlansEndpoints
                 return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status412PreconditionFailed);
             default:
                 return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
+    private static async Task<Results<Ok<PlanValidationDto>, NotFound, ValidationProblem, ProblemHttpResult>> Validate(
+        Guid id, SavePlanRequestDto? body, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.ValidateAsync(user.RequiredUserId, id, body?.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<Ok<PlanDetailsDto>, UnprocessableEntity<PlanValidationDto>, NotFound, ValidationProblem, ProblemHttpResult>> Schedule(
+        Guid id, SchedulePlanRequestDto? body, ICurrentUser user, PlansManager plans, HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        var expected = ParseIfMatch(request.Headers.IfMatch.ToString());
+        if (expected is null)
+        {
+            return TypedResults.Problem("Send If-Match with the plan's version (its ETag).", statusCode: StatusCodes.Status428PreconditionRequired);
+        }
+
+        var result = await plans.ScheduleAsync(user.RequiredUserId, id, expected, body?.ToModel() ?? new SchedulePlanRequest(), ct);
+        switch (result.Outcome)
+        {
+            case Outcome.Ok when result.Value!.Plan is { } plan:
+                SetETag(response, plan);
+                return TypedResults.Ok(plan.ToDto());
+            case Outcome.Ok:
+                return TypedResults.UnprocessableEntity(result.Value!.Validation!.ToDto());
+            case Outcome.NotFound:
+                return TypedResults.NotFound();
+            case Outcome.Invalid:
+                return Invalid(result);
+            case Outcome.Conflict:
+                return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status412PreconditionFailed);
+            default:
+                return Problem(result);
         }
     }
 

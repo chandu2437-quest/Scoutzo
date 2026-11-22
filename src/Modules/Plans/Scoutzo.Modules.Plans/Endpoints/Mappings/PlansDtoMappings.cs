@@ -75,7 +75,8 @@ internal static class PlansDtoMappings
         x.Sharing?.ToDto(),
         x.TotalMinutes,
         x.RouteUrl,
-        x.Version);
+        x.Version,
+        x.Validation?.ToDto());
 
     public static PlanDetails ToModel(this PlanDetailsDto x) => new(
         x.Plan.ToModel(),
@@ -85,7 +86,32 @@ internal static class PlansDtoMappings
         x.Sharing?.ToModel(),
         x.TotalMinutes,
         x.RouteUrl,
-        x.Version);
+        x.Version,
+        x.Validation?.ToModel());
+
+    public static PlanIssueDto ToDto(this PlanIssue x) => new(x.Code, x.Key, x.Message, x.Field, x.ItemId);
+
+    public static PlanIssue ToModel(this PlanIssueDto x) => new(x.Code, x.Key, x.Message, x.Field, x.ItemId);
+
+    public static AmbiguousPlanTimeDto ToDto(this AmbiguousPlanTime x) =>
+        new(x.ItemId, x.Field, x.ItemTitle, x.Local, x.EarlierOffsetMinutes, x.LaterOffsetMinutes, x.Chosen);
+
+    public static AmbiguousPlanTime ToModel(this AmbiguousPlanTimeDto x) =>
+        new(x.ItemId, x.Field, x.ItemTitle, x.Local, x.EarlierOffsetMinutes, x.LaterOffsetMinutes, x.Chosen);
+
+    public static PlanValidationDto ToDto(this PlanValidation x) => new(
+        x.Ready, [.. x.Errors.Select(e => e.ToDto())], [.. x.Warnings.Select(w => w.ToDto())], [.. x.AmbiguousTimes.Select(a => a.ToDto())],
+        x.KnownTotal, x.UnknownCostCount);
+
+    public static PlanValidation ToModel(this PlanValidationDto x) => new(
+        x.Ready, [.. x.Errors.Select(e => e.ToModel())], [.. x.Warnings.Select(w => w.ToModel())], [.. x.AmbiguousTimes.Select(a => a.ToModel())],
+        x.KnownTotal, x.UnknownCostCount);
+
+    public static SchedulePlanRequest ToModel(this SchedulePlanRequestDto x) =>
+        new(x.AcknowledgedWarnings, x.TimeChoices is null ? null : [.. x.TimeChoices.Select(c => new PlanTimeChoice(c.ItemId, c.Field, c.Choice))]);
+
+    public static SchedulePlanRequestDto ToDto(this SchedulePlanRequest x) =>
+        new(x.AcknowledgedWarnings, x.TimeChoices is null ? null : [.. x.TimeChoices.Select(c => new PlanTimeChoiceDto(c.ItemId, c.Field, c.Choice))]);
 
     public static PlanItemPreviewDto ToDto(this PlanItemPreview x) => new(
         x.Id,

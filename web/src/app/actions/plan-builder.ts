@@ -98,7 +98,8 @@ export type SaveResult =
 /**
  * Saves the builder's draft in one call. New plans: POST /api/plans with the draft's id (a retry or the import after signing
  * in returns the same plan). Existing plans: PUT /api/plans/{id} with If-Match, so a change made elsewhere since opening is
- * never overwritten silently (→ { conflict }); `overwrite` is the user's explicit "save mine over it".
+ * never overwritten silently (→ { conflict }); `overwrite` is the user's explicit "save mine over it". `schedule` only adds
+ * the checks scheduling needs (a date); the builder then opens the schedule dialog on the saved plan.
  */
 export async function saveBuilderPlan(
   raw: BuilderDraft,
@@ -124,7 +125,8 @@ export async function saveBuilderPlan(
     }
     const saved = await sessionFetch<PlanDetails>(`/api/plans/${id}`, {
       method: "PUT",
-      body: { ...body, status: schedule ? "scheduled" : null },
+      // Scheduling is its own confirmed step (the schedule dialog), so saves never change the status.
+      body: { ...body, status: null },
       headers: { "If-Match": `"${etag ?? ""}"` },
     });
     if (saved.ok)
@@ -158,7 +160,7 @@ export async function saveBuilderPlan(
       timeZone: time.timeZone,
       country: location.country,
       clientDraftId: draft.clientDraftId,
-      status: schedule ? "scheduled" : null,
+      status: null,
     },
   });
   if (!created.ok)

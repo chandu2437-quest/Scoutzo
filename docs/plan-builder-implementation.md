@@ -7,7 +7,7 @@ mapped to the spec), the gaps, the delivery slices and every deviation from the 
 
 | Spec part | Phase | Status |
 |---|---|---|
-| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 templates + estimates done |
+| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 templates, estimates, validate / schedule done |
 | §14–16 Sharing without an account | P0 (view-only share, copy / start new as guest, privacy, revoke) | Partly built |
 | §17–22 AI planning | P2+ (not a release dependency) | Not started |
 | §23–27 Collaboration: invitations, RSVP, proposals, polls, expenses | Later (needs its own review) | Not started |
@@ -44,7 +44,7 @@ mapped to the spec), the gaps, the delivery slices and every deviation from the 
 | GET /api/plans?status=&cursor= | GET `/` (lists by view) | Fine for now (≤100 plans) |
 | GET /api/plans/{id} (aggregate, version, validation, estimates) | GET `/{id}` (aggregate, place facts, totals) | Add version + derived validation/estimates |
 | PUT /api/plans/{id} atomic aggregate, If-Match → 412 | PATCH `/{id}` + per-item endpoints; repository already checks RowVersion | **Add PUT aggregate with If-Match**; keep the per-item endpoints (used by the current pages) |
-| POST /{id}/validate, /{id}/schedule | none (status set by PATCH) | P1 |
+| POST /{id}/validate, /{id}/schedule | none (status set by PATCH) | Done (P1-C) |
 | POST /plans/import-draft (guest claim) | none (today the draft travels in the sign-in URL) | **Add**; replaces the URL hand-off |
 | Shares: POST /plans/{id}/shares, DELETE …/shares/{shareId}, GET /shared-plans/{token}, POST /shared-plans/{token}/copy | POST/DELETE `/{id}/share`, GET `/api/shared/plans/{token}` | Move to the PlanShares table; add copy; no-store / noindex / no-referrer headers |
 | Reorder atomically | POST `/{id}/items/reorder` | — |
@@ -204,6 +204,37 @@ already search near the plan's area.
 
 **Deviation:** travel between stops is still "Not calculated" in the builder and isn't added to overlap checks (no route
 estimates there yet; unknown travel is never treated as zero).
+
+## P1-C: validate and schedule (2026-11-22)
+
+- **Validation** (`Managers/PlanValidator.cs`, pure and deterministic; never stored): **errors** block scheduling (`noDate`,
+  `noItems`, `finished` for done/cancelled plans); **warnings** need acknowledging (`unchosen` restaurant / activity / movie
+  steps without a place, `untimed`, `unknownCost`, `overBudget` on known costs, `travel` with 2+ places, `overlap:{itemId}`
+  with the suggested start, `past`); **ambiguous times** (a step's start or end that happens twice when clocks go back) need a
+  choice. Each warning has a `key`; `ready` = no errors. Plan details (`GET`, `PUT`, create) carry `validation`.
+- **API:** `POST /api/plans/{id}/validate` (read-only; with a PUT-shaped body it checks those proposed edits without
+  saving). `POST /api/plans/{id}/schedule` with `If-Match` and `{acknowledgedWarnings: [key], timeChoices: [{itemId, field,
+  choice: earlier|later}]}`: schedules only when nothing blocks it, every current warning key is acknowledged and every
+  ambiguous time has a choice; otherwise **422 with the current validation** and nothing changes. 412 stale, 428 without
+  If-Match; an already scheduled plan returns 200 (safe to retry).
+- **DST:** non-existent times were already rejected. An ambiguous time used to resolve silently to standard time; now the
+  choice made when scheduling is stored as the UTC instant and **kept by later saves** while the step's local time is
+  unchanged (`PlanTime.ToUtc(keep:)`).
+- **Web:** `PlanScheduleDialog` (`components/plan-schedule-dialog.tsx`), opened from the plan's ⋯ menu ("Schedule it…") and
+  by the builder's **Save & schedule** (which now saves as a draft first, then asks). It lists blocking errors with the fix
+  (**Pick a date** opens "Set date, time & place" and focuses the date: AT-08), radio choices for ambiguous times
+  ("1:30 am, the first time (before the clocks go back, UTC−4)"), warnings with a required "I've read these. Schedule it
+  anyway." checkbox, the known cost, and "Scheduling isn't booking". A 422 refreshes the list and clears the checkbox; a
+  stale version reloads it. Closing leaves the plan a saved draft.
+- Checked: API tests (AT-08 no date → 422 `noDate`; overlap / unchosen / unknown-cost keys; proposed edits checked without
+  saving; partial acknowledgement → 422; stale → 412; retry → 200; another user → 404; New York 1:30 am on 7 Nov 2027 →
+  choice required, `earlier` = 05:30Z, kept after a PUT); browser at 1440 and 390 (warnings + acknowledge → scheduled;
+  undated → Pick a date focuses the date; DST choice; builder Save & schedule → dialog → scheduled).
+
+**Deviations:** reminders aren't scheduled (Sprint 4 Worker), so "transactional status/reminders" is status only; the schedule
+call confirms the saved date, time and zone instead of taking them in its body (the builder saves first); "closed venue" isn't
+checked (we have no opening hours for a future date, only "open now"); `PATCH` / `PUT` `status: scheduled` still work for
+older clients (date and a step required) but the web only schedules through the dialog.
 
 ## Delivery slices (each a small reviewable commit, screenshots at 1440×900 and 390×844)
 
