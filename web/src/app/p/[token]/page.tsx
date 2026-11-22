@@ -135,15 +135,8 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
               </a>
             )}
             <AddToCalendar
-              planId={token}
-              title={plan.title}
-              items={plan.items.map((i, n) => ({
-                id: `${token}-${n}`,
-                title: i.title,
-                subtitle: i.placeName ?? null,
-                startsAtUtc: i.startsAtUtc ?? null,
-                endsAtUtc: i.endsAtUtc ?? null,
-              }))}
+              href={`/p/${token}/calendar`}
+              hasDate={plan.startDate !== null}
               compact
             />
           </div>

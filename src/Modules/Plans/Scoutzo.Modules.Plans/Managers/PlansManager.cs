@@ -949,6 +949,32 @@ internal sealed class PlansManager(
         return await PublicViewAsync(plan, share.ShowCosts, share.ExpiresAt, ct);
     }
 
+    /// <summary>The owner's plan as a calendar file (with step notes); Invalid when it has no date yet.</summary>
+    public async Task<Result<PlanCalendarFile>> CalendarAsync(Guid userId, Guid id, CancellationToken ct)
+    {
+        if (await LoadAsync(userId, id, ct) is not { } plan)
+        {
+            return Result<PlanCalendarFile>.Fail(Outcome.NotFound, "id", "Plan not found.");
+        }
+
+        return PlanCalendar.Build(plan, shared: false, time.GetUtcNow()) is { } ics
+            ? Result<PlanCalendarFile>.Ok(new PlanCalendarFile(PlanCalendar.FileName(plan.Title), ics))
+            : Fail<PlanCalendarFile>("startDate", "Pick a date before adding the plan to a calendar.");
+    }
+
+    /// <summary>A shared plan as a calendar file, without notes; null for unknown, revoked or expired links and undated plans.</summary>
+    public async Task<PlanCalendarFile?> SharedCalendarAsync(string token, CancellationToken ct)
+    {
+        if (token.Length is not (PlanRecord.ShareTokenLength or PlanRecord.OldShareTokenLength)
+            || token.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_')
+            || await plans.GetSharedAsync(HashToken(token), time.GetUtcNow(), ct) is not var (plan, _))
+        {
+            return null;
+        }
+
+        return PlanCalendar.Build(plan, shared: true, time.GetUtcNow()) is { } ics ? new PlanCalendarFile(PlanCalendar.FileName(plan.Title), ics) : null;
+    }
+
     /// <summary>
     /// The plan as anyone with a link sees it. Guests appear only as counts (going / maybe), never by name; costs and the
     /// budget only when <paramref name="showCosts"/>.

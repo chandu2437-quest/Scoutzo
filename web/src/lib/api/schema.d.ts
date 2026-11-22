@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shared/plans/{token}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A shared plan as an iCalendar file, without notes. 404 for unknown, revoked or expired links and undated plans. */
+        get: operations["Plans_SharedCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/items": {
         parameters: {
             query?: never;
@@ -873,6 +890,23 @@ export interface paths {
         put?: never;
         /** Schedules a draft (If-Match with its version): every current warning key acknowledged and every ambiguous time chosen. 422 with the current validation otherwise; 412 when the plan changed; already scheduled → 200 (safe to retry). Not a booking. */
         post: operations["Plans_Schedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The plan as an iCalendar file (text/calendar): one event per timed step (end time or estimated duration; no made-up lengths), or one event for a dated plan without times. 400 when the plan has no date. */
+        get: operations["Plans_Calendar"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2425,6 +2459,26 @@ export interface operations {
                     "application/json": components["schemas"]["SharedPlan"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_SharedCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
             /** @description Not Found */
             404: {
                 headers: {
@@ -4249,6 +4303,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PlanValidation"];
                 };
+            };
+        };
+    };
+    Plans_Calendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -41,3 +41,6 @@ public static class TimeChoices
     public const string Earlier = "earlier";
     public const string Later = "later";
 }
+
+/// <summary>An iCalendar (.ics) export and its suggested file name.</summary>
+internal sealed record PlanCalendarFile(string FileName, string Content);

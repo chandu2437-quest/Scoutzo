@@ -85,11 +85,14 @@ export function PlacePicker({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<string | null>(null);
+  // One search returns up to 20 places; show 10, then the rest of the same results (no new, billed search).
+  const [shown, setShown] = useState(10);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setResults("loading");
+      setShown(10);
       const position = await allowedPosition();
       const q = query.trim() || null;
       const key = JSON.stringify(["plan-places", category, q, area, position]);
@@ -163,7 +166,7 @@ export function PlacePicker({
         </p>
       ) : (
         <ul className="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border">
-          {results.places.slice(0, 10).map((p: Found) => (
+          {results.places.slice(0, shown).map((p: Found) => (
             <li
               key={p.place.externalId}
               className="flex items-center gap-3 p-2"
@@ -227,6 +230,15 @@ export function PlacePicker({
             </li>
           ))}
         </ul>
+      )}
+      {results && results !== "loading" && results.places.length > shown && (
+        <button
+          type="button"
+          onClick={() => setShown(results.places.length)}
+          className="h-9 w-full rounded-lg border border-border text-[13px] font-semibold hover:border-accent"
+        >
+          Show {results.places.length - shown} more
+        </button>
       )}
       {results && results !== "loading" && results.provider && (
         <p className="text-[11px] text-muted">

@@ -632,6 +632,60 @@ public class PlansTests(SqlServerFixture db)
         Assert.Equal("earlier", after.GetProperty("validation").GetProperty("ambiguousTimes")[0].GetProperty("chosen").GetString());
     }
 
+    [Fact]
+    public async Task Plans_export_to_a_calendar_with_real_lengths_and_no_notes_on_shared_links()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        var created = await (await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Date night, with dessert", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), durationMinutes = 90, placeName = "Rooftop Grill; Jubilee Hills", notes = "Ask for the window table, it has the best view of the city lights at night" },
+                new { itemType = "custom", title = "Movie", stepKind = "movie", startsAt = At(Saturday, 20, 0), endsAt = At(Saturday, 22, 30) },
+                new { itemType = "custom", title = "Dessert", stepKind = "restaurant", startsAt = At(Saturday, 22, 45) },
+                new { itemType = "custom", title = "Someday", stepKind = "custom" },
+            },
+        })).Json();
+        var id = created.GetProperty("plan").GetProperty("id").GetGuid();
+        var dinner = created.GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        var response = await owner.GetAsync($"/api/plans/{id}/calendar");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/calendar", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("date-night-with-dessert.ics", response.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+        var ics = await response.Content.ReadAsStringAsync();
+        Assert.All(ics.Split("\r\n"), line => Assert.True(System.Text.Encoding.UTF8.GetByteCount(line) <= 75, line));
+        var unfolded = ics.Replace("\r\n ", "", StringComparison.Ordinal);
+        Assert.Equal(3, unfolded.Split("BEGIN:VEVENT").Length - 1); // the untimed step isn't an event
+        var start = Saturday.ToDateTime(new TimeOnly(18, 0)).AddHours(-5.5);
+        Assert.Contains($"UID:{dinner}@scoutzo.app", unfolded);
+        Assert.Contains($"DTSTART:{start:yyyyMMdd'T'HHmmss'Z'}", unfolded);
+        Assert.Contains($"DTEND:{start.AddMinutes(90):yyyyMMdd'T'HHmmss'Z'}", unfolded); // from the duration
+        Assert.Contains($"DTEND:{start.AddHours(4.5):yyyyMMdd'T'HHmmss'Z'}", unfolded); // the movie's end time
+        Assert.Contains("LOCATION:Rooftop Grill\\; Jubilee Hills", unfolded);
+        Assert.Contains("Length not set.", unfolded); // dessert: no end is made up
+        Assert.Contains("window table", unfolded);
+        Assert.Contains("STATUS:TENTATIVE", unfolded);
+
+        // Friends with the link get the same events without the notes.
+        var token = (await (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "7d" })).Json()).GetProperty("token").GetString();
+        var shared = (await (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{token}/calendar")).Content.ReadAsStringAsync()).Replace("\r\n ", "", StringComparison.Ordinal);
+        Assert.Equal(3, shared.Split("BEGIN:VEVENT").Length - 1);
+        Assert.DoesNotContain(dinner.ToString(), shared); // no internal ids
+        Assert.DoesNotContain("window table", shared);
+        Assert.Equal(HttpStatusCode.NotFound, (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{new string('x', 43)}/calendar")).StatusCode);
+
+        // A dated plan without times is one all-day event; an undated one can't be exported; others' plans are 404.
+        var allDay = await NewPlan(owner, new { title = "Beach day", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(), items = new object[] { new { itemType = "custom", title = "Swim", stepKind = "custom" } } });
+        var day = await (await owner.GetAsync($"/api/plans/{allDay}/calendar")).Content.ReadAsStringAsync();
+        Assert.Contains($"DTSTART;VALUE=DATE:{Saturday:yyyyMMdd}", day);
+        Assert.Contains($"DTEND;VALUE=DATE:{Saturday.AddDays(1):yyyyMMdd}", day);
+        var undated = await NewPlan(owner, new { title = "Someday", timeZone = "Asia/Kolkata", clientDraftId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync($"/api/plans/{undated}/calendar")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await (await ApiClient.SignedInAsync(db.Factory)).GetAsync($"/api/plans/{id}/calendar")).StatusCode);
+    }
+
     private static Task<HttpResponseMessage> Schedule(HttpClient client, Guid id, object body, string? ifMatch)
     {
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{id}/schedule") { Content = JsonContent.Create(body) };

@@ -32,7 +32,7 @@ function TemplateCard({
     <button
       type="button"
       onClick={onPick}
-      className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-border bg-bg px-3 py-2 text-left hover:border-accent"
+      className="flex min-h-14 w-full min-w-0 items-center gap-3 rounded-xl border border-border bg-bg px-3 py-2 text-left hover:border-accent"
     >
       <span aria-hidden className="text-xl">
         {template.icon}
@@ -59,7 +59,7 @@ export function TemplateStarter({
   return (
     <div className="space-y-2 text-left">
       <p className="text-center text-xs text-muted">Or start from a template</p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {builtInTemplates.map((t) => (
           <TemplateCard key={t.id} template={t} onPick={() => onPick(t)} />
         ))}

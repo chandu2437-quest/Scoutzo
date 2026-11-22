@@ -7,7 +7,7 @@ mapped to the spec), the gaps, the delivery slices and every deviation from the 
 
 | Spec part | Phase | Status |
 |---|---|---|
-| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 templates, estimates, validate / schedule done |
+| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 done (templates, estimates, validate / schedule, calendar export, picker paging) |
 | §14–16 Sharing without an account | P0 (view-only share, copy / start new as guest, privacy, revoke) | Partly built |
 | §17–22 AI planning | P2+ (not a release dependency) | Not started |
 | §23–27 Collaboration: invitations, RSVP, proposals, polls, expenses | Later (needs its own review) | Not started |
@@ -235,6 +235,33 @@ estimates there yet; unknown travel is never treated as zero).
 call confirms the saved date, time and zone instead of taking them in its body (the builder saves first); "closed venue" isn't
 checked (we have no opening hours for a future date, only "open now"); `PATCH` / `PUT` `status: scheduled` still work for
 older clients (date and a step required) but the web only schedules through the dialog.
+
+## P1-D: calendar export and picker paging (2026-11-22)
+
+- **Calendar export** is built by the API (`Managers/PlanCalendar.cs`, RFC 5545: escaping, 75-octet line folding):
+  `GET /api/plans/{id}/calendar` (owner; step notes included; 400 without a date) and `GET /api/shared/plans/{token}/calendar`
+  (anyone with the link; no notes; event UIDs are one-way hashes, so no internal ids; noindex, no-store; 404 for unknown,
+  revoked or expired links). One event per timed step at its UTC instants, ending at its end time or estimated duration;
+  with neither, no end is invented ("Length not set."). Location = the place name, URL = its map link, STATUS from the plan
+  (draft → tentative, scheduled → confirmed, cancelled). A dated plan without timed steps is one event (its start/end time,
+  else all day). Stable UIDs, so re-importing updates the events. The web downloads through Next routes
+  `/plans/{id}/calendar` and `/p/{token}/calendar` (the browser only talks to Next). Offered on the plan page, the shared
+  page, the schedule dialog's new **Scheduled ✓** step, and the builder when editing a saved plan with nothing unsaved (an
+  unsaved draft has no UTC times yet). Replaces the old browser-built file, which gave every step a made-up 1-hour length.
+- **Picker paging:** movie search pages from the catalog (12 per page, **Show more**, duplicates dropped); debounced 300 ms,
+  and each request is numbered so a slower older answer never replaces a newer one (server actions can't be aborted, so
+  stale answers are dropped instead). Ideas (now all, not the first 24) and Saved items show 12 at a time with **Show more
+  (N)** and a **Filter these** box over what's loaded. Places show 10 of the search's results, then the rest of the same
+  results (no new search).
+- Fixed: the builder's template cards made `/plans/new` 425px wide on phones (long notes in an auto-sized grid column), so
+  phones zoomed out and the picker's buttons were clipped; the grid now uses a shrinkable column.
+- Checked: API test (durations / end times / no invented end / notes / escaping and folding / all-day / 400 undated /
+  shared without notes or ids / 404s); `.ics` downloads through both Next routes; browser at 1440 and 390 (movie paging
+  12 → 24, ideas Show more + filter, schedule → Scheduled ✓ → calendar link, builder edit link, page width 390).
+
+**Deviations:** place search stays on explicit Search (Enter / button) rather than search-as-you-type, because each Google
+search is billed (AGENTS.md cost rules); paging places means showing the rest of one search's results, not fetching more
+pages. Browse lists without a query (recent cinema / new on streaming) stay at 8 each.
 
 ## Delivery slices (each a small reviewable commit, screenshots at 1440×900 and 390×844)
 

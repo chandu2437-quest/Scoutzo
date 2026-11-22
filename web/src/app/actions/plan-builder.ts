@@ -32,7 +32,7 @@ export type PickerOption = {
 
 /** Editorial ideas, the plan's occasion first when known. */
 export async function builderIdeas(): Promise<PickerOption[]> {
-  const ideas = await listExperiences({ pageSize: 24 });
+  const ideas = await listExperiences({ pageSize: 100 });
   return ideas.items.map((e) => {
     const photo = experiencePhoto({ id: e.id });
     return {

@@ -193,9 +193,8 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
               </a>
             )}
             <AddToCalendar
-              planId={plan.id}
-              title={plan.title}
-              items={items}
+              href={`/plans/${plan.id}/calendar`}
+              hasDate={plan.startDate !== null}
               compact
             />
             <EventMenu

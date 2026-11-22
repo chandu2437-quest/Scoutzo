@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { schedulePlan, validatePlan } from "@/app/actions/plans";
 import type { PlanValidation } from "@/lib/api/plans";
+import { AddToCalendar } from "./add-to-calendar";
 import { formatDay, formatMoney, formatTime } from "@/lib/plan-format";
 
 type Choice = "earlier" | "later";
@@ -38,6 +39,7 @@ export function PlanScheduleDialog({
   const [acknowledged, setAcknowledged] = useState(false);
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [scheduled, setScheduled] = useState(false);
   const [pending, start] = useTransition();
   const panel = useRef<HTMLDivElement>(null);
 
@@ -97,7 +99,7 @@ export function PlanScheduleDialog({
           choice: choices[`${a.itemId}:${a.field}`] ?? (a.chosen as Choice),
         })),
       );
-      if (result.ok) onScheduled();
+      if (result.ok) setScheduled(true);
       else if ("validation" in result) {
         setValidation(result.validation);
         setAcknowledged(false);
@@ -129,7 +131,7 @@ export function PlanScheduleDialog({
             id="schedule-heading"
             className="truncate text-base font-semibold"
           >
-            Schedule this plan?
+            {scheduled ? "Scheduled ✓" : "Schedule this plan?"}
           </h2>
           <button
             type="button"
@@ -141,160 +143,183 @@ export function PlanScheduleDialog({
           </button>
         </div>
 
-        <div className="min-h-0 space-y-4 overflow-y-auto p-4 text-sm">
-          {loadFailed && (
-            <p role="alert" className="text-danger">
-              The plan couldn&apos;t be checked. Close this and try again.
-            </p>
-          )}
-          {!validation && !loadFailed && (
-            <p className="text-muted">Checking the plan…</p>
-          )}
-
-          {message && (
-            <p role="status" className="rounded-lg bg-surface px-3 py-2">
-              {message}
-            </p>
-          )}
-
-          {errors.length > 0 && (
-            <div className="space-y-2">
-              <p className="font-semibold">Before you can schedule it</p>
-              <ul className="space-y-2">
-                {errors.map((e) => (
-                  <li
-                    key={e.key}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/40 px-3 py-2"
-                  >
-                    <span>{e.message}</span>
-                    {e.field === "startDate" && (
-                      <button
-                        type="button"
-                        onClick={onFixDate}
-                        className="h-9 rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-fg"
-                      >
-                        Pick a date
-                      </button>
-                    )}
-                    {e.field === "items" && (
-                      <button
-                        type="button"
-                        onClick={onClose}
-                        className="h-9 rounded-lg border border-border px-3 text-[13px] font-semibold"
-                      >
-                        Add a step
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+        {scheduled ? (
+          <>
+            <div className="space-y-3 p-4 text-sm">
+              <p role="status">
+                It&apos;s on your upcoming plans. Add it to your calendar so it
+                shows up with everything else.
+              </p>
+              <AddToCalendar href={`/plans/${planId}/calendar`} hasDate />
             </div>
-          )}
-
-          {validation?.ready &&
-            validation.ambiguousTimes.map((a) => {
-              const name = `${a.itemId}:${a.field}`;
-              const time = formatTime(a.local);
-              return (
-                <fieldset
-                  key={name}
-                  className="space-y-2 rounded-lg border border-border px-3 py-2"
-                >
-                  <legend className="px-1 font-semibold">
-                    {a.field === "endsAt" ? "Ends" : "Starts"} at {time} on{" "}
-                    {formatDay(a.local)}: which one?
-                  </legend>
-                  <p className="text-xs text-muted">
-                    The clocks go back that night, so {time} happens twice.
-                    Which one is “{a.itemTitle}”?
-                  </p>
-                  {(["earlier", "later"] as const).map((choice) => (
-                    <label
-                      key={choice}
-                      className="flex min-h-11 cursor-pointer items-center gap-2"
-                    >
-                      <input
-                        type="radio"
-                        name={name}
-                        checked={(choices[name] ?? a.chosen) === choice}
-                        onChange={() =>
-                          setChoices((c) => ({ ...c, [name]: choice }))
-                        }
-                        className="size-4 accent-[var(--color-accent)]"
-                      />
-                      <span>
-                        {time}, the{" "}
-                        {choice === "earlier"
-                          ? "first time (before the clocks go back"
-                          : "second time (after the clocks go back"}
-                        ,{" "}
-                        {offsetLabel(
-                          choice === "earlier"
-                            ? a.earlierOffsetMinutes
-                            : a.laterOffsetMinutes,
-                        )}
-                        )
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-              );
-            })}
-
-          {validation?.ready && warnings.length > 0 && (
-            <div className="space-y-2">
-              <p className="font-semibold">Worth knowing</p>
-              <ul className="list-disc space-y-1 pl-5">
-                {warnings.map((w) => (
-                  <li key={w.key}>{w.message}</li>
-                ))}
-              </ul>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
-                <input
-                  type="checkbox"
-                  checked={acknowledged}
-                  onChange={(e) => setAcknowledged(e.target.checked)}
-                  className="size-4 accent-[var(--color-accent)]"
-                />
-                I&apos;ve read these. Schedule it anyway.
-              </label>
+            <div className="flex shrink-0 border-t border-border p-4">
+              <button
+                type="button"
+                onClick={onScheduled}
+                className="h-11 w-full rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg"
+              >
+                Done
+              </button>
             </div>
-          )}
-
-          {validation?.ready && (
-            <p className="text-xs text-muted">
-              {validation.knownTotal != null && (
-                <>
-                  Known cost {formatMoney(validation.knownTotal, currency)}
-                  {validation.unknownCostCount > 0
-                    ? ` + ${validation.unknownCostCount} unknown`
-                    : ""}
-                  .{" "}
-                </>
+          </>
+        ) : (
+          <>
+            <div className="min-h-0 space-y-4 overflow-y-auto p-4 text-sm">
+              {loadFailed && (
+                <p role="alert" className="text-danger">
+                  The plan couldn&apos;t be checked. Close this and try again.
+                </p>
               )}
-              Scheduling isn&apos;t booking: reserve tables and tickets
-              yourself.
-            </p>
-          )}
-        </div>
+              {!validation && !loadFailed && (
+                <p className="text-muted">Checking the plan…</p>
+              )}
 
-        <div className="flex shrink-0 flex-col gap-2 border-t border-border p-4 sm:flex-row-reverse">
-          <button
-            type="button"
-            disabled={!canSchedule}
-            onClick={schedule}
-            className="h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg disabled:opacity-50"
-          >
-            {pending && validation ? "Scheduling…" : "Schedule"}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-11 rounded-xl px-4 text-sm text-muted hover:text-fg sm:mr-auto"
-          >
-            Not now
-          </button>
-        </div>
+              {message && (
+                <p role="status" className="rounded-lg bg-surface px-3 py-2">
+                  {message}
+                </p>
+              )}
+
+              {errors.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-semibold">Before you can schedule it</p>
+                  <ul className="space-y-2">
+                    {errors.map((e) => (
+                      <li
+                        key={e.key}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-danger/40 px-3 py-2"
+                      >
+                        <span>{e.message}</span>
+                        {e.field === "startDate" && (
+                          <button
+                            type="button"
+                            onClick={onFixDate}
+                            className="h-9 rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-fg"
+                          >
+                            Pick a date
+                          </button>
+                        )}
+                        {e.field === "items" && (
+                          <button
+                            type="button"
+                            onClick={onClose}
+                            className="h-9 rounded-lg border border-border px-3 text-[13px] font-semibold"
+                          >
+                            Add a step
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {validation?.ready &&
+                validation.ambiguousTimes.map((a) => {
+                  const name = `${a.itemId}:${a.field}`;
+                  const time = formatTime(a.local);
+                  return (
+                    <fieldset
+                      key={name}
+                      className="space-y-2 rounded-lg border border-border px-3 py-2"
+                    >
+                      <legend className="px-1 font-semibold">
+                        {a.field === "endsAt" ? "Ends" : "Starts"} at {time} on{" "}
+                        {formatDay(a.local)}: which one?
+                      </legend>
+                      <p className="text-xs text-muted">
+                        The clocks go back that night, so {time} happens twice.
+                        Which one is “{a.itemTitle}”?
+                      </p>
+                      {(["earlier", "later"] as const).map((choice) => (
+                        <label
+                          key={choice}
+                          className="flex min-h-11 cursor-pointer items-center gap-2"
+                        >
+                          <input
+                            type="radio"
+                            name={name}
+                            checked={(choices[name] ?? a.chosen) === choice}
+                            onChange={() =>
+                              setChoices((c) => ({ ...c, [name]: choice }))
+                            }
+                            className="size-4 accent-[var(--color-accent)]"
+                          />
+                          <span>
+                            {time}, the{" "}
+                            {choice === "earlier"
+                              ? "first time (before the clocks go back"
+                              : "second time (after the clocks go back"}
+                            ,{" "}
+                            {offsetLabel(
+                              choice === "earlier"
+                                ? a.earlierOffsetMinutes
+                                : a.laterOffsetMinutes,
+                            )}
+                            )
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  );
+                })}
+
+              {validation?.ready && warnings.length > 0 && (
+                <div className="space-y-2">
+                  <p className="font-semibold">Worth knowing</p>
+                  <ul className="list-disc space-y-1 pl-5">
+                    {warnings.map((w) => (
+                      <li key={w.key}>{w.message}</li>
+                    ))}
+                  </ul>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={acknowledged}
+                      onChange={(e) => setAcknowledged(e.target.checked)}
+                      className="size-4 accent-[var(--color-accent)]"
+                    />
+                    I&apos;ve read these. Schedule it anyway.
+                  </label>
+                </div>
+              )}
+
+              {validation?.ready && (
+                <p className="text-xs text-muted">
+                  {validation.knownTotal != null && (
+                    <>
+                      Known cost {formatMoney(validation.knownTotal, currency)}
+                      {validation.unknownCostCount > 0
+                        ? ` + ${validation.unknownCostCount} unknown`
+                        : ""}
+                      .{" "}
+                    </>
+                  )}
+                  Scheduling isn&apos;t booking: reserve tables and tickets
+                  yourself.
+                </p>
+              )}
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-2 border-t border-border p-4 sm:flex-row-reverse">
+              <button
+                type="button"
+                disabled={!canSchedule}
+                onClick={schedule}
+                className="h-11 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-fg disabled:opacity-50"
+              >
+                {pending && validation ? "Scheduling…" : "Schedule"}
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-11 rounded-xl px-4 text-sm text-muted hover:text-fg sm:mr-auto"
+              >
+                Not now
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

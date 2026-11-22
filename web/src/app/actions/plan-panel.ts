@@ -58,3 +58,22 @@ export async function panelIdeas(occasion: string | null): Promise<PanelOption[]
   const ideas = await listExperiences({ occasion: occasion ?? undefined, pageSize: 24 });
   return ideas.items.map((e) => ({ id: e.id, title: e.title, note: e.summary, posterPath: null, experience: true }));
 }
+
+/** One page (12) of a title search, for the builder's picker "Show more"; null when the search failed. */
+export async function searchMoviesPage(query: string, page: number): Promise<{ items: PanelOption[]; hasMore: boolean } | null> {
+  const q = query.replace(/\s+/g, " ").trim().slice(0, 80);
+  const n = Math.min(Math.max(Math.trunc(page) || 1, 1), 20);
+  if (!q) return { items: [], hasMore: false };
+  const found = await searchCatalogItems({ q, sort: "popularity", page: n, pageSize: 12 });
+  if (!found.ok) return null;
+  return {
+    items: found.data.items.map((t) => ({
+      id: t.id,
+      title: t.title,
+      note: [t.releaseYear, t.kind].filter(Boolean).join(" · "),
+      posterPath: t.posterPath,
+      experience: false,
+    })),
+    hasMore: n * found.data.pageSize < found.data.totalCount,
+  };
+}

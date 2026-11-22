@@ -33,6 +33,7 @@ import {
 import { instantiate, startFor, type PlanTemplate } from "@/lib/plan-templates";
 import { isTmdbPath, tmdbSrc } from "../poster";
 import { duration, SummaryFacts } from "./summary-panel";
+import { AddToCalendar } from "../add-to-calendar";
 import { PlanScheduleDialog } from "../plan-schedule-dialog";
 import { TemplateDialog, TemplateStarter } from "./templates";
 import {
@@ -1371,6 +1372,13 @@ function PlanSummary({
               >
                 Discard changes
               </button>
+            )}
+            {/* The export is the saved plan (its UTC times come from the server), so only once nothing is unsaved. */}
+            {draft.planId && !dirty && (
+              <AddToCalendar
+                href={`/plans/${draft.planId}/calendar`}
+                hasDate={!!draft.date}
+              />
             )}
           </>
         ) : (
