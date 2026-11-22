@@ -114,6 +114,15 @@ internal sealed class PlanItem
 
     public decimal? EstimatedCost { get; set; }
 
+    /// <summary>"perPerson" when <see cref="EstimatedCost"/> is per person; null = for the whole group.</summary>
+    public string? CostBasis { get; set; }
+
+    /// <summary>People the per-person cost is for; null = the plan's party size.</summary>
+    public int? Quantity { get; set; }
+
+    /// <summary>How long the step takes (an estimate), when known.</summary>
+    public int? DurationMinutes { get; set; }
+
     public string? Notes { get; set; }
 
     /// <summary>Where the step happens: the places provider's id (the only provider data we may keep) …</summary>

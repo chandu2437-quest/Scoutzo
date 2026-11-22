@@ -8,7 +8,7 @@ import { placeholder, type BuilderItem, type ItemKind } from "./plan-builder";
 export type TemplateStep = {
   kind: ItemKind;
   title: string;
-  /** Editorial estimate of how long the step takes (used only to suggest start times). */
+  /** Editorial estimate of how long the step takes: the step's duration estimate, and the gap to the next suggested start. */
   minutes: number;
 };
 
@@ -110,7 +110,7 @@ function addMinutes(time: string, minutes: number): string | null {
 
 /**
  * The template's steps as new placeholders. With a start time (the plan's, or the end of the last timed step when adding
- * after existing steps), each step gets a suggested start one after another; otherwise steps have no time.
+ * after existing steps), each step gets a suggested start one after another; otherwise steps have no time. Each step's duration is the template's estimate (editable).
  */
 export function instantiate(
   template: PlanTemplate,
@@ -118,7 +118,7 @@ export function instantiate(
 ): BuilderItem[] {
   let at = start;
   return template.steps.map((s) => {
-    const item = placeholder(s.kind, s.title, at);
+    const item = placeholder(s.kind, s.title, at, s.minutes);
     at = at ? addMinutes(at, s.minutes) : null;
     return item;
   });

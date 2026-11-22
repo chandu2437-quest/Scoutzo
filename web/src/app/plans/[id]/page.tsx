@@ -428,8 +428,13 @@ function StepRow({
               )}
             </div>
             {item.estimatedCost !== null && (
-              <span className="shrink-0 text-xs text-muted">
-                {formatMoney(item.estimatedCost, currency)}
+              <span className="shrink-0 text-right text-xs text-muted">
+                {formatMoney(item.groupCost ?? item.estimatedCost, currency)}
+                {item.costBasis === "perPerson" && (
+                  <span className="block">
+                    {formatMoney(item.estimatedCost, currency)} per person
+                  </span>
+                )}
               </span>
             )}
           </div>

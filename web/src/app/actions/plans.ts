@@ -275,6 +275,10 @@ export async function updateItemForm(
       startsAt: localDateTime(form, "start"),
       endsAt: localDateTime(form, "end"),
       estimatedCost: cost ? Number(cost) : null,
+      // Set in the builder; this form keeps them as they are.
+      costBasis: String(form.get("costBasis") ?? "") || null,
+      quantity: Number(form.get("quantity")) || null,
+      durationMinutes: Number(form.get("durationMinutes")) || null,
       notes: String(form.get("notes") ?? ""),
     },
   });
@@ -492,6 +496,9 @@ export async function repairStepPlace(
         startsAt: step.startsAt,
         endsAt: step.endsAt,
         estimatedCost: step.estimatedCost,
+        costBasis: step.costBasis,
+        quantity: step.quantity,
+        durationMinutes: step.durationMinutes,
         notes: "",
       },
     });

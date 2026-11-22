@@ -191,6 +191,14 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CostBasis")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("EndsAtLocal")
                         .HasColumnType("datetime2(0)");
 
@@ -227,6 +235,9 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                     b.Property<Guid>("PlanId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("Quantity")
+                        .HasColumnType("int");
+
                     b.Property<Guid?>("ReferenceId")
                         .HasColumnType("uniqueidentifier");
 
@@ -258,6 +269,12 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                     b.ToTable("PlanItems", "plans", t =>
                         {
                             t.HasCheckConstraint("CK_PlanItems_Cost", "[EstimatedCost] IS NULL OR [EstimatedCost] >= 0");
+
+                            t.HasCheckConstraint("CK_PlanItems_CostBasis", "[CostBasis] IS NULL OR [CostBasis] = 'perPerson'");
+
+                            t.HasCheckConstraint("CK_PlanItems_Duration", "[DurationMinutes] IS NULL OR ([DurationMinutes] >= 1 AND [DurationMinutes] <= 1440)");
+
+                            t.HasCheckConstraint("CK_PlanItems_Quantity", "[Quantity] IS NULL OR ([Quantity] >= 1 AND [Quantity] <= 100)");
 
                             t.HasCheckConstraint("CK_PlanItems_Reference", "([ItemType] = 'Custom') OR [ReferenceId] IS NOT NULL");
                         });

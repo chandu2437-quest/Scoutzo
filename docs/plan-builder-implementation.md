@@ -7,7 +7,7 @@ mapped to the spec), the gaps, the delivery slices and every deviation from the 
 
 | Spec part | Phase | Status |
 |---|---|---|
-| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 templates done |
+| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 templates + estimates done |
 | §14–16 Sharing without an account | P0 (view-only share, copy / start new as guest, privacy, revoke) | Partly built |
 | §17–22 AI planning | P2+ (not a release dependency) | Not started |
 | §23–27 Collaboration: invitations, RSVP, proposals, polls, expenses | Later (needs its own review) | Not started |
@@ -179,6 +179,31 @@ are not built.
 
 **Deviation:** "complementary recommendations" (suggest a venue near the anchor) are not in this slice; the place pickers
 already search near the plan's area.
+
+## P1-B: estimates (2026-11-22)
+
+- **Data:** `PlanItems.CostBasis` (null = for the group, `perPerson`), `Quantity` (people a per-person cost is for; null =
+  the plan's party size), `DurationMinutes` (1–1440). Migration `PlanItemEstimates` (additive, check constraints).
+  `EstimatedCost` stays the amount as entered; the group cost is derived (`PlanItemRecord.GroupCost`), so per-person
+  costs follow party-size changes.
+- **API:** `costBasis`, `quantity`, `durationMinutes` on the builder's create / PUT items and on the plan page's item PUT
+  (which sends them back unchanged, since that endpoint clears what isn't sent); item views add them plus `groupCost`;
+  `estimatedTotal` sums group costs; the plan's total time runs to the last step's end (`endsAt`, else start + duration);
+  shared links show the group cost (when costs are shown) and the duration. 400 for a bad basis, quantity or duration.
+- **Builder:** each step has "Takes about" (Not sure, 30 min … 8 h; templates fill in their estimate) and a cost "for the
+  group" or "per person × N people" (N defaults to the plan's people; the editor shows the group total). Cards show
+  "~1 h 30 min · ~₹600 (₹300 × 2)". The summary (one `SummaryFacts` for the builder and the plan page) shows **Total
+  time** (first start to last end, gaps included; "to the last start" when the last length is unknown), **Activity time**
+  (known durations + "N not estimated"), known cost + unknown count, budget left so far, travel "Not calculated".
+- **Overlaps (AT-07):** consecutive timed steps where the next starts before this one ends: the card says "Starts 30 min
+  before “Dinner” ends" with **Start at 7:30 pm** (keeps an end-timed step's length); the summary lists them under Timing.
+  Nothing moves until the person presses it.
+- Checked: API test (AT-06: 2 × 30 per person + 15 flat + unknown → 75 known; party size 4 → 135; plan-page edit keeps the
+  estimates; shared view; bad values → 400); browser at 1440 and 390 (template durations, per-person cost, overlap and its
+  fix, save → plan page summary).
+
+**Deviation:** travel between stops is still "Not calculated" in the builder and isn't added to overlap checks (no route
+estimates there yet; unknown travel is never treated as zero).
 
 ## Delivery slices (each a small reviewable commit, screenshots at 1440×900 and 390×844)
 

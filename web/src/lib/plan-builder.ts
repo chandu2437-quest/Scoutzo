@@ -29,10 +29,21 @@ export type BuilderItem = {
   refId: string | null;
   /** Thumbnail: a TMDB poster path, a Google photo name or an idea photo URL. */
   image: { type: "poster" | "place" | "url"; value: string } | null;
-  /** Estimated cost for the whole group; null = unknown (never zero by default). */
+  /** Estimated cost as entered (see `costBasis`); null = unknown (never zero by default). */
   cost: number | null;
+  /** "group": `cost` is for everyone; "perPerson": `cost` × `quantity` (or the plan's people). */
+  costBasis: CostBasis;
+  /** People a per-person cost is for; null = the plan's people. */
+  quantity: number | null;
+  /** How long the step takes, in minutes (an estimate); null = unknown. An end time, when set, wins. */
+  duration: number | null;
   notes: string;
 };
+
+export type CostBasis = "group" | "perPerson";
+
+/** Longest estimate for one step (a full day), as the API allows. */
+export const MaxDuration = 24 * 60;
 
 export type BuilderDraft = {
   version: 1;
@@ -190,37 +201,134 @@ export function missingFor(item: BuilderItem): string | null {
   return null;
 }
 
+/** The step's cost for the whole group: per person × people, or the flat amount; null when unknown. */
+export function groupCost(item: BuilderItem, people: number): number | null {
+  if (item.cost === null) return null;
+  return item.costBasis === "perPerson"
+    ? item.cost * (item.quantity ?? people)
+    : item.cost;
+}
+
+/** "HH:mm" → minutes after midnight. */
+export function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+}
+
+/** Minutes after midnight → "HH:mm" (wraps past midnight). */
+export function timeOf(minutes: number): string {
+  const m = ((minutes % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+/** How long the step takes: from its end time when set (past midnight = next day), else its estimate. */
+export function stepMinutes(item: BuilderItem): number | null {
+  if (item.time && item.end) {
+    const d = minutesOf(item.end) - minutesOf(item.time);
+    return d > 0 ? d : d + 1440;
+  }
+  return item.duration;
+}
+
+/** A step that starts before the one before it ends (spec AT-07): a warning with a suggested start, never applied silently. */
+export type Overlap = {
+  key: string;
+  /** The step before it. */
+  after: string;
+  /** When the step before ends, "HH:mm": the suggested new start. */
+  suggest: string;
+  /** Minutes of overlap. */
+  minutes: number;
+};
+
 export type BuilderSummary = {
-  /** Sum of the known estimates (whole group). */
+  /** Sum of the known estimates for the whole group. */
   knownCost: number | null;
   unknownCostCount: number;
   budget: number | null;
   /** Budget minus known costs; provisional while any cost is unknown. */
   remaining: number | null;
-  /** First to last timed step, in minutes (only when at least two are timed). */
+  /** Elapsed time from the first start to the last end (or start), gaps included; null with too little to go on. */
   spanMinutes: number | null;
+  /** True when the span runs to the last step's end; false when only to its start. */
+  spanToEnd: boolean;
+  /** Sum of the known step durations (activity time, no gaps or travel). */
+  activityMinutes: number | null;
+  unknownDurationCount: number;
+  overlaps: Overlap[];
   missing: { key: string; text: string }[];
 };
 
 export function summarize(draft: BuilderDraft): BuilderSummary {
-  const known = draft.items.filter((i) => i.cost !== null).map((i) => i.cost!);
+  const costs = draft.items.map((i) => groupCost(i, draft.people));
+  const known = costs.filter((c): c is number => c !== null);
   const knownCost = known.length > 0 ? known.reduce((a, b) => a + b, 0) : null;
   const budgetValue = draft.budget.trim() === "" ? null : Number(draft.budget);
   const budget =
     budgetValue !== null && Number.isFinite(budgetValue) && budgetValue >= 0
       ? budgetValue
       : null;
-  const times = draft.items
-    .map((i) => i.time)
-    .filter((t): t is string => !!t)
-    .map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)))
-    .sort((a, b) => a - b);
+
+  // Times as minutes from the plan's first day, so steps on later days (multi-day plans) sort and compare correctly.
+  const first = draft.date ? Date.parse(`${draft.date}T00:00:00Z`) : NaN;
+  const dayOffset = (day: string | null) =>
+    day && Number.isFinite(first)
+      ? Math.round((Date.parse(`${day}T00:00:00Z`) - first) / 86_400_000) * 1440
+      : 0;
+  const timed = draft.items
+    .filter((i) => i.time)
+    .map((i) => {
+      const start = dayOffset(i.day) + minutesOf(i.time!);
+      const length = stepMinutes(i);
+      return { item: i, start, end: length === null ? null : start + length };
+    });
+
+  let spanMinutes: number | null = null;
+  let spanToEnd = false;
+  if (timed.length > 0) {
+    const from = Math.min(...timed.map((t) => t.start));
+    const lastStart = Math.max(...timed.map((t) => t.start));
+    const ends = timed.filter((t) => t.end !== null).map((t) => t.end!);
+    const lastEnd = ends.length ? Math.max(...ends) : null;
+    // The span reaches the last end only when the step that starts last has a known length.
+    const last = timed.find((t) => t.start === lastStart)!;
+    if (last.end !== null && lastEnd !== null) {
+      spanMinutes = lastEnd - from;
+      spanToEnd = true;
+    } else if (timed.length >= 2) spanMinutes = lastStart - from;
+    if (spanMinutes !== null && spanMinutes <= 0) spanMinutes = null;
+  }
+
+  const durations = draft.items.map(stepMinutes);
+  const knownDurations = durations.filter((d): d is number => d !== null);
+
+  // Consecutive steps in the itinerary's order, both timed: the next can't start before this one ends. Travel isn't known
+  // in the builder, so it isn't added (it never counts as zero in the summary).
+  const overlaps: Overlap[] = [];
+  for (let n = 1; n < draft.items.length; n++) {
+    const prev = timed.find((t) => t.item.key === draft.items[n - 1].key);
+    const cur = timed.find((t) => t.item.key === draft.items[n].key);
+    if (!prev || !cur || prev.end === null) continue;
+    if (prev.end > cur.start && cur.start >= prev.start)
+      overlaps.push({
+        key: cur.item.key,
+        after: prev.item.title,
+        suggest: timeOf(prev.end),
+        minutes: prev.end - cur.start,
+      });
+  }
+
   return {
     knownCost,
     unknownCostCount: draft.items.length - known.length,
     budget,
     remaining: budget !== null ? budget - (knownCost ?? 0) : null,
-    spanMinutes: times.length >= 2 ? times[times.length - 1] - times[0] : null,
+    spanMinutes,
+    spanToEnd,
+    activityMinutes: knownDurations.length
+      ? knownDurations.reduce((a, b) => a + b, 0)
+      : null,
+    unknownDurationCount: draft.items.length - knownDurations.length,
+    overlaps,
     missing: draft.items.flatMap((i) => {
       const text = missingFor(i);
       return text ? [{ key: i.key, text: `${text} for “${i.title}”` }] : [];
@@ -265,6 +373,7 @@ export function placeholder(
   kind: ItemKind,
   title: string,
   time: string | null = null,
+  duration: number | null = null,
 ): BuilderItem {
   return {
     key: newKey(),
@@ -278,6 +387,9 @@ export function placeholder(
     refId: null,
     image: null,
     cost: null,
+    costBasis: "group",
+    quantity: null,
+    duration,
     notes: "",
   };
 }
@@ -338,6 +450,23 @@ export function parseDraft(raw: unknown): BuilderDraft | null {
           ? i.image
           : null,
       cost: typeof i.cost === "number" && i.cost >= 0 ? i.cost : null,
+      // Drafts saved before estimates existed have none of these.
+      costBasis: (i.costBasis === "perPerson"
+        ? "perPerson"
+        : "group") as CostBasis,
+      quantity:
+        i.costBasis === "perPerson" &&
+        typeof i.quantity === "number" &&
+        i.quantity >= 1 &&
+        i.quantity <= MaxPeople
+          ? Math.round(i.quantity)
+          : null,
+      duration:
+        typeof i.duration === "number" &&
+        i.duration >= 1 &&
+        i.duration <= MaxDuration
+          ? Math.round(i.duration)
+          : null,
       notes: typeof i.notes === "string" ? i.notes.slice(0, 1000) : "",
     }));
   return {
@@ -418,6 +547,9 @@ export function toSaveBody(draft: BuilderDraft) {
         startsAt,
         endsAt,
         estimatedCost: i.cost,
+        costBasis: i.costBasis,
+        quantity: i.costBasis === "perPerson" ? i.quantity : null,
+        durationMinutes: i.duration,
         notes: i.notes.trim() || null,
         placeId: i.place ? i.place.placeId || null : null,
         placeName: i.place?.name ?? null,
@@ -453,6 +585,9 @@ export type SavedPlanForBuilder = {
     startsAt: string | null;
     endsAt: string | null;
     estimatedCost: number | null;
+    costBasis?: string | null;
+    quantity?: number | null;
+    durationMinutes?: number | null;
     notes: string | null;
     placeId?: string | null;
     placeName?: string | null;
@@ -528,6 +663,9 @@ export function fromSaved(
               ? { type: "url", value: idea }
               : null,
         cost: i.estimatedCost,
+        costBasis: i.costBasis === "perPerson" ? "perPerson" : "group",
+        quantity: i.costBasis === "perPerson" ? (i.quantity ?? null) : null,
+        duration: i.durationMinutes ?? null,
         notes: i.notes ?? "",
       };
     }),
@@ -559,7 +697,9 @@ export type SharedPlanForCopy = {
     startsAt: string | null;
     endsAt: string | null;
     placeName: string | null;
+    /** The step's cost for the whole group (only when the owner showed costs). */
     estimatedCost?: number | null;
+    durationMinutes?: number | null;
     place?: {
       placeId?: string | null;
       kind?: string | null;
@@ -598,6 +738,7 @@ export function fromShared(shared: SharedPlanForCopy): BuilderDraft {
       startsAt: i.startsAt,
       endsAt: i.endsAt,
       estimatedCost: i.estimatedCost ?? null,
+      durationMinutes: i.durationMinutes ?? null,
       notes: null,
       placeId: i.place?.placeId ?? null,
       placeName: i.placeName,

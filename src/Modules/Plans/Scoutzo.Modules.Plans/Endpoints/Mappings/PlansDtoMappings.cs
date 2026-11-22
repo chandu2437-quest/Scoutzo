@@ -116,7 +116,11 @@ internal static class PlansDtoMappings
         x.PlaceName,
         x.PlaceUrl,
         x.Place?.ToDto(),
-        x.StepKind);
+        x.StepKind,
+        x.CostBasis,
+        x.Quantity,
+        x.DurationMinutes,
+        x.GroupCost);
 
     public static PlanItemView ToModel(this PlanItemViewDto x) => new(
         x.Id,
@@ -137,7 +141,11 @@ internal static class PlansDtoMappings
         x.PlaceName,
         x.PlaceUrl,
         x.Place?.ToModel(),
-        x.StepKind);
+        x.StepKind,
+        x.CostBasis,
+        x.Quantity,
+        x.DurationMinutes,
+        x.GroupCost);
 
     public static SavePlanRequest ToModel(this SavePlanRequestDto x) => new(
         x.Title, x.StartDate, x.EndDate, x.StartTime, x.EndTime, x.Area, x.PartySize, x.BudgetAmount, x.Notes, x.Status,
@@ -148,10 +156,12 @@ internal static class PlansDtoMappings
         x.Items is null ? null : [.. x.Items.Select(i => i.ToModelOrDto())]);
 
     private static SavePlanItem ToModelOrDto(this SavePlanItemDto x) => new(
-        x.Id, x.StepKind, x.ItemType, x.ReferenceId, x.Title, x.StartsAt, x.EndsAt, x.EstimatedCost, x.Notes, x.PlaceId, x.PlaceName, x.PlaceKind);
+        x.Id, x.StepKind, x.ItemType, x.ReferenceId, x.Title, x.StartsAt, x.EndsAt, x.EstimatedCost, x.Notes, x.PlaceId, x.PlaceName, x.PlaceKind,
+        x.CostBasis, x.Quantity, x.DurationMinutes);
 
     private static SavePlanItemDto ToModelOrDto(this SavePlanItem x) => new(
-        x.Id, x.StepKind, x.ItemType, x.ReferenceId, x.Title, x.StartsAt, x.EndsAt, x.EstimatedCost, x.Notes, x.PlaceId, x.PlaceName, x.PlaceKind);
+        x.Id, x.StepKind, x.ItemType, x.ReferenceId, x.Title, x.StartsAt, x.EndsAt, x.EstimatedCost, x.Notes, x.PlaceId, x.PlaceName, x.PlaceKind,
+        x.CostBasis, x.Quantity, x.DurationMinutes);
 
     public static PlanSummaryDto ToDto(this PlanSummary x) => new(
         x.Id,
@@ -208,14 +218,20 @@ internal static class PlansDtoMappings
         x.StartsAt,
         x.EndsAt,
         x.EstimatedCost,
-        x.Notes);
+        x.Notes,
+        x.CostBasis,
+        x.Quantity,
+        x.DurationMinutes);
 
     public static UpdatePlanItemRequest ToModel(this UpdatePlanItemRequestDto x) => new(
         x.Title,
         x.StartsAt,
         x.EndsAt,
         x.EstimatedCost,
-        x.Notes);
+        x.Notes,
+        x.CostBasis,
+        x.Quantity,
+        x.DurationMinutes);
 
     public static UpdatePlanRequestDto ToDto(this UpdatePlanRequest x) => new(
         x.Title,
@@ -301,7 +317,8 @@ internal static class PlansDtoMappings
         x.PlaceUrl,
         x.Place?.ToDto(),
         x.StepKind,
-        x.EstimatedCost);
+        x.EstimatedCost,
+        x.DurationMinutes);
 
     public static PlanStepPlaceDto ToDto(this PlanStepPlace x) => new(
         x.Name,

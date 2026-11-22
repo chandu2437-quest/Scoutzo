@@ -145,6 +145,9 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         row.StartsAtUtc = item.StartsAtUtc;
         row.EndsAtUtc = item.EndsAtUtc;
         row.EstimatedCost = item.EstimatedCost;
+        row.CostBasis = item.CostBasis == CostBases.PerPerson ? CostBases.PerPerson : null;
+        row.Quantity = item.Quantity;
+        row.DurationMinutes = item.DurationMinutes;
         row.Notes = item.Notes;
         row.PlaceId = item.PlaceId;
         row.PlaceName = item.PlaceName;
@@ -157,7 +160,11 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         p.CreatedAt, p.UpdatedAt, p.RowVersion,
         p.Items.Select(i =>
         {
-            var item = new PlanItemRecord(i.Id, i.Sequence, i.ItemType, i.ReferenceId, i.Title) { EstimatedCost = i.EstimatedCost, Notes = i.Notes, StepKind = i.StepKind };
+            var item = new PlanItemRecord(i.Id, i.Sequence, i.ItemType, i.ReferenceId, i.Title) {
+                EstimatedCost = i.EstimatedCost, Notes = i.Notes, StepKind = i.StepKind,
+                CostBasis = i.CostBasis == CostBases.PerPerson ? CostBases.PerPerson : CostBases.Group,
+                Quantity = i.Quantity, DurationMinutes = i.DurationMinutes,
+            };
             item.Schedule(i.StartsAtLocal, i.StartsAtUtc, i.EndsAtLocal, i.EndsAtUtc);
             item.SetPlace(i.PlaceId, i.PlaceName, i.PlaceKind);
             return item;

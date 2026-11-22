@@ -457,6 +457,76 @@ public class PlansTests(SqlServerFixture db)
         Assert.Equal(HttpStatusCode.NotFound, (await Put(stranger, id, Body("Mine now"), current)).StatusCode);
     }
 
+    [Fact]
+    public async Task Steps_have_estimates_per_person_or_for_the_group_and_a_duration()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        // Spec AT-06: two people × 30 per person + 15 for the group + an unknown → 75 known.
+        var created = await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Dinner and bowling",
+            timeZone = "America/Chicago",
+            startDate = $"{Saturday:yyyy-MM-dd}",
+            partySize = 2,
+            clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), estimatedCost = 30, costBasis = "perPerson", durationMinutes = 90 },
+                new { itemType = "custom", title = "Bowling", stepKind = "activity", startsAt = At(Saturday, 19, 30), estimatedCost = 15, durationMinutes = 60 },
+                new { itemType = "custom", title = "Dessert", stepKind = "restaurant" },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var plan = await created.Json();
+        var id = plan.GetProperty("plan").GetProperty("id").GetGuid();
+        var items = plan.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal("perPerson", items[0].GetProperty("costBasis").GetString());
+        Assert.Equal(30, items[0].GetProperty("estimatedCost").GetDecimal()); // as entered
+        Assert.Equal(60, items[0].GetProperty("groupCost").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, items[0].GetProperty("quantity").ValueKind); // = the party size
+        Assert.Equal("group", items[1].GetProperty("costBasis").GetString());
+        Assert.Equal(15, items[1].GetProperty("groupCost").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, items[2].GetProperty("groupCost").ValueKind); // unknown stays unknown, not zero
+        Assert.Equal(75, plan.GetProperty("plan").GetProperty("estimatedTotal").GetDecimal());
+        Assert.Equal(90, items[0].GetProperty("durationMinutes").GetInt32());
+        Assert.Equal(150, plan.GetProperty("totalMinutes").GetInt32()); // 18:00 → bowling ends 20:30
+
+        // A per-person cost follows the party size; an explicit quantity doesn't.
+        await owner.PatchAsJsonAsync($"/api/plans/{id}", new { partySize = 4 });
+        Assert.Equal(135, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("plan").GetProperty("estimatedTotal").GetDecimal());
+
+        // Editing the step on the plan page keeps the estimates it sends back.
+        var dinner = items[0].GetProperty("id").GetGuid();
+        var edited = await owner.PutAsJsonAsync($"/api/plans/{id}/items/{dinner}", new
+        {
+            title = "Dinner", startsAt = At(Saturday, 18, 0), estimatedCost = 40, notes = "Window table", costBasis = "perPerson", quantity = 3, durationMinutes = 120,
+        });
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        var step = await edited.Json();
+        Assert.Equal(120, step.GetProperty("groupCost").GetDecimal());
+        Assert.Equal(3, step.GetProperty("quantity").GetInt32());
+        Assert.Equal(120, step.GetProperty("durationMinutes").GetInt32());
+
+        // Friends see the group cost (when shown) and the duration.
+        var token = (await (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "7d", showCosts = true })).Json()).GetProperty("token").GetString();
+        var shared = (await (await app().GetAsync($"/api/shared/plans/{token}")).Json()).GetProperty("items").EnumerateArray().First();
+        Assert.Equal(120, shared.GetProperty("estimatedCost").GetDecimal());
+        Assert.Equal(120, shared.GetProperty("durationMinutes").GetInt32());
+
+        foreach (var bad in new object[]
+        {
+            new { title = "Dinner", costBasis = "perTable" },
+            new { title = "Dinner", costBasis = "perPerson", quantity = 0 },
+            new { title = "Dinner", durationMinutes = 0 },
+            new { title = "Dinner", durationMinutes = 24 * 60 + 1 },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync($"/api/plans/{id}/items/{dinner}", bad)).StatusCode);
+        }
+
+        HttpClient app() => db.Factory.CreateClient();
+    }
+
     private static Task<HttpResponseMessage> Put(HttpClient client, Guid id, object body, string? ifMatch)
     {
         var request = new HttpRequestMessage(HttpMethod.Put, $"/api/plans/{id}") { Content = JsonContent.Create(body) };

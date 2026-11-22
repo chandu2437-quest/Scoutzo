@@ -60,7 +60,7 @@ public sealed record SavePlanItemDto(
     string? Notes,
     string? PlaceId,
     string? PlaceName,
-    string? PlaceKind);
+    string? PlaceKind, string? CostBasis = null, int? Quantity = null, int? DurationMinutes = null);
 
 public sealed record PlanDetailsDto(
     PlanSummaryDto Plan,
@@ -96,7 +96,11 @@ public sealed record PlanItemViewDto(
     string? PlaceName = null,
     string? PlaceUrl = null,
     PlanStepPlaceDto? Place = null,
-    string StepKind = "custom");
+    string StepKind = "custom",
+    string CostBasis = "group",
+    int? Quantity = null,
+    int? DurationMinutes = null,
+    decimal? GroupCost = null);
 
 public sealed record PlanSummaryDto(
     Guid Id,
@@ -128,7 +132,7 @@ public sealed record UpdatePlanItemRequestDto(
     DateTime? StartsAt,
     DateTime? EndsAt,
     decimal? EstimatedCost,
-    string? Notes);
+    string? Notes, string? CostBasis = null, int? Quantity = null, int? DurationMinutes = null);
 
 public sealed record UpdatePlanRequestDto(
     string? Title,
@@ -194,7 +198,8 @@ public sealed record SharedPlanItemDto(
     string? PlaceUrl,
     PlanStepPlaceDto? Place = null,
     string StepKind = "custom",
-    decimal? EstimatedCost = null);
+    decimal? EstimatedCost = null,
+    int? DurationMinutes = null);
 
 public sealed record PlanPlaceFactsDto(
     string? Category,

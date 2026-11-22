@@ -578,7 +578,8 @@ internal sealed class PlansManager(
             }
 
             record.StepKind = NormalizeStepKind(i.StepKind) ?? DefaultStepKind(type, record.PlaceKind);
-            if (ApplyEdits(plan, record, i.StartsAt, i.EndsAt, i.EstimatedCost, i.Notes) is { } failure)
+            if ((ApplyEdits(plan, record, i.StartsAt, i.EndsAt, i.EstimatedCost, i.Notes)
+                ?? ApplyEstimates(record, i.CostBasis, i.Quantity, i.DurationMinutes)) is { } failure)
             {
                 return ($"items[{n}].{failure.Field}", failure.Error);
             }
@@ -708,7 +709,8 @@ internal sealed class PlansManager(
             item.Title = request.Title!.Trim();
         }
 
-        if (ApplyEdits(plan, item, request.StartsAt, request.EndsAt, request.EstimatedCost, request.Notes) is { } failure)
+        if ((ApplyEdits(plan, item, request.StartsAt, request.EndsAt, request.EstimatedCost, request.Notes)
+            ?? ApplyEstimates(item, request.CostBasis, request.Quantity, request.DurationMinutes)) is { } failure)
         {
             return Fail<PlanItemView>(failure.Field, failure.Error);
         }
@@ -858,7 +860,7 @@ internal sealed class PlansManager(
         return new SharedPlan(plan.Title, plan.Occasion, plan.TimeZoneId, plan.StartDate, plan.EndDate,
             [.. details.Items.Select(i => new SharedPlanItem(i.ItemType, i.Available ? i.ReferenceId : null, i.Title, i.Subtitle, i.PosterPath,
                 i.StartsAt, i.EndsAt, i.StartsAtUtc, i.EndsAtUtc, i.PlaceName, i.PlaceUrl, i.Place,
-                i.StepKind, showCosts ? records[i.Id].EstimatedCost : null))],
+                i.StepKind, showCosts ? records[i.Id].GroupCost(plan.PartySize) : null, i.DurationMinutes))],
             details.TotalMinutes, details.RouteUrl,
             plan.StartTime, plan.EndTime, plan.Area, Guests: null, details.Plan.CoverIdeaId, plan.PartySize,
             plan.UpdatedAt, expiresAt, showCosts ? plan.BudgetAmount : null, showCosts ? plan.Currency : null,
@@ -953,6 +955,40 @@ internal sealed class PlansManager(
         return null;
     }
 
+    /// <summary>
+    /// How the step's cost is counted and how long it takes. Not sent = group cost, no quantity, no duration. A quantity only
+    /// applies to a per-person cost (null = the plan's party size).
+    /// </summary>
+    private static (string Field, string Error)? ApplyEstimates(PlanItemRecord item, string? costBasis, int? quantity, int? durationMinutes)
+    {
+        var basis = costBasis?.Trim() switch
+        {
+            null or "" => CostBases.Group,
+            var b when b.Equals(CostBases.Group, StringComparison.OrdinalIgnoreCase) => CostBases.Group,
+            var b when b.Equals(CostBases.PerPerson, StringComparison.OrdinalIgnoreCase) => CostBases.PerPerson,
+            _ => null,
+        };
+        if (basis is null)
+        {
+            return ("costBasis", "costBasis must be group or perPerson.");
+        }
+
+        if (quantity is < 1 or > PlanRecord.MaxPartySize)
+        {
+            return ("quantity", $"quantity must be between 1 and {PlanRecord.MaxPartySize}.");
+        }
+
+        if (durationMinutes is < 1 or > CostBases.MaxDurationMinutes)
+        {
+            return ("durationMinutes", $"durationMinutes must be between 1 and {CostBases.MaxDurationMinutes}.");
+        }
+
+        item.CostBasis = basis;
+        item.Quantity = basis == CostBases.PerPerson ? quantity : null;
+        item.DurationMinutes = durationMinutes;
+        return null;
+    }
+
     private static (DateTimeOffset? Start, DateTimeOffset? End, string? Error) Resolve(DateTime? startsAt, DateTime? endsAt, TimeZoneInfo zone)
     {
         DateTimeOffset? start = null, end = null;
@@ -1012,7 +1048,8 @@ internal sealed class PlansManager(
             };
             return new PlanItemView(i.Id, i.Sequence, i.ItemType, i.ReferenceId, title, subtitle, poster, available,
                 i.StartsAtLocal, i.EndsAtLocal, i.StartsAtUtc, i.EndsAtUtc, i.EstimatedCost, i.Notes,
-                i.PlaceId, i.PlaceName, PlaceUrl(i.PlaceId, i.PlaceName), StepKind: i.StepKind ?? DefaultStepKind(i.ItemType, i.PlaceKind));
+                i.PlaceId, i.PlaceName, PlaceUrl(i.PlaceId, i.PlaceName), StepKind: i.StepKind ?? DefaultStepKind(i.ItemType, i.PlaceKind),
+                CostBasis: i.CostBasis, Quantity: i.Quantity, DurationMinutes: i.DurationMinutes, GroupCost: i.GroupCost(plan.PartySize));
         }).ToList();
 
         // Live facts for the steps' places (cached briefly; never stored), then distances from one place to the next.
@@ -1050,7 +1087,7 @@ internal sealed class PlansManager(
     private static PlanSummary Summary(PlanRecord plan, DateTimeOffset now)
     {
         var ordered = plan.OrderedItems.ToList();
-        var costs = ordered.Where(i => i.EstimatedCost is not null).Select(i => i.EstimatedCost!.Value).ToList();
+        var costs = ordered.Select(i => i.GroupCost(plan.PartySize)).OfType<decimal>().ToList();
         var next = NextItem(plan, now);
         return new PlanSummary(
             plan.Id, plan.Title, plan.Occasion, plan.Status, plan.TimeZoneId, plan.StartDate, plan.EndDate, ordered.Count,
@@ -1190,7 +1227,7 @@ internal sealed class PlansManager(
         }
 
         var from = timed.Min(i => i.StartsAtUtc!.Value);
-        var to = timed.Max(i => i.EndsAtUtc ?? i.StartsAtUtc!.Value);
+        var to = timed.Max(i => i.EndsAtUtc ?? i.StartsAtUtc!.Value.AddMinutes(i.DurationMinutes ?? 0));
         return to > from ? (int)(to - from).TotalMinutes : null;
     }
 

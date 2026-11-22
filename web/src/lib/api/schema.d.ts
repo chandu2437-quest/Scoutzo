@@ -1746,6 +1746,14 @@ export interface components {
             place?: null | components["schemas"]["PlanStepPlace"];
             /** @default custom */
             stepKind: string;
+            /** @default group */
+            costBasis: string;
+            /** Format: int32 */
+            quantity?: null | number;
+            /** Format: int32 */
+            durationMinutes?: null | number;
+            /** Format: double */
+            groupCost?: null | number;
         };
         PlanPeople: {
             settings: components["schemas"]["RsvpSettingsView"];
@@ -2025,6 +2033,11 @@ export interface components {
             placeId: null | string;
             placeName: null | string;
             placeKind: null | string;
+            costBasis?: null | string;
+            /** Format: int32 */
+            quantity?: null | number;
+            /** Format: int32 */
+            durationMinutes?: null | number;
         };
         SavePlanRequest: {
             title: null | string;
@@ -2115,6 +2128,8 @@ export interface components {
             stepKind: string;
             /** Format: double */
             estimatedCost?: null | number;
+            /** Format: int32 */
+            durationMinutes?: null | number;
         };
         SharePlanRequest: {
             expiry: null | string;
@@ -2201,6 +2216,11 @@ export interface components {
             /** Format: double */
             estimatedCost: null | number;
             notes: null | string;
+            costBasis?: null | string;
+            /** Format: int32 */
+            quantity?: null | number;
+            /** Format: int32 */
+            durationMinutes?: null | number;
         };
         UpdatePlanRequest: {
             title: null | string;
