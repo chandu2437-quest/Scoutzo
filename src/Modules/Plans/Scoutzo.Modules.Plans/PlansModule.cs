@@ -1,3 +1,4 @@
+using Scoutzo.BuildingBlocks.Jobs;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Plans.Endpoints;
@@ -23,12 +24,20 @@ public sealed class PlansModule : IModule
         // Repositories
         services.AddScoped<IPlansRepository, PlansRepository>();
         services.AddScoped<IRsvpRepository, RsvpRepository>();
+        services.AddScoped<IReminderRepository, ReminderRepository>();
 
         // Managers
         services.AddOptions<Limits>().Bind(configuration.GetSection("Plans:Limits"));
         services.AddMemoryCache();
         services.AddScoped<PlansManager>();
         services.AddScoped<RsvpManager>();
+
+        // Reminders (Sprint 4): opted in on the plan page, sent by the Worker host's run of PlanRemindersJob.
+        services.AddOptions<ReminderOptions>()
+            .Bind(configuration.GetSection(ReminderOptions.Section))
+            .PostConfigure(o => o.PublicUrl ??= configuration.GetValue<Uri?>("App:PublicUrl"));
+        services.AddScoped<RemindersManager>();
+        services.AddScoped<IScheduledJob, PlanRemindersJob>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

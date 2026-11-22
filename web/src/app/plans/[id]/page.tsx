@@ -19,6 +19,7 @@ import {
 } from "@/components/plan-places";
 import { KindBadge, PlaceLink } from "@/components/plan-stop";
 import { PlanSummaryPanel } from "@/components/plan-builder/summary-panel";
+import { PlanReminders } from "@/components/plan-reminders";
 import { PeoplePanel } from "@/components/plan-people";
 import { Poster } from "@/components/poster";
 import { getPeople, getPlan, type PlanItemView } from "@/lib/api/plans";
@@ -305,6 +306,11 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
                   : null
               }
             />
+            {plan.status === "scheduled" && (
+              <div className="mt-4 rounded-2xl border border-border p-4">
+                <PlanReminders planId={plan.id} />
+              </div>
+            )}
           </div>
         </aside>
       </div>

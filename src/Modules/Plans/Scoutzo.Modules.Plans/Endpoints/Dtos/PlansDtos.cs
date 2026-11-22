@@ -238,3 +238,9 @@ public sealed record PlanStepPlaceDto(
     string DirectionsUrl,
     PlanPlaceFactsDto? Facts,
     int? DistanceFromPreviousMeters);
+
+public sealed record PlanReminderOptionDto(int LeadMinutes, string Label, DateTime? SendsAtLocal, DateTimeOffset? SendsAtUtc, bool On, DateTimeOffset? SentAt);
+
+public sealed record PlanRemindersDto(string? Email, bool EmailConfirmed, string? Blocked, IReadOnlyList<PlanReminderOptionDto> Options);
+
+public sealed record SetPlanRemindersRequestDto(IReadOnlyList<int>? LeadMinutes);

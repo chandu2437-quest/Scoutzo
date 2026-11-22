@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { schedulePlan, validatePlan } from "@/app/actions/plans";
 import type { PlanValidation } from "@/lib/api/plans";
 import { AddToCalendar } from "./add-to-calendar";
+import { PlanReminders } from "./plan-reminders";
 import { formatDay, formatMoney, formatTime } from "@/lib/plan-format";
 
 type Choice = "earlier" | "later";
@@ -147,9 +148,10 @@ export function PlanScheduleDialog({
           <>
             <div className="space-y-3 p-4 text-sm">
               <p role="status">
-                It&apos;s on your upcoming plans. Add it to your calendar so it
-                shows up with everything else.
+                It&apos;s on your upcoming plans. Want a reminder before it
+                starts?
               </p>
+              <PlanReminders planId={planId} compact />
               <AddToCalendar href={`/plans/${planId}/calendar`} hasDate />
             </div>
             <div className="flex shrink-0 border-t border-border p-4">

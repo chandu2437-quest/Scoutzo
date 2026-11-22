@@ -8,12 +8,36 @@ namespace Scoutzo.Api.Tests.Database;
 public sealed class FakeEmailSender : IEmailSender
 {
     private readonly ConcurrentQueue<EmailMessage> _sent = new();
+    private readonly ConcurrentDictionary<string, int> _attempts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, bool> _failing = new(StringComparer.OrdinalIgnoreCase);
 
     public Task<EmailSendStatus> SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
+        _attempts.AddOrUpdate(message.ToAddress, 1, (_, n) => n + 1);
+        if (_failing.ContainsKey(message.ToAddress))
+        {
+            return Task.FromResult(EmailSendStatus.Failed);
+        }
+
         _sent.Enqueue(message);
         return Task.FromResult(EmailSendStatus.Sent);
     }
+
+    /// <summary>Makes the provider refuse every email to this address (or accept them again).</summary>
+    public void Fail(string address, bool failing = true)
+    {
+        if (failing)
+        {
+            _failing[address] = true;
+        }
+        else
+        {
+            _failing.TryRemove(address, out _);
+        }
+    }
+
+    /// <summary>How many times sending to this address was tried (sent or refused).</summary>
+    public int Attempts(string address) => _attempts.GetValueOrDefault(address);
 
     public IReadOnlyList<EmailMessage> To(string address) =>
         _sent.Where(m => string.Equals(m.ToAddress, address, StringComparison.OrdinalIgnoreCase)).ToList();

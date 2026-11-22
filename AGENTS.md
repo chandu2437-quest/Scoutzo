@@ -23,7 +23,8 @@ first on the homepage, `/discover/[occasion]` with optional chips, `/experiences
 (deterministic `Scoring` with `matchReasons` and listed assumptions; must-haves only on known data), used by `/discover/[occasion]`
 and the home row; `IPlacesProvider` exists but is not configured. Sprint 3 is done: the `Plans` module (local time + UTC instant per
 item from the plan's IANA zone; DST gaps rejected; owner-only, 404 otherwise; `Plans:Limits`), "Add to plan" on idea and
-title pages, `/plans` (Upcoming/Drafts/Past) and `/plans/[id]` editor, home "Your plans". Next: Sprint 4 (sharing + reminders + Worker).
+title pages, `/plans` (Upcoming/Drafts/Past) and `/plans/[id]` editor, home "Your plans". Sprint 4 (in progress): sharing and
+RSVP are done; **reminders + the Worker** are built (see Reminders below); hosting the Worker in Azure is still to decide.
 **Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
 
 Scoutzo is a global discovery platform for movies and series. It helps users find:
@@ -104,7 +105,23 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Notifications | `notifications` | Alert rules and delivery |
 
 Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
-A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
+A second host, `src/Host/Scoutzo.Worker`, runs the modules' `IScheduledJob`s (BuildingBlocks `Jobs/`: `JobRunner` runs
+each job in its own scope; `--once` runs them once and exits, for a scheduled Azure Container Apps Job; otherwise every
+`Worker:IntervalMinutes`). It registers the same modules as the API (both `Program.cs` files have the module markers;
+`new-module.sh` updates both), never maps endpoints and never applies migrations (the API does).
+
+**Reminders** (Plans module; spec v4 §8, AT-11): opt-in per scheduled plan by its owner (`GET|PUT /api/plans/{id}/reminders`,
+`leadMinutes` 1440 = the day before, 120 = 2 hours before; turning one on needs a scheduled, dated plan and a **confirmed**
+email via Users' `IUserContacts`). `plans.PlanReminders` stores the choice and its delivery state, never a due time: the
+Worker's `PlanRemindersJob` → `RemindersManager.SendDueAsync` works out each plan's start every run (first timed step, else
+the plan's start time, else 9 am on its date), so editing the plan moves reminders and cancelling it (or back to draft)
+suppresses them. Each delivery is recorded per plan start (`SentForStartUtc`): never twice for the same start, again after
+a reschedule; when two are due at once only the closer one goes out. Rows are claimed with a lease
+(`ExecuteUpdate … WHERE LeaseUntil < now`), failures retry after 5 min / 30 min / 2 h and stop after `Reminders:MaxAttempts`
+(4: `GaveUpForStartUtc`, dead-lettered). Sent up to `Reminders:SendAheadMinutes` (60) early to match an hourly run. Email via
+`IEmailSender` (subject "Tomorrow: Date night at 7 pm", the steps, "Open your plan" → `App:PublicUrl/plans/{id}`). At least
+once: a crash between sending and recording can repeat one email. Guests don't get reminders (no guest emails are stored).
+Web: `PlanReminders` (plan page side panel for scheduled plans, and the schedule dialog's Scheduled ✓ step).
 
 ### Rules (enforced by tests/Scoutzo.ArchitectureTests; the build must stay green)
 
@@ -358,6 +375,7 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 dotnet build
 dotnet test
 dotnet run --project src/Host/Scoutzo.Api      # http://localhost:5080/health, /openapi/v1.json
+dotnet run --project src/Host/Scoutzo.Worker   # background jobs every 5 min (add -- --once to run once and exit)
 
 # Local database + real data (needs OrbStack or Docker Desktop)
 scripts/dev-setup.sh                 # once: .env SA password + user-secrets (connection string, admin key)

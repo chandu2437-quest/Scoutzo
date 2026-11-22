@@ -99,6 +99,10 @@ public sealed class UsersModule : IModule
         services.AddScoped<RecentSearchesManager>();
         services.AddScoped<IRecentSearches>(sp => sp.GetRequiredService<RecentSearchesManager>());
 
+        // Contact details for a user's own opted-in notifications (plan reminders)
+        services.AddScoped<UserContactsManager>();
+        services.AddScoped<IUserContacts>(sp => sp.GetRequiredService<UserContactsManager>());
+
         services.ConfigureApplicationCookie(cookie =>
         {
             cookie.Cookie.Name = AuthCookieName;

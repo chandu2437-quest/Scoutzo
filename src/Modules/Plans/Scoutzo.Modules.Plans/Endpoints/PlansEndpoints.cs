@@ -45,6 +45,14 @@ internal static class PlansEndpoints
             .WithName("Plans_Calendar")
             .WithSummary("The plan as an iCalendar file (text/calendar): one event per timed step (end time or estimated duration; no made-up lengths), or one event for a dated plan without times. 400 when the plan has no date.");
 
+        group.MapGet("/{id:guid}/reminders", GetReminders)
+            .WithName("Plans_GetReminders")
+            .WithSummary("The owner's reminder choices for the plan (the day before, 2 hours before), when each would go out, and why they can't be turned on yet (blocked: notScheduled | noDate | emailUnconfirmed).");
+
+        group.MapPut("/{id:guid}/reminders", SetReminders)
+            .WithName("Plans_SetReminders")
+            .WithSummary("Turns reminders on or off (leadMinutes: 1440 and/or 120; empty = off). Turning one on needs a scheduled, dated plan and a confirmed email. Emailed by the Worker.");
+
         group.MapPatch("/{id:guid}", Update)
             .WithName("Plans_Update")
             .WithSummary("Changes title, notes, dates, budget, currency, time zone or status. Only the fields sent change.");
@@ -229,6 +237,13 @@ internal static class PlansEndpoints
         response.Headers.ContentDisposition = $"attachment; filename=\"{file.FileName}\"";
         return TypedResults.Text(file.Content, "text/calendar; charset=utf-8");
     }
+
+    private static async Task<Results<Ok<PlanRemindersDto>, NotFound>> GetReminders(Guid id, ICurrentUser user, RemindersManager reminders, CancellationToken ct) =>
+        await reminders.GetAsync(user.RequiredUserId, id, ct) is { } view ? TypedResults.Ok(view.ToDto()) : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<PlanRemindersDto>, NotFound, ValidationProblem, ProblemHttpResult>> SetReminders(
+        Guid id, SetPlanRemindersRequestDto body, ICurrentUser user, RemindersManager reminders, CancellationToken ct) =>
+        Map(await reminders.SetAsync(user.RequiredUserId, id, body.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
     private static void SetETag(HttpResponse response, PlanDetails plan)
     {
