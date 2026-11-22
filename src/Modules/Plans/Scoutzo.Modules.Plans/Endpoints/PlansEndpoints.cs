@@ -29,6 +29,10 @@ internal static class PlansEndpoints
             .WithName("Plans_Get")
             .WithSummary("One plan with its items in order.");
 
+        group.MapPut("/{id:guid}", SaveAll)
+            .WithName("Plans_SaveAll")
+            .WithSummary("Saves the whole plan (fields and the full itinerary in order) in one transaction. Needs If-Match with the plan's version (ETag): 412 when it changed since, 428 without it.");
+
         group.MapPatch("/{id:guid}", Update)
             .WithName("Plans_Update")
             .WithSummary("Changes title, notes, dates, budget, currency, time zone or status. Only the fields sent change.");
@@ -63,22 +67,24 @@ internal static class PlansEndpoints
 
         group.MapPost("/{id:guid}/share", Share)
             .WithName("Plans_Share")
-            .WithSummary("Creates (or returns) a read-only share link token for the plan.");
+            .WithSummary("Creates a new read-only share link (earlier links stop working). The token is returned once; expiry 7d, 30d (default) or never.");
 
         group.MapDelete("/{id:guid}/share", Unshare)
             .WithName("Plans_Unshare")
-            .WithSummary("Turns the plan's share link off; old links stop working.");
+            .WithSummary("Turns sharing off: every link of the plan stops working.");
 
         // Anyone with the link (no sign-in): the unguessable token is the permission. Read-only, no personal details.
         endpoints.MapGet("/api/shared/plans/{token}", GetShared)
             .WithTags("Plans")
             .WithName("Plans_GetShared")
-            .WithSummary("A shared plan, read-only: title, dates and steps with places. No notes, costs, budget or owner.");
+            .WithSummary("A shared plan, read-only: title, dates and steps with places. No notes or owner; costs only if the owner chose. 404 for unknown, revoked or expired links.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
 
         group.MapPost("/{id:guid}/items/reorder", Reorder)
             .WithName("Plans_ReorderItems")
             .WithSummary("Puts the plan's items in a new order (all items, each once), in one transaction.");
 
+        endpoints.MapRsvpEndpoints();
         return endpoints;
     }
 
@@ -92,21 +98,89 @@ internal static class PlansEndpoints
             : TypedResults.Ok<IReadOnlyList<PlanSummaryDto>>([.. (await plans.ListAsync(user.RequiredUserId, parsed!.Value, ct)).Select(p => p.ToDto())]);
     }
 
-    private static async Task<Results<Created<PlanDetailsDto>, ValidationProblem, ProblemHttpResult>> Create(
-        CreatePlanRequestDto body, ICurrentUser user, PlansManager plans, CancellationToken ct)
+    /// <summary>201 for a new plan; 200 with the same plan when this clientDraftId was created before (safe to retry).</summary>
+    private static async Task<Results<Created<PlanDetailsDto>, Ok<PlanDetailsDto>, ValidationProblem, ProblemHttpResult>> Create(
+        CreatePlanRequestDto body, ICurrentUser user, PlansManager plans, HttpResponse response, CancellationToken ct)
     {
         var request = body.ToModel();
         var result = await plans.CreateAsync(user.RequiredUserId, request, ct);
-        return result.Outcome switch
+        if (result.Outcome == Outcome.Ok)
         {
-            Outcome.Ok => TypedResults.Created($"/api/plans/{result.Value!.Plan.Id}", result.Value.ToDto()),
-            Outcome.Invalid => Invalid(result),
-            _ => Problem(result),
-        };
+            var created = result.Value!;
+            SetETag(response, created.Plan);
+            return created.AlreadyExisted
+                ? TypedResults.Ok(created.Plan.ToDto())
+                : TypedResults.Created($"/api/plans/{created.Plan.Plan.Id}", created.Plan.ToDto());
+        }
+
+        return result.Outcome == Outcome.Invalid
+            ? TypedResults.ValidationProblem(new Dictionary<string, string[]> { [result.Field ?? "plan"] = [result.Error ?? "Invalid request."] })
+            : TypedResults.Problem(result.Error, statusCode: result.Outcome == Outcome.LimitReached ? StatusCodes.Status403Forbidden : StatusCodes.Status409Conflict);
     }
 
-    private static async Task<Results<Ok<PlanDetailsDto>, NotFound>> Get(Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
-        await plans.GetAsync(user.RequiredUserId, id, ct) is { } plan ? TypedResults.Ok(plan.ToDto()) : TypedResults.NotFound();
+    private static async Task<Results<Ok<PlanDetailsDto>, NotFound>> Get(Guid id, ICurrentUser user, PlansManager plans, HttpResponse response, CancellationToken ct)
+    {
+        if (await plans.GetAsync(user.RequiredUserId, id, ct) is not { } plan)
+        {
+            return TypedResults.NotFound();
+        }
+
+        SetETag(response, plan);
+        return TypedResults.Ok(plan.ToDto());
+    }
+
+    private static async Task<Results<Ok<PlanDetailsDto>, NotFound, ValidationProblem, ProblemHttpResult>> SaveAll(
+        Guid id, SavePlanRequestDto body, ICurrentUser user, PlansManager plans, HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        var expected = ParseIfMatch(request.Headers.IfMatch.ToString());
+        if (expected is null)
+        {
+            return TypedResults.Problem("Send If-Match with the plan's version (its ETag).", statusCode: StatusCodes.Status428PreconditionRequired);
+        }
+
+        var result = await plans.SaveAllAsync(user.RequiredUserId, id, expected, body.ToModel(), ct);
+        switch (result.Outcome)
+        {
+            case Outcome.Ok:
+                SetETag(response, result.Value!);
+                return TypedResults.Ok(result.Value!.ToDto());
+            case Outcome.NotFound:
+                return TypedResults.NotFound();
+            case Outcome.Invalid:
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]> { [result.Field ?? "plan"] = [result.Error ?? "Invalid request."] });
+            case Outcome.Conflict:
+                return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status412PreconditionFailed);
+            default:
+                return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status403Forbidden);
+        }
+    }
+
+    private static void SetETag(HttpResponse response, PlanDetails plan)
+    {
+        if (plan.Version is { } version)
+        {
+            response.Headers.ETag = $"\"{version}\"";
+        }
+    }
+
+    /// <summary>The version from an If-Match header ("…" or W/"…"); null when missing or not a version.</summary>
+    private static byte[]? ParseIfMatch(string header)
+    {
+        var value = header.Trim();
+        if (value.StartsWith("W/", StringComparison.Ordinal))
+        {
+            value = value[2..];
+        }
+
+        value = value.Trim('"');
+        if (value.Length is 0 or > 64)
+        {
+            return null;
+        }
+
+        var bytes = new byte[48];
+        return Convert.TryFromBase64String(value, bytes, out var written) && written > 0 ? bytes[..written] : null;
+    }
 
     private static async Task<Results<Ok<PlanDetailsDto>, NotFound, ValidationProblem, ProblemHttpResult>> Update(
         Guid id, UpdatePlanRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
@@ -146,14 +220,19 @@ internal static class PlansEndpoints
         Map(await plans.UseAsPlaceAsync(user.RequiredUserId, id, itemId, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
     private static async Task<Results<Ok<PlanShareLinkDto>, NotFound, ValidationProblem, ProblemHttpResult>> Share(
-        Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
-        Map(await plans.ShareAsync(user.RequiredUserId, id, ct), v => TypedResults.Ok(v.ToDto()));
+        Guid id, SharePlanRequestDto? body, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.ShareAsync(user.RequiredUserId, id, body?.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
     private static async Task<Results<NoContent, NotFound>> Unshare(Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
         await plans.UnshareAsync(user.RequiredUserId, id, ct) == Outcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound();
 
-    private static async Task<Results<Ok<SharedPlanDto>, NotFound>> GetShared(string token, PlansManager plans, CancellationToken ct) =>
-        await plans.GetSharedAsync(token, ct) is { } shared ? TypedResults.Ok(shared.ToDto()) : TypedResults.NotFound();
+    private static async Task<Results<Ok<SharedPlanDto>, NotFound>> GetShared(string token, PlansManager plans, HttpResponse response, CancellationToken ct)
+    {
+        // Never cached or indexed: revoking must take effect on the next request.
+        response.Headers.CacheControl = "private, no-store";
+        response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        return await plans.GetSharedAsync(token, ct) is { } shared ? TypedResults.Ok(shared.ToDto()) : TypedResults.NotFound();
+    }
 
     private static async Task<Results<NoContent, NotFound>> RemoveItem(
         Guid id, Guid itemId, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
@@ -163,7 +242,7 @@ internal static class PlansEndpoints
         Guid id, ReorderPlanItemsRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
         Map(await plans.ReorderAsync(user.RequiredUserId, id, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
-    private static Results<Ok<TDto>, NotFound, ValidationProblem, ProblemHttpResult> Map<T, TDto>(Result<T> result, Func<T, Ok<TDto>> ok) =>
+    internal static Results<Ok<TDto>, NotFound, ValidationProblem, ProblemHttpResult> Map<T, TDto>(Result<T> result, Func<T, Ok<TDto>> ok) =>
         result.Outcome switch
         {
             Outcome.Ok => ok(result.Value!),
@@ -172,11 +251,11 @@ internal static class PlansEndpoints
             _ => Problem(result),
         };
 
-    private static ValidationProblem Invalid<T>(Result<T> result) =>
+    internal static ValidationProblem Invalid<T>(Result<T> result) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [result.Field!] = [result.Error!] });
 
     /// <summary>Limit reached → 403 with <c>code: limit_reached</c>; concurrent edit → 409.</summary>
-    private static ProblemHttpResult Problem<T>(Result<T> result) => result.Outcome == Outcome.LimitReached
+    internal static ProblemHttpResult Problem<T>(Result<T> result) => result.Outcome == Outcome.LimitReached
         ? TypedResults.Problem(
             title: "Limit reached", detail: result.Error, statusCode: StatusCodes.Status403Forbidden,
             extensions: new Dictionary<string, object?> { ["code"] = "limit_reached" })

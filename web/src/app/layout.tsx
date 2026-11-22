@@ -18,9 +18,16 @@ export const metadata: Metadata = {
   description: "Make your free time count: ideas for tonight, weekends, movie nights, dates and trips, and what to watch in your country.",
 };
 
+const themeScript = `try{var t=localStorage.getItem("scoutzo-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    // suppressHydrationWarning: the theme script sets data-theme on <html> before React hydrates.
+    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      <head>
+        {/* The viewer's Theme choice (light / dark; none = system), applied before first paint so there's no flash. */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
           {/* One row: logo, Movies / Restaurants / Activities / My plans, location + search, menu. The movie filters live on /movies. */}

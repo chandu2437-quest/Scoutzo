@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AddToCalendar } from "@/components/add-to-calendar";
@@ -11,7 +10,12 @@ import { Poster } from "@/components/poster";
 import { getSharedPlan } from "@/lib/api/plans";
 import { getViewerLocation } from "@/lib/location";
 import { experiencePhoto } from "@/lib/photos";
-import { eventTimeRange, formatDateRange, formatTime } from "@/lib/plan-format";
+import {
+  eventTimeRange,
+  formatDateRange,
+  formatMoney,
+  formatTime,
+} from "@/lib/plan-format";
 
 export const metadata: Metadata = {
   title: "Shared plan",
@@ -41,7 +45,8 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
   const { token } = await params;
   await connection();
   const plan = await getSharedPlan(token);
-  if (!plan) notFound();
+  // Unknown, revoked and expired links all look the same (no hint which).
+  if (!plan) return <LinkGone />;
   // Units follow the viewer's own country (their location setting), not the plan's.
   const viewerCountry = (await getViewerLocation()).country;
 
@@ -50,7 +55,6 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
   const cover = plan.coverIdeaId
     ? experiencePhoto({ id: plan.coverIdeaId })
     : null;
-  const guests = plan.guests ?? [];
 
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-4 sm:gap-6">
@@ -78,6 +82,9 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
               className="size-4"
             />
             You&apos;re invited
+            <span className="rounded-full bg-bg/70 px-2 py-0.5 text-[10px] tracking-normal text-muted normal-case">
+              Shared plan · View only
+            </span>
           </p>
           <h1 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">
             {plan.title}
@@ -92,8 +99,29 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
             </span>
             {plan.area && <span>📍 {plan.area}</span>}
           </p>
-          {guests.length > 0 && (
-            <p className="text-sm">👥 {["Host", ...guests].join(", ")}</p>
+          {(plan.budgetAmount != null ||
+            plan.items.some((i) => i.estimatedCost != null)) && (
+            <p className="text-sm">
+              💰{" "}
+              {plan.items.some((i) => i.estimatedCost != null)
+                ? `Estimated ${formatMoney(
+                    plan.items.reduce(
+                      (sum, i) => sum + (i.estimatedCost ?? 0),
+                      0,
+                    ),
+                    plan.currency,
+                  )}${plan.items.some((i) => i.estimatedCost == null) ? " so far (some costs unknown)" : ""}`
+                : "Costs not estimated yet"}
+              {plan.budgetAmount != null &&
+                ` · budget ${formatMoney(plan.budgetAmount, plan.currency)}`}
+            </p>
+          )}
+          {/* Guests are never named on a public link; only counts. */}
+          {(plan.going > 0 || plan.maybe > 0) && (
+            <p className="text-sm">
+              👥 {plan.going + 1} going
+              {plan.maybe ? ` · ${plan.maybe} maybe` : ""}
+            </p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {plan.routeUrl && (
@@ -195,15 +223,86 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
         )}
       </section>
 
-      <p className="text-center text-sm text-muted">
-        Planned with Scoutzo.{" "}
+      {/* Make it yours (spec §15): a copy you can change, or a fresh plan. Works without an account. */}
+      <section
+        aria-label="Make it yours"
+        className="space-y-2 rounded-2xl border border-border bg-surface p-4 text-center sm:p-5"
+      >
+        <p className="font-semibold">Like this plan?</p>
+        <p className="text-sm text-muted">
+          Make your own copy and change anything: the date, the places,
+          who&apos;s coming. The original stays as it is. No account needed to
+          start.
+        </p>
+        <div className="flex flex-wrap justify-center gap-2 pt-1">
+          <Link
+            href={`/plans/new?from=${encodeURIComponent(token)}`}
+            className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-fg hover:opacity-90"
+          >
+            Make this plan mine
+          </Link>
+          <Link
+            href="/plans/new"
+            className="inline-flex h-11 items-center rounded-xl border border-border px-5 text-sm font-semibold hover:border-accent"
+          >
+            Start a new plan
+          </Link>
+        </div>
+        {plan.updatedAt && (
+          <p className="pt-1 text-xs text-muted">
+            Last updated {formatUpdated(plan.updatedAt, plan.timeZone)}
+          </p>
+        )}
+      </section>
+      {/* Phones: the main action stays in reach. */}
+      <div className="h-16 sm:hidden" aria-hidden />
+      <div
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-bg/95 px-4 pt-3 backdrop-blur sm:hidden"
+        style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      >
         <Link
-          href="/plans?new=1"
-          className="font-semibold text-accent hover:underline"
+          href={`/plans/new?from=${encodeURIComponent(token)}`}
+          className="flex h-12 w-full items-center justify-center rounded-xl bg-accent text-sm font-semibold text-accent-fg"
         >
-          Make your own plan →
+          Make this plan mine
         </Link>
-      </p>
+      </div>
     </article>
+  );
+}
+
+/** In the plan's own time zone (the server's clock is UTC). */
+function formatUpdated(iso: string, timeZone: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-IN", {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone,
+    });
+  } catch {
+    return new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+    });
+  }
+}
+
+/** The same answer for unknown, revoked and expired links. */
+function LinkGone() {
+  return (
+    <div className="mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-surface p-6 text-center">
+      <h1 className="text-xl font-semibold">
+        This link is no longer available
+      </h1>
+      <p className="text-sm text-muted">Ask your friend for a new link.</p>
+      <Link
+        href="/plans/new"
+        className="inline-flex h-11 items-center rounded-xl bg-accent px-5 text-sm font-semibold text-accent-fg hover:opacity-90"
+      >
+        Start a plan of your own
+      </Link>
+    </div>
   );
 }

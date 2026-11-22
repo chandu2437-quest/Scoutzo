@@ -10,12 +10,7 @@ import {
   PlanDetailsForm,
   PlanItemEditor,
 } from "@/components/plan-editor";
-import {
-  EventMenu,
-  EventTitle,
-  GuestList,
-  ShareEvent,
-} from "@/components/plan-event";
+import { EventMenu, EventTitle, ShareEvent } from "@/components/plan-event";
 import {
   AddToItinerary,
   LegacyPlaceFix,
@@ -23,8 +18,10 @@ import {
   type StepView,
 } from "@/components/plan-places";
 import { KindBadge, PlaceLink } from "@/components/plan-stop";
+import { PlanSummaryPanel } from "@/components/plan-builder/summary-panel";
+import { PeoplePanel } from "@/components/plan-people";
 import { Poster } from "@/components/poster";
-import { getPlan, type PlanItemView } from "@/lib/api/plans";
+import { getPeople, getPlan, type PlanItemView } from "@/lib/api/plans";
 import { getCurrentUser } from "@/lib/api/session";
 import { getViewerLocation } from "@/lib/location";
 import { experiencePhoto } from "@/lib/photos";
@@ -61,7 +58,7 @@ export default function PlanPage(props: PageProps<"/plans/[id]">) {
 async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
   const { id } = await params;
   if (!(await getCurrentUser())) redirect(`/login?next=/plans/${id}`);
-  const details = await getPlan(id);
+  const [details, people] = await Promise.all([getPlan(id), getPeople(id)]);
   if (!details) notFound();
   const viewerCountry = (await getViewerLocation()).country;
 
@@ -137,11 +134,12 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
                 {plan.area}
               </span>
             )}
-            <details className="group relative">
+            <details className="group open:basis-full lg:relative lg:open:basis-auto">
               <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent hover:underline [&::-webkit-details-marker]:hidden">
                 {when ? "Edit date, time & place" : "Set date, time & place"}
               </summary>
-              <div className="absolute top-full left-0 z-30 mt-2 w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-bg p-4 shadow-xl">
+              {/* Phones and tablets: full width under the header (anchored to the link it ran off-screen); hidden while closed so it never widens the page. */}
+              <div className="z-30 mt-2 hidden rounded-xl border border-border bg-bg p-4 shadow-xl group-open:block lg:absolute lg:top-full lg:left-0 lg:w-[min(36rem,calc(100vw-2rem))]">
                 <PlanDetailsForm
                   plan={{
                     id: plan.id,
@@ -159,15 +157,30 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
               </div>
             </details>
           </div>
-          <GuestList planId={plan.id} guests={plan.guests ?? []} />
+          <a
+            href="#people"
+            className="inline-flex h-9 w-fit items-center gap-1.5 text-sm hover:text-accent"
+          >
+            👥{" "}
+            {people
+              ? `${people.headcount.confirmed} going${people.headcount.maybe ? ` · ${people.headcount.maybe} maybe` : ""}${people.headcount.pending ? ` · ${people.headcount.pending} waiting` : ""}`
+              : "You"}
+            <span className="font-semibold text-accent">· Guests & RSVP</span>
+          </a>
           {details.notes && (
             <p className="max-w-3xl text-sm text-muted">{details.notes}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Link
+              href={`/plans/${plan.id}/edit`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-fg hover:opacity-90"
+            >
+              ✎ Edit plan
+            </Link>
             <ShareEvent
               planId={plan.id}
               title={plan.title}
-              token={details.shareToken ?? null}
+              sharing={details.sharing ?? null}
             />
             {details.routeUrl && (
               <a
@@ -206,73 +219,96 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
       </header>
 
       {/* The itinerary. */}
-      <section aria-labelledby="itinerary" className="space-y-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 id="itinerary" className="text-lg font-semibold tracking-tight">
-            Itinerary
-          </h2>
-          <span className="text-xs text-muted">
-            Times in {plan.timeZone.replace(/_/g, " ")}
-          </span>
-        </div>
-
-        {items.length === 0 ? (
-          <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
-            Nothing planned yet. Add a restaurant, an activity, a movie or your
-            own step below.
-          </p>
-        ) : (
-          <ol className="space-y-2">
-            {timed.map((item, i) => (
-              <li key={item.id} className="space-y-2">
-                {i > 0 && <Gap before={timed[i - 1]} after={item} />}
-                <StepRow
-                  viewerCountry={viewerCountry}
-                  planId={plan.id}
-                  item={item}
-                  steps={steps}
-                  area={plan.area ?? null}
-                  dates={dates}
-                  currency={plan.currency}
-                  index={items.indexOf(item)}
-                  count={items.length}
-                />
-              </li>
-            ))}
-            {untimed.length > 0 && (
-              <li
-                className="pt-2 text-xs font-semibold tracking-wide text-muted uppercase"
-                aria-hidden
+      {/* Itinerary, with the summary beside it on wide screens (below it on phones). */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+        <div className="min-w-0 space-y-4 sm:space-y-6">
+          <section aria-labelledby="itinerary" className="min-w-0 space-y-3">
+            <div className="flex items-baseline justify-between gap-4">
+              <h2
+                id="itinerary"
+                className="text-lg font-semibold tracking-tight"
               >
-                No time yet
-              </li>
-            )}
-            {untimed.map((item) => (
-              <li key={item.id}>
-                <StepRow
-                  viewerCountry={viewerCountry}
-                  planId={plan.id}
-                  item={item}
-                  steps={steps}
-                  area={plan.area ?? null}
-                  dates={dates}
-                  currency={plan.currency}
-                  index={items.indexOf(item)}
-                  count={items.length}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
+                Itinerary
+              </h2>
+              <span className="text-xs text-muted">
+                Times in {plan.timeZone.replace(/_/g, " ")}
+              </span>
+            </div>
 
-        <AddToItinerary
-          planId={plan.id}
-          occasion={plan.occasion}
-          area={plan.area ?? null}
-        >
-          <AddCustomItem planId={plan.id} dates={dates} />
-        </AddToItinerary>
-      </section>
+            {items.length === 0 ? (
+              <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
+                Nothing planned yet. Add a restaurant, an activity, a movie or
+                your own step below.
+              </p>
+            ) : (
+              <ol className="space-y-2">
+                {timed.map((item, i) => (
+                  <li key={item.id} className="space-y-2">
+                    {i > 0 && <Gap before={timed[i - 1]} after={item} />}
+                    <StepRow
+                      viewerCountry={viewerCountry}
+                      planId={plan.id}
+                      item={item}
+                      steps={steps}
+                      area={plan.area ?? null}
+                      dates={dates}
+                      currency={plan.currency}
+                      index={items.indexOf(item)}
+                      count={items.length}
+                    />
+                  </li>
+                ))}
+                {untimed.length > 0 && (
+                  <li
+                    className="pt-2 text-xs font-semibold tracking-wide text-muted uppercase"
+                    aria-hidden
+                  >
+                    No time yet
+                  </li>
+                )}
+                {untimed.map((item) => (
+                  <li key={item.id}>
+                    <StepRow
+                      viewerCountry={viewerCountry}
+                      planId={plan.id}
+                      item={item}
+                      steps={steps}
+                      area={plan.area ?? null}
+                      dates={dates}
+                      currency={plan.currency}
+                      index={items.indexOf(item)}
+                      count={items.length}
+                    />
+                  </li>
+                ))}
+              </ol>
+            )}
+
+            <AddToItinerary
+              planId={plan.id}
+              occasion={plan.occasion}
+              area={plan.area ?? null}
+            >
+              <AddCustomItem planId={plan.id} dates={dates} />
+            </AddToItinerary>
+          </section>
+          {people && (
+            <PeoplePanel planId={plan.id} title={plan.title} people={people} />
+          )}
+        </div>
+        <aside>
+          <div className="lg:sticky lg:top-[88px]">
+            <PlanSummaryPanel
+              plan={details}
+              confirmed={
+                people && people.invitations.length > 0
+                  ? people.headcount.confirmed
+                  : null
+              }
+            />
+          </div>
+        </aside>
+      </div>
     </article>
   );
 }

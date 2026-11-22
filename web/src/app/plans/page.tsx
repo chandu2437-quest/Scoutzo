@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { parsePicks } from "@/app/actions/plans";
-import { NewPlanForm } from "@/components/new-plan-form";
 import { PlanCard } from "@/components/plan-card";
 import { listPlans, type PlanSummary } from "@/lib/api/plans";
 import { getCurrentUser } from "@/lib/api/session";
@@ -44,25 +42,10 @@ export default function PlansPage(props: PageProps<"/plans">) {
 async function Plans({
   searchParams,
 }: Pick<PageProps<"/plans">, "searchParams">) {
-  const params = await searchParams;
-  const { view: raw, new: startNew } = params;
-  const text = (key: string) =>
-    typeof params[key] === "string"
-      ? (params[key] as string).slice(0, 120)
-      : undefined;
-  const draft = {
-    title: text("title"),
-    startDate: text("startDate"),
-    startTime: text("startTime"),
-    picks: await parsePicks(
-      typeof params.picks === "string" ? params.picks : "",
-    ),
-  };
-  if (!(await getCurrentUser())) {
-    // A friend from a shared plan: start a plan right away; we ask them to sign in when they save it.
-    if (startNew !== "1") redirect("/login?next=/plans");
-    return <NewPlanForm initialOpen draft={draft} signedIn={false} />;
-  }
+  const { view: raw, new: startNew } = await searchParams;
+  // The old "new plan" link (shared plans, older pages) opens the Plan Builder.
+  if (startNew === "1") redirect("/plans/new");
+  if (!(await getCurrentUser())) redirect("/login?next=/plans");
   const [upcoming, drafts, past] = await Promise.all([
     listPlans("upcoming"),
     listPlans("drafts"),
@@ -77,7 +60,15 @@ async function Plans({
 
   return (
     <>
-      <NewPlanForm initialOpen={startNew === "1"} draft={draft} />
+      <Link
+        href="/plans/new"
+        className="inline-flex h-11 w-fit items-center gap-2 self-start rounded-xl bg-accent px-5 text-sm font-semibold text-accent-fg shadow-sm hover:opacity-90"
+      >
+        <span aria-hidden className="text-lg leading-none">
+          +
+        </span>{" "}
+        New plan
+      </Link>
       {upcoming.length + drafts.length + past.length === 0 && (
         <div className="rounded-xl border border-border bg-surface p-10 text-center">
           <p className="font-medium">No plans yet.</p>

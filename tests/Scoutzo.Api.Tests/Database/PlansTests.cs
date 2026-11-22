@@ -213,21 +213,31 @@ public class PlansTests(SqlServerFixture db)
         var step = await AddItem(owner, id, new { itemType = "title", referenceId = db.TitleId, notes = "My private note", estimatedCost = 500 });
         await owner.PutAsJsonAsync($"/api/plans/{id}/items/{step}/place", new { name = "PVR ICON" });
 
-        var token = (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString()!;
-        Assert.Equal(22, token.Length);
-        Assert.Equal(token, (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString()); // same link again
-        Assert.Equal(token, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("shareToken").GetString());
+        var first = (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString()!;
+        var link = await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json(); // a new link replaces the first
+        var token = link.GetProperty("token").GetString()!;
+        Assert.Equal(43, token.Length); // 256 bits
+        Assert.NotEqual(first, token);
+        Assert.True(link.GetProperty("expiresAt").GetDateTimeOffset() > DateTimeOffset.UtcNow.AddDays(29)); // 30 days by default
+        var sharing = (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("sharing");
+        Assert.False(sharing.GetProperty("showCosts").GetBoolean());
+        Assert.DoesNotContain(token, sharing.GetRawText()); // the token is shown once, never stored or returned again
 
         // A friend, not signed in.
         var friend = db.Factory.CreateClient();
-        var shared = await (await friend.GetAsync($"/api/shared/plans/{token}")).Json();
+        Assert.Equal(HttpStatusCode.NotFound, (await friend.GetAsync($"/api/shared/plans/{first}")).StatusCode);
+        var response = await friend.GetAsync($"/api/shared/plans/{token}");
+        Assert.Contains("no-store", response.Headers.CacheControl!.ToString());
+        var shared = await response.Json();
         Assert.Equal("Movie night with friends", shared.GetProperty("title").GetString());
         var item = Assert.Single(shared.GetProperty("items").EnumerateArray());
         Assert.Equal("RRR", item.GetProperty("title").GetString());
         Assert.Equal("PVR ICON", item.GetProperty("placeName").GetString());
         var json = shared.GetRawText();
         Assert.DoesNotContain("My private note", json);
-        Assert.DoesNotContain("estimatedCost", json);
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("estimatedCost").ValueKind); // costs hidden unless the owner shows them
+        Assert.Equal(JsonValueKind.Null, shared.GetProperty("budgetAmount").ValueKind);
+        Assert.Equal("movie", item.GetProperty("stepKind").GetString());
         Assert.DoesNotContain("ownerId", json, StringComparison.OrdinalIgnoreCase);
 
         // Someone else can't share or unshare it.
@@ -237,6 +247,35 @@ public class PlansTests(SqlServerFixture db)
         Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/plans/{id}/share")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await friend.GetAsync($"/api/shared/plans/{token}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await friend.GetAsync("/api/shared/plans/not-a-real-token")).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("sharing").ValueKind);
+    }
+
+    [Fact]
+    public async Task Share_links_expire_and_can_show_costs_when_the_owner_chooses()
+    {
+        var clock = new MovableTime(DateTimeOffset.UtcNow);
+        using var app = db.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
+        var owner = await ApiClient.SignedInAsync(app);
+        var id = await NewPlan(owner, new { title = "Dinner", timeZone = "Asia/Kolkata" });
+        await AddItem(owner, id, new { itemType = "custom", title = "Dinner", estimatedCost = 1800 });
+        await owner.PatchAsJsonAsync($"/api/plans/{id}", new { budgetAmount = 3000 });
+        var friend = app.CreateClient();
+
+        var week = await (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "7d", showCosts = true })).Json();
+        var token = week.GetProperty("token").GetString();
+        var shared = await (await friend.GetAsync($"/api/shared/plans/{token}")).Json();
+        Assert.Equal(1800, Assert.Single(shared.GetProperty("items").EnumerateArray()).GetProperty("estimatedCost").GetDecimal());
+        Assert.Equal(3000, shared.GetProperty("budgetAmount").GetDecimal());
+
+        clock.Now = clock.Now.AddDays(8); // expired: the same answer as an unknown link
+        Assert.Equal(HttpStatusCode.NotFound, (await friend.GetAsync($"/api/shared/plans/{token}")).StatusCode);
+        Assert.Equal(JsonValueKind.Null, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("sharing").ValueKind);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "1y" })).StatusCode);
+        var forever = (await (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "never" })).Json()).GetProperty("token").GetString();
+        clock.Now = clock.Now.AddYears(2);
+        Assert.Equal(HttpStatusCode.OK, (await friend.GetAsync($"/api/shared/plans/{forever}")).StatusCode);
+
     }
 
     [Fact]
@@ -257,12 +296,37 @@ public class PlansTests(SqlServerFixture db)
 
         var token = (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString();
         var shared = await (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{token}")).Json();
-        Assert.Equal(["Ravi", "Priya"], shared.GetProperty("guests").EnumerateArray().Select(g => g.GetString()));
+        Assert.Equal(JsonValueKind.Null, shared.GetProperty("guests").ValueKind); // a public link never names the guests
+        Assert.Equal(0, shared.GetProperty("going").GetInt32());
         Assert.Equal("11:00:00", shared.GetProperty("startTime").GetString());
 
         var cleared = await (await owner.PatchAsJsonAsync($"/api/plans/{id}", new { clearTimes = true, area = "" })).Json();
         Assert.Equal(JsonValueKind.Null, cleared.GetProperty("plan").GetProperty("startTime").ValueKind);
         Assert.Equal(JsonValueKind.Null, cleared.GetProperty("plan").GetProperty("area").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_plan_is_for_a_number_of_people_from_1_to_100()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        var plain = await NewPlan(owner, new { title = "Solo", timeZone = "Asia/Kolkata" });
+        var solo = await (await owner.GetAsync($"/api/plans/{plain}")).Json();
+        Assert.Equal(1, solo.GetProperty("plan").GetProperty("partySize").GetInt32()); // default
+
+        var id = await NewPlan(owner, new { title = "Date night", timeZone = "Asia/Kolkata", partySize = 2 });
+        var created = await (await owner.GetAsync($"/api/plans/{id}")).Json();
+        Assert.Equal(2, created.GetProperty("plan").GetProperty("partySize").GetInt32());
+
+        var updated = await (await owner.PatchAsJsonAsync($"/api/plans/{id}", new { partySize = 6 })).Json();
+        Assert.Equal(6, updated.GetProperty("plan").GetProperty("partySize").GetInt32());
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PatchAsJsonAsync($"/api/plans/{id}", new { partySize = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PatchAsJsonAsync($"/api/plans/{id}", new { partySize = 101 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/plans", new { title = "Party", timeZone = "Asia/Kolkata", partySize = 500 })).StatusCode);
+
+        var token = (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString();
+        var shared = await (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{token}")).Json();
+        Assert.Equal(6, shared.GetProperty("partySize").GetInt32());
     }
 
     [Fact]
@@ -293,6 +357,115 @@ public class PlansTests(SqlServerFixture db)
         var park = shared.GetProperty("items")[1].GetProperty("place");
         Assert.Equal("activity", park.GetProperty("kind").GetString()); // no kind saved: guessed from the type
         Assert.InRange(park.GetProperty("distanceFromPreviousMeters").GetInt32(), 5000, 5600); // Hitech City → Jubilee Hills
+    }
+
+    [Fact]
+    public async Task Creating_with_a_draft_id_and_an_itinerary_is_one_call_and_safe_to_repeat()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        var draftId = Guid.NewGuid();
+        var body = new
+        {
+            title = "Saturday evening",
+            timeZone = "Asia/Kolkata",
+            startDate = $"{Saturday:yyyy-MM-dd}",
+            startTime = "17:30:00",
+            partySize = 2,
+            budgetAmount = 3000,
+            clientDraftId = draftId,
+            items = new object[]
+            {
+                new { stepKind = "restaurant", itemType = "custom", title = "Dinner", startsAt = At(Saturday, 17, 30), estimatedCost = 1800 },
+                new { stepKind = "activity", itemType = "custom", title = "Bowling", placeId = "ChIJbowl", placeName = "Strike Bowling", placeKind = "activity" },
+            },
+        };
+
+        var first = await owner.PostAsJsonAsync("/api/plans", body);
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        Assert.NotNull(first.Headers.ETag);
+        var plan = await first.Json();
+        var id = plan.GetProperty("plan").GetProperty("id").GetGuid();
+        var items = plan.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(["Dinner", "Bowling"], items.Select(i => i.GetProperty("title").GetString()));
+        Assert.Equal(["restaurant", "activity"], items.Select(i => i.GetProperty("stepKind").GetString())); // a placeholder keeps its kind
+        Assert.Equal(3000, plan.GetProperty("budgetAmount").GetDecimal());
+        Assert.Equal(2, plan.GetProperty("plan").GetProperty("partySize").GetInt32());
+
+        var again = await owner.PostAsJsonAsync("/api/plans", body); // a retry, or the import after signing in
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(id, (await again.Json()).GetProperty("plan").GetProperty("id").GetGuid());
+        Assert.Single((await (await owner.GetAsync("/api/plans")).Json()).EnumerateArray(), p => p.GetProperty("title").GetString() == "Saturday evening");
+
+        var someoneElse = await ApiClient.SignedInAsync(db.Factory); // draft ids are per owner
+        Assert.Equal(HttpStatusCode.Created, (await someoneElse.PostAsJsonAsync("/api/plans", body)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsJsonAsync("/api/plans", new { timeZone = "Asia/Kolkata", status = "scheduled" })).StatusCode); // no date
+    }
+
+    [Fact]
+    public async Task Saving_the_whole_plan_needs_its_current_version_and_replaces_the_itinerary_in_one_go()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        var id = await NewPlan(owner, new
+        {
+            title = "Date night",
+            timeZone = "Asia/Kolkata",
+            startDate = $"{Saturday:yyyy-MM-dd}",
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant" },
+                new { itemType = "custom", title = "Walk" },
+                new { itemType = "custom", title = "Dessert", stepKind = "restaurant" },
+            },
+        });
+        var opened = await owner.GetAsync($"/api/plans/{id}");
+        var etag = opened.Headers.ETag!.Tag;
+        var steps = (await opened.Json()).GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid()).ToList();
+
+        object Body(string title, params object[] items) => new { title, startDate = $"{Saturday:yyyy-MM-dd}", startTime = "19:00:00", partySize = 2, items };
+        var edit = Body("Date night v2",
+            new { id = steps[2], itemType = "custom", title = "Dessert", stepKind = "restaurant", placeId = "ChIJsweet", placeName = "Sweet Spot", placeKind = "restaurant" },
+            new { id = steps[0], itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 19, 0), estimatedCost = 1500 },
+            new { itemType = "custom", title = "Movie", stepKind = "movie" });
+
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await Put(owner, id, edit, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Put(owner, id, edit, "\"AAAAAAAAAAA=\"")).StatusCode);
+
+        var saved = await Put(owner, id, edit, etag);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        Assert.NotEqual(etag, saved.Headers.ETag!.Tag);
+        var plan = await saved.Json();
+        var items = plan.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(["Dessert", "Dinner", "Movie"], items.Select(i => i.GetProperty("title").GetString()));
+        Assert.Equal(steps[2], items[0].GetProperty("id").GetGuid()); // kept ids
+        Assert.Equal(steps[0], items[1].GetProperty("id").GetGuid());
+        Assert.Equal("Sweet Spot", items[0].GetProperty("placeName").GetString());
+        Assert.Equal("movie", items[2].GetProperty("stepKind").GetString());
+        Assert.Equal("Date night v2", plan.GetProperty("plan").GetProperty("title").GetString());
+        Assert.Equal(2, plan.GetProperty("plan").GetProperty("partySize").GetInt32());
+
+        // The old version is now stale: a second editor's save is refused and changes nothing.
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Put(owner, id, Body("Overwrite"), etag)).StatusCode);
+        Assert.Equal("Date night v2", (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("plan").GetProperty("title").GetString());
+
+        var current = saved.Headers.ETag!.Tag;
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(owner, id, Body("x", new { id = Guid.NewGuid(), itemType = "custom", title = "Ghost" }), current)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(owner, id, Body("x", new { itemType = "custom", title = "Late", startsAt = At(Saturday.AddDays(3), 9) }), current)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Put(owner, id, Body("x", new { itemType = "custom", title = "Odd", stepKind = "spaceship" }), current)).StatusCode);
+
+        var stranger = await ApiClient.SignedInAsync(db.Factory);
+        Assert.Equal(HttpStatusCode.NotFound, (await Put(stranger, id, Body("Mine now"), current)).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> Put(HttpClient client, Guid id, object body, string? ifMatch)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/plans/{id}") { Content = JsonContent.Create(body) };
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return client.SendAsync(request);
     }
 
     private static async Task<Guid> NewPlan(HttpClient client, object body)

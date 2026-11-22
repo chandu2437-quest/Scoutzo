@@ -3,17 +3,25 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PlanDetails, PlanItemView, PlanSummary } from "@/lib/api/plans";
-import { getCurrentUser, problemMessage, sessionFetch } from "@/lib/api/session";
+import { problemMessage, sessionFetch } from "@/lib/api/session";
 import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 
 export type PlanFormResult = { error?: string; ok?: boolean };
-export type AddToPlanResult = { ok: true; planId: string; planTitle: string } | { ok: false; error: string; signedOut?: boolean };
+export type AddToPlanResult =
+  | { ok: true; planId: string; planTitle: string }
+  | { ok: false; error: string; signedOut?: boolean };
 
 const uuid = /^[0-9a-f-]{36}$/i;
 
 /** New plans use the browser's time zone when known, otherwise the country's default (the API needs one). */
-async function newPlanBody(fields: { title?: string; occasion?: string | null; startDate?: string | null; startTime?: string | null; area?: string | null }) {
+async function newPlanBody(fields: {
+  title?: string;
+  occasion?: string | null;
+  startDate?: string | null;
+  startTime?: string | null;
+  area?: string | null;
+}) {
   const location = await getViewerLocation();
   const time = await getViewerTime(location.country);
   return {
@@ -23,79 +31,21 @@ async function newPlanBody(fields: { title?: string; occasion?: string | null; s
     startDate: fields.startDate || null,
     endDate: null,
     country: location.country,
-    startTime: fields.startDate && fields.startTime ? `${fields.startTime}:00` : null,
+    startTime:
+      fields.startDate && fields.startTime ? `${fields.startTime}:00` : null,
     area: fields.area?.trim() || null,
   };
 }
 
-/** "New plan" form on My Plans: creates the plan and opens it. */
-export async function createPlanForm(_: PlanFormResult, form: FormData): Promise<PlanFormResult> {
-  // Signed out (e.g. a friend from a shared plan): sign in or sign up first, then come back to the same form, filled in.
-  if (!(await getCurrentUser())) {
-    const back = new URLSearchParams({ new: "1" });
-    for (const field of ["title", "startDate", "startTime", "picks"]) {
-      const value = String(form.get(field) ?? "").trim().slice(0, field === "picks" ? 1500 : 120);
-      if (value) back.set(field, value);
-    }
-    redirect(`/login?next=${encodeURIComponent(`/plans?${back}`)}&plan=1`);
-  }
-  const created = await sessionFetch<PlanDetails>("/api/plans", {
-    method: "POST",
-    body: await newPlanBody({
-      title: String(form.get("title") ?? ""),
-      startDate: String(form.get("startDate") ?? ""),
-      startTime: String(form.get("startTime") ?? ""),
-    }),
-  });
-  if (!created.ok) return { error: problemMessage(created, "Couldn't create the plan.") };
-
-  // What they picked from the suggestions becomes the itinerary (the first one at the plan's start time).
-  const planId = created.data.plan.id;
-  const date = String(form.get("startDate") ?? "");
-  const time = String(form.get("startTime") ?? "");
-  for (const [index, pick] of (await parsePicks(String(form.get("picks") ?? ""))).entries()) {
-    const startsAt = index === 0 && date && time ? `${date}T${time}:00` : null;
-    await sessionFetch(`/api/plans/${planId}/items`, {
-      method: "POST",
-      body:
-        pick.type === "title"
-          ? { itemType: "title", referenceId: pick.id, title: null, startsAt, endsAt: null, estimatedCost: null, notes: null, placeId: null, placeName: null, placeKind: null }
-          : { itemType: "custom", referenceId: null, title: pick.name, startsAt, endsAt: null, estimatedCost: null, notes: null, placeId: pick.placeId, placeName: pick.name, placeKind: pick.kind },
-    });
-  }
-  redirect(`/plans/${planId}`);
-}
-
-export type PlanPick = { type: "title"; id: string; name: string } | { type: "place"; placeId: string; name: string; kind: PlaceKind };
-
-/** The suggestions someone picked, from the form (JSON); anything malformed is dropped. At most 5. */
-export async function parsePicks(raw: string): Promise<PlanPick[]> {
-  try {
-    const list = JSON.parse(raw || "[]");
-    if (!Array.isArray(list)) return [];
-    return list
-      .filter(
-        (p): p is PlanPick =>
-          (p?.type === "title" && uuid.test(p.id) && typeof p.name === "string") ||
-          (p?.type === "place" &&
-            typeof p.placeId === "string" &&
-            placeIdPattern.test(p.placeId) &&
-            typeof p.name === "string" &&
-            ["restaurant", "activity", "getaway"].includes(p.kind)),
-      )
-      .slice(0, 5)
-      .map((p) => ({ ...p, name: p.name.slice(0, 120) }));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * What "Add to plan" can add: an idea, a title, or a real place. A place keeps only the provider's place id and its name
- * (Google's terms); the map link and live details are built from the id.
- */
 export type PlaceKind = "restaurant" | "activity" | "getaway";
-export type PlanAddable = { type: "experience" | "title"; id: string } | { type: "place"; name: string; placeId: string | null; kind?: PlaceKind | null };
+export type PlanAddable =
+  | { type: "experience" | "title"; id: string }
+  | {
+      type: "place";
+      name: string;
+      placeId: string | null;
+      kind?: PlaceKind | null;
+    };
 
 const placeIdPattern = /^[A-Za-z0-9_-]{1,300}$/;
 
@@ -103,52 +53,106 @@ const placeIdPattern = /^[A-Za-z0-9_-]{1,300}$/;
 /**
  * `targetItemId` (places only): set the place as where that existing step happens, instead of adding a new step.
  */
-export async function addToPlan(planId: string, item: PlanAddable, occasion?: string | null, targetItemId?: string | null): Promise<AddToPlanResult> {
-  const valid = item.type === "place" ? item.name.trim().length > 0 && (item.placeId === null || placeIdPattern.test(item.placeId)) : uuid.test(item.id);
-  if (!valid || (planId !== "new" && !uuid.test(planId)) || (targetItemId && !uuid.test(targetItemId))) {
+export async function addToPlan(
+  planId: string,
+  item: PlanAddable,
+  occasion?: string | null,
+  targetItemId?: string | null,
+): Promise<AddToPlanResult> {
+  const valid =
+    item.type === "place"
+      ? item.name.trim().length > 0 &&
+        (item.placeId === null || placeIdPattern.test(item.placeId))
+      : uuid.test(item.id);
+  if (
+    !valid ||
+    (planId !== "new" && !uuid.test(planId)) ||
+    (targetItemId && !uuid.test(targetItemId))
+  ) {
     return { ok: false, error: "Couldn't add it to the plan." };
   }
 
   if (item.type === "place" && targetItemId && planId !== "new") {
-    const set = await sessionFetch<PlanItemView>(`/api/plans/${planId}/items/${targetItemId}/place`, {
-      method: "PUT",
-      body: { placeId: item.placeId, name: item.name.trim().slice(0, 120), kind: item.kind ?? null },
-    });
-    if (!set.ok) return { ok: false, error: problemMessage(set, "Couldn't set the place."), signedOut: set.status === 401 };
+    const set = await sessionFetch<PlanItemView>(
+      `/api/plans/${planId}/items/${targetItemId}/place`,
+      {
+        method: "PUT",
+        body: {
+          placeId: item.placeId,
+          name: item.name.trim().slice(0, 120),
+          kind: item.kind ?? null,
+        },
+      },
+    );
+    if (!set.ok)
+      return {
+        ok: false,
+        error: problemMessage(set, "Couldn't set the place."),
+        signedOut: set.status === 401,
+      };
     const plan = await sessionFetch<PlanDetails>(`/api/plans/${planId}`);
     refresh();
-    return { ok: true, planId, planTitle: plan.ok ? plan.data.plan.title : "your plan" };
+    return {
+      ok: true,
+      planId,
+      planTitle: plan.ok ? plan.data.plan.title : "your plan",
+    };
   }
 
   let target = { id: planId, title: "" };
   if (planId === "new") {
-    const created = await sessionFetch<PlanDetails>("/api/plans", { method: "POST", body: await newPlanBody({ occasion }) });
+    const created = await sessionFetch<PlanDetails>("/api/plans", {
+      method: "POST",
+      body: await newPlanBody({ occasion }),
+    });
     if (!created.ok) {
-      return { ok: false, error: problemMessage(created, "Couldn't create a plan."), signedOut: created.status === 401 };
+      return {
+        ok: false,
+        error: problemMessage(created, "Couldn't create a plan."),
+        signedOut: created.status === 401,
+      };
     }
     target = { id: created.data.plan.id, title: created.data.plan.title };
   }
 
-  const added = await sessionFetch<PlanItemView>(`/api/plans/${target.id}/items`, {
-    method: "POST",
-    body:
-      item.type === "place"
-        ? {
-            itemType: "custom",
-            referenceId: null,
-            title: item.name.trim().slice(0, 120),
-            startsAt: null,
-            endsAt: null,
-            estimatedCost: null,
-            notes: null,
-            placeId: item.placeId,
-            placeName: item.name.trim().slice(0, 120),
-            placeKind: item.kind ?? null,
-          }
-        : { itemType: item.type, referenceId: item.id, title: null, startsAt: null, endsAt: null, estimatedCost: null, notes: null, placeId: null, placeName: null, placeKind: null },
-  });
+  const added = await sessionFetch<PlanItemView>(
+    `/api/plans/${target.id}/items`,
+    {
+      method: "POST",
+      body:
+        item.type === "place"
+          ? {
+              itemType: "custom",
+              referenceId: null,
+              title: item.name.trim().slice(0, 120),
+              startsAt: null,
+              endsAt: null,
+              estimatedCost: null,
+              notes: null,
+              placeId: item.placeId,
+              placeName: item.name.trim().slice(0, 120),
+              placeKind: item.kind ?? null,
+            }
+          : {
+              itemType: item.type,
+              referenceId: item.id,
+              title: null,
+              startsAt: null,
+              endsAt: null,
+              estimatedCost: null,
+              notes: null,
+              placeId: null,
+              placeName: null,
+              placeKind: null,
+            },
+    },
+  );
   if (!added.ok) {
-    return { ok: false, error: problemMessage(added, "Couldn't add it to the plan."), signedOut: added.status === 401 };
+    return {
+      ok: false,
+      error: problemMessage(added, "Couldn't add it to the plan."),
+      signedOut: added.status === 401,
+    };
   }
 
   if (!target.title) {
@@ -164,11 +168,17 @@ export async function addToPlan(planId: string, item: PlanAddable, occasion?: st
 export async function plansForPicker(): Promise<PlanSummary[] | null> {
   const result = await sessionFetch<PlanSummary[]>("/api/plans");
   if (!result.ok) return null;
-  return result.data.filter((p) => p.status === "draft" || p.status === "scheduled");
+  return result.data.filter(
+    (p) => p.status === "draft" || p.status === "scheduled",
+  );
 }
 
 /** The event's details form: title, date and time, area, budget, notes. */
-export async function updatePlanForm(planId: string, _: PlanFormResult, form: FormData): Promise<PlanFormResult> {
+export async function updatePlanForm(
+  planId: string,
+  _: PlanFormResult,
+  form: FormData,
+): Promise<PlanFormResult> {
   const startDate = String(form.get("startDate") ?? "");
   const endDate = String(form.get("endDate") ?? "");
   const budget = String(form.get("budget") ?? "").trim();
@@ -194,14 +204,24 @@ export async function updatePlanForm(planId: string, _: PlanFormResult, form: Fo
       guests: null,
     },
   });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't save the plan.") };
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't save the plan.") };
   refresh();
   return { ok: true };
 }
 
-export async function setPlanStatus(planId: string, status: "draft" | "scheduled" | "completed" | "cancelled"): Promise<PlanFormResult> {
-  const result = await sessionFetch(`/api/plans/${planId}`, { method: "PATCH", body: { status } });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't change the plan's status.") };
+export async function setPlanStatus(
+  planId: string,
+  status: "draft" | "scheduled" | "completed" | "cancelled",
+): Promise<PlanFormResult> {
+  const result = await sessionFetch(`/api/plans/${planId}`, {
+    method: "PATCH",
+    body: { status },
+  });
+  if (!result.ok)
+    return {
+      error: problemMessage(result, "Couldn't change the plan's status."),
+    };
   refresh();
   return { ok: true };
 }
@@ -212,7 +232,11 @@ export async function deletePlan(planId: string) {
 }
 
 /** "Add your own" form: a custom step with an optional time. */
-export async function addCustomItemForm(planId: string, _: PlanFormResult, form: FormData): Promise<PlanFormResult> {
+export async function addCustomItemForm(
+  planId: string,
+  _: PlanFormResult,
+  form: FormData,
+): Promise<PlanFormResult> {
   if (missingDay(form)) return { error: "Pick a day for that time." };
   const result = await sessionFetch(`/api/plans/${planId}/items`, {
     method: "POST",
@@ -229,13 +253,19 @@ export async function addCustomItemForm(planId: string, _: PlanFormResult, form:
       placeKind: null,
     },
   });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't add that.") };
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't add that.") };
   refresh();
   return { ok: true };
 }
 
 /** One item's edit form: time, cost, notes (and title for custom items). */
-export async function updateItemForm(planId: string, itemId: string, _: PlanFormResult, form: FormData): Promise<PlanFormResult> {
+export async function updateItemForm(
+  planId: string,
+  itemId: string,
+  _: PlanFormResult,
+  form: FormData,
+): Promise<PlanFormResult> {
   if (missingDay(form)) return { error: "Pick a day for that time." };
   const cost = String(form.get("cost") ?? "").trim();
   const result = await sessionFetch(`/api/plans/${planId}/items/${itemId}`, {
@@ -248,18 +278,25 @@ export async function updateItemForm(planId: string, itemId: string, _: PlanForm
       notes: String(form.get("notes") ?? ""),
     },
   });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't save that item.") };
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't save that item.") };
   refresh();
   return { ok: true };
 }
 
 export async function removeItem(planId: string, itemId: string) {
-  await sessionFetch(`/api/plans/${planId}/items/${itemId}`, { method: "DELETE" });
+  await sessionFetch(`/api/plans/${planId}/items/${itemId}`, {
+    method: "DELETE",
+  });
   refresh();
 }
 
 /** Moves an item one place up or down. */
-export async function moveItem(planId: string, itemId: string, direction: -1 | 1): Promise<PlanFormResult> {
+export async function moveItem(
+  planId: string,
+  itemId: string,
+  direction: -1 | 1,
+): Promise<PlanFormResult> {
   const plan = await sessionFetch<PlanDetails>(`/api/plans/${planId}`);
   if (!plan.ok) return { error: "Couldn't reorder." };
   const ids = plan.data.items.map((i) => i.id);
@@ -267,7 +304,10 @@ export async function moveItem(planId: string, itemId: string, direction: -1 | 1
   const to = from + direction;
   if (from < 0 || to < 0 || to >= ids.length) return {};
   [ids[from], ids[to]] = [ids[to], ids[from]];
-  const result = await sessionFetch(`/api/plans/${planId}/items/reorder`, { method: "POST", body: { itemIds: ids } });
+  const result = await sessionFetch(`/api/plans/${planId}/items/reorder`, {
+    method: "POST",
+    body: { itemIds: ids },
+  });
   if (!result.ok) return { error: problemMessage(result, "Couldn't reorder.") };
   refresh();
   return { ok: true };
@@ -275,8 +315,12 @@ export async function moveItem(planId: string, itemId: string, direction: -1 | 1
 
 /** A time was entered without a day (only possible on an undated plan): say so instead of dropping it. */
 function missingDay(form: FormData): boolean {
-  const time = String(form.get("startTime") ?? "") || String(form.get("endTime") ?? "");
-  return time !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(String(form.get("startDate") ?? ""));
+  const time =
+    String(form.get("startTime") ?? "") || String(form.get("endTime") ?? "");
+  return (
+    time !== "" &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(String(form.get("startDate") ?? ""))
+  );
 }
 
 /**
@@ -286,67 +330,113 @@ function missingDay(form: FormData): boolean {
 function localDateTime(form: FormData, prefix: string): string | null {
   const date = String(form.get(`${prefix}Date`) ?? form.get("startDate") ?? "");
   const time = String(form.get(`${prefix}Time`) ?? "");
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time) ? `${date}T${time}:00` : null;
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time)
+    ? `${date}T${time}:00`
+    : null;
 }
 
-export type PlanStep = { id: string; title: string; startsAt: string | null; placeName: string | null };
+export type PlanStep = {
+  id: string;
+  title: string;
+  startsAt: string | null;
+  placeName: string | null;
+};
 
 /** A plan's steps, for "Set as the place for…" choices. Null when signed out or not the viewer's plan. */
 export async function planSteps(planId: string): Promise<PlanStep[] | null> {
   if (!uuid.test(planId)) return null;
   const plan = await sessionFetch<PlanDetails>(`/api/plans/${planId}`);
   if (!plan.ok) return null;
-  return plan.data.items.map((i) => ({ id: i.id, title: i.title, startsAt: i.startsAt, placeName: i.placeName ?? null }));
+  return plan.data.items.map((i) => ({
+    id: i.id,
+    title: i.title,
+    startsAt: i.startsAt,
+    placeName: i.placeName ?? null,
+  }));
 }
 
-export async function clearStepPlace(planId: string, itemId: string): Promise<PlanFormResult> {
-  if (!uuid.test(planId) || !uuid.test(itemId)) return { error: "Couldn't remove the place." };
-  const result = await sessionFetch(`/api/plans/${planId}/items/${itemId}/place`, { method: "DELETE" });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't remove the place.") };
+export async function clearStepPlace(
+  planId: string,
+  itemId: string,
+): Promise<PlanFormResult> {
+  if (!uuid.test(planId) || !uuid.test(itemId))
+    return { error: "Couldn't remove the place." };
+  const result = await sessionFetch(
+    `/api/plans/${planId}/items/${itemId}/place`,
+    { method: "DELETE" },
+  );
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't remove the place.") };
   refresh();
   return { ok: true };
 }
 
 /** Turns one of your own steps (e.g. a restaurant added on its own) into the place of another step. */
-export async function mergeIntoStep(planId: string, itemId: string, targetItemId: string): Promise<PlanFormResult> {
-  if (![planId, itemId, targetItemId].every((x) => uuid.test(x))) return { error: "Couldn't move it." };
-  const result = await sessionFetch(`/api/plans/${planId}/items/${itemId}/use-as-place`, { method: "POST", body: { targetItemId } });
+export async function mergeIntoStep(
+  planId: string,
+  itemId: string,
+  targetItemId: string,
+): Promise<PlanFormResult> {
+  if (![planId, itemId, targetItemId].every((x) => uuid.test(x)))
+    return { error: "Couldn't move it." };
+  const result = await sessionFetch(
+    `/api/plans/${planId}/items/${itemId}/use-as-place`,
+    { method: "POST", body: { targetItemId } },
+  );
   if (!result.ok) return { error: problemMessage(result, "Couldn't move it.") };
   refresh();
   return { ok: true };
 }
 
 /** Turns on the plan's read-only link and returns its token. */
-export async function sharePlan(planId: string): Promise<{ token: string } | { error: string }> {
+/**
+ * Creates a new share link (any earlier one stops working). The token comes back once; the API keeps only its hash.
+ * expiry: 7d | 30d | never. showCosts: friends see estimated costs and the budget.
+ */
+export async function sharePlan(
+  planId: string,
+  options: { expiry?: "7d" | "30d" | "never"; showCosts?: boolean } = {},
+): Promise<{ token: string; expiresAt: string | null } | { error: string }> {
   if (!uuid.test(planId)) return { error: "Couldn't share the plan." };
-  const result = await sessionFetch<{ token: string }>(`/api/plans/${planId}/share`, { method: "POST" });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't share the plan.") };
+  const result = await sessionFetch<{
+    token: string;
+    expiresAt: string | null;
+  }>(`/api/plans/${planId}/share`, {
+    method: "POST",
+    body: {
+      expiry: options.expiry ?? "30d",
+      showCosts: options.showCosts ?? false,
+    },
+  });
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't share the plan.") };
   refresh();
-  return { token: result.data.token };
+  return { token: result.data.token, expiresAt: result.data.expiresAt };
 }
 
 export async function unsharePlan(planId: string): Promise<PlanFormResult> {
   if (!uuid.test(planId)) return { error: "Couldn't stop sharing." };
-  const result = await sessionFetch(`/api/plans/${planId}/share`, { method: "DELETE" });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't stop sharing.") };
+  const result = await sessionFetch(`/api/plans/${planId}/share`, {
+    method: "DELETE",
+  });
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't stop sharing.") };
   refresh();
   return { ok: true };
 }
 
 /** Renames the plan (inline title edit on the event page). */
-export async function renamePlan(planId: string, title: string): Promise<PlanFormResult> {
+export async function renamePlan(
+  planId: string,
+  title: string,
+): Promise<PlanFormResult> {
   if (!uuid.test(planId)) return { error: "Couldn't rename the plan." };
-  const result = await sessionFetch(`/api/plans/${planId}`, { method: "PATCH", body: { title: title.trim() } });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't rename the plan.") };
-  refresh();
-  return { ok: true };
-}
-
-/** Who's coming: names only (no accounts or contact details). */
-export async function setGuests(planId: string, names: string[]): Promise<PlanFormResult> {
-  if (!uuid.test(planId)) return { error: "Couldn't save the guests." };
-  const result = await sessionFetch(`/api/plans/${planId}`, { method: "PATCH", body: { guests: names.map((n) => n.trim().slice(0, 50)).filter(Boolean) } });
-  if (!result.ok) return { error: problemMessage(result, "Couldn't save the guests.") };
+  const result = await sessionFetch(`/api/plans/${planId}`, {
+    method: "PATCH",
+    body: { title: title.trim() },
+  });
+  if (!result.ok)
+    return { error: problemMessage(result, "Couldn't rename the plan.") };
   refresh();
   return { ok: true };
 }
@@ -355,11 +445,20 @@ export async function setGuests(planId: string, names: string[]): Promise<PlanFo
  * Older saved evenings kept each stop's address and a Google Maps link in its notes instead of the place. This finds the
  * place by name and address, attaches it to the step (with its kind) and clears those notes.
  */
-export async function repairStepPlace(planId: string, itemId: string, name: string, address: string | null, kind: PlaceKind): Promise<PlanFormResult> {
-  if (!uuid.test(planId) || !uuid.test(itemId) || !name.trim()) return { error: "Couldn't fix that place." };
+export async function repairStepPlace(
+  planId: string,
+  itemId: string,
+  name: string,
+  address: string | null,
+  kind: PlaceKind,
+): Promise<PlanFormResult> {
+  if (!uuid.test(planId) || !uuid.test(itemId) || !name.trim())
+    return { error: "Couldn't fix that place." };
   // The address names the area; the viewer's city is the fallback, so the search knows where to look.
   const location = await getViewerLocation();
-  const found = await sessionFetch<{ places: { place: { externalId: string; name: string } }[] }>("/api/discovery/places/browse", {
+  const found = await sessionFetch<{
+    places: { place: { externalId: string; name: string } }[];
+  }>("/api/discovery/places/browse", {
     method: "POST",
     body: {
       category: kind === "restaurant" ? "restaurants" : "activities",
@@ -375,14 +474,26 @@ export async function repairStepPlace(planId: string, itemId: string, name: stri
   });
   const place = found.ok ? found.data.places[0]?.place : undefined;
   if (!place) return { error: "Couldn't find that place on the map." };
-  const set = await sessionFetch(`/api/plans/${planId}/items/${itemId}/place`, { method: "PUT", body: { placeId: place.externalId, name: place.name, kind } });
-  if (!set.ok) return { error: problemMessage(set, "Couldn't fix that place.") };
+  const set = await sessionFetch(`/api/plans/${planId}/items/${itemId}/place`, {
+    method: "PUT",
+    body: { placeId: place.externalId, name: place.name, kind },
+  });
+  if (!set.ok)
+    return { error: problemMessage(set, "Couldn't fix that place.") };
   const item = await sessionFetch<PlanDetails>(`/api/plans/${planId}`);
-  const step = item.ok ? item.data.items.find((i) => i.id === itemId) : undefined;
+  const step = item.ok
+    ? item.data.items.find((i) => i.id === itemId)
+    : undefined;
   if (step) {
     await sessionFetch(`/api/plans/${planId}/items/${itemId}`, {
       method: "PUT",
-      body: { title: step.itemType === "custom" ? step.title : null, startsAt: step.startsAt, endsAt: step.endsAt, estimatedCost: step.estimatedCost, notes: "" },
+      body: {
+        title: step.itemType === "custom" ? step.title : null,
+        startsAt: step.startsAt,
+        endsAt: step.endsAt,
+        estimatedCost: step.estimatedCost,
+        notes: "",
+      },
     });
   }
   refresh();

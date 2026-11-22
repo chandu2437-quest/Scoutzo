@@ -1,0 +1,174 @@
+# Plan Builder: implementation notes (spec v4)
+
+Source: `Scoutzo_Plan_Builder_Implementation_v4.docx` (owner, 2026-11-22). This file records the P0-A audit (existing code
+mapped to the spec), the gaps, the delivery slices and every deviation from the spec. Update it after each phase.
+
+## Scope
+
+| Spec part | Phase | Status |
+|---|---|---|
+| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | Planned |
+| §14–16 Sharing without an account | P0 (view-only share, copy / start new as guest, privacy, revoke) | Partly built |
+| §17–22 AI planning | P2+ (not a release dependency) | Not started |
+| §23–27 Collaboration: invitations, RSVP, proposals, polls, expenses | Later (needs its own review) | Not started |
+| §28–29 Extensibility rules | Applied as constraints throughout | — |
+
+## P0-A audit: existing → spec
+
+### Data (schema `plans`)
+
+| Spec | Exists today | Gap |
+|---|---|---|
+| Plan.Id, OwnerId, Status, Occasion, TimeZoneId, RowVersion, Created/Updated | `Plan` has all of them | — |
+| Plan.Name nvarchar(120) | `Title` (120) | Name only; keep `Title` |
+| Plan.LocalDate | `StartDate` / `EndDate` (DateOnly?) + `StartTime` / `EndTime` | — |
+| Plan.PartySize 1–100 | Guests as names only (`GuestsJson`) | **Add `PartySize`** (int, default 1) |
+| Plan.Budget decimal(19,4) + Currency | `BudgetAmount` + `Currency` | Check precision |
+| Plan.Notes max 2000 | `Notes` | Check the limit |
+| clientDraftId (idempotent create / guest claim) | none | **Add `ClientDraftId`**, unique per owner |
+| PlanItem.Id, PlanId, Type, SortOrder | `PlanItem` with `Sequence`, `ItemType` (Experience / Title / Custom) | Type keys: add restaurant / movie / activity / custom as *kind*; keep `ItemType` |
+| PlanItem.CatalogRef / ProviderRef | `ReferenceId` (catalog/idea) / `PlaceId` (Google) | — |
+| PlanItem.DisplayName (+ snapshot) | `Title` + `PlaceName` + `PlaceKind` | — |
+| PlanItem.LocalDate/LocalTime, StartUtc | `StartsAtLocal`, `StartsAtUtc`, `EndsAt*` | — |
+| PlanItem.DurationMinutes | derived from end − start | **Add `DurationMinutes`** (placeholders have a duration, no time) |
+| PlanItem.Cost + CostBasis + Quantity + Currency | `EstimatedCost` (flat) | **Add `CostBasis`** (perPerson / flat), `Quantity` |
+| Placeholder item ("Dinner", venue pending) | Custom item with no place | Allowed already; UI shows "Choose venue" |
+| PlanShare (token hash, scope, expiry, revoked) | `Plan.ShareToken` (128-bit, stored plain, no expiry) | **New `PlanShares` table**: hash at rest, expiry (default 30 days), revoke, visibility flags; migrate the existing tokens to hashes so current links keep working |
+| PlanParticipant, PlanReminder | none | Later (collaboration / Sprint 4) |
+
+### API (`/api/plans`)
+
+| Spec | Exists | Gap |
+|---|---|---|
+| POST /api/plans (clientDraftId, 201 + ETag) | POST `/` | Idempotency key, ETag |
+| GET /api/plans?status=&cursor= | GET `/` (lists by view) | Fine for now (≤100 plans) |
+| GET /api/plans/{id} (aggregate, version, validation, estimates) | GET `/{id}` (aggregate, place facts, totals) | Add version + derived validation/estimates |
+| PUT /api/plans/{id} atomic aggregate, If-Match → 412 | PATCH `/{id}` + per-item endpoints; repository already checks RowVersion | **Add PUT aggregate with If-Match**; keep the per-item endpoints (used by the current pages) |
+| POST /{id}/validate, /{id}/schedule | none (status set by PATCH) | P1 |
+| POST /plans/import-draft (guest claim) | none (today the draft travels in the sign-in URL) | **Add**; replaces the URL hand-off |
+| Shares: POST /plans/{id}/shares, DELETE …/shares/{shareId}, GET /shared-plans/{token}, POST /shared-plans/{token}/copy | POST/DELETE `/{id}/share`, GET `/api/shared/plans/{token}` | Move to the PlanShares table; add copy; no-store / noindex / no-referrer headers |
+| Reorder atomically | POST `/{id}/items/reorder` | — |
+
+### Web
+
+| Spec component | Exists | Gap |
+|---|---|---|
+| `/plans/new` builder workspace (picker · timeline · summary) | `NewPlanForm` (name, date, time, typed suggestions) on `/plans` | **New `/plans/new`**; `/plans?new=1` redirects to it |
+| PlanActivityPicker (Restaurants, Movies, Activities, Events, Saved, Custom) | `AddToItinerary` in `plan-places.tsx` (Restaurants, Activities, Movies, Ideas, Your own) | Reuse; add Saved; Events shows "Coming soon" (no events provider) |
+| PlanTimeline / Item, Move up/down, undo remove | Plan page `StepRow`s, reorder endpoint | Builder needs reducer-based editing + Move up/down |
+| PlanSummary (people, duration, known cost, budget, travel) | plan page header (time range, total) | New summary (known subtotal + unknown count) |
+| Templates (date night, friends, stay in) | Experience `Steps` (dinner → movie, …) | Instantiate as placeholders (P1) |
+| Guest local draft (IndexedDB/localStorage, 30 days) | none | **Add `usePlanDraft`** |
+| My Plans tabs Upcoming / Drafts / Past / Shared, Continue planning | Upcoming / Drafts / Past / Saved | Drafts show missing selections + Resume |
+| Shared page with "Make this plan mine" | `/p/[token]` with "Make your own plan" | Copy itinerary as a guest draft |
+| Feature flag | Microsoft.FeatureManagement not installed | Add a `PlanBuilder` flag (server + web) |
+
+## Deviations from the spec (proposed, need owner approval)
+
+1. **Design tokens:** keep Scoutzo's current tokens (dark / light theme, amber accent). The spec's forest / lime / cream is
+   marked "verify before adoption".
+2. **Names:** keep `Title`, `Sequence`, `ItemType`, `EstimatedCost`, `StartDate` (spec: Name, SortOrder, Type, Cost,
+   LocalDate). Same meaning, no data migration.
+3. **Share tokens:** the spec asks for 256-bit tokens; existing links are 128-bit. New links get 256 bits; existing ones keep
+   working (hashed in place).
+4. **Events** picker category: no licensed events feed, so it's shown as "Coming soon" (never sample data).
+
+## P0-B: done (2026-11-22, branch `plan-builder`)
+
+- `/plans/new` (`components/plan-builder/builder.tsx`, `picker.tsx`; state in `lib/plan-builder.ts`): name, date, start,
+  people, total budget, area; ≥1280px three columns (Add to plan · itinerary · sticky summary), 1024–1279 two columns,
+  below that the editor with a picker sheet and a sticky "Review plan" footer → review sheet.
+- Steps: placeholders ("+ Dinner", "+ Bowling", "Movie (choose later)") with "Choose a restaurant / place / movie →", real
+  places (`PlacePicker`), movies (search, in cinemas, streaming), ideas, saved items, custom; Events = "Coming soon".
+  ↑/↓ buttons (announced), inline editor (name, time, group cost, notes; Cancel discards), remove with an 8-second Undo.
+- Summary: people · activities, duration (first to last start), known cost + unknown count, budget left "so far", travel
+  "Not calculated", "Still to choose" list. Save draft / Save & schedule (needs a date and a step; focus goes to the date).
+- Draft on this device (`localStorage`, 500 ms autosave, 30 days, place photos not stored); signed out, saving goes to sign-in
+  and the draft is there on return. `/plans?new=1` → `/plans/new`; My plans "+ New plan" links there. The old New plan
+  form and its typed suggestions are removed.
+- API: `Plan.PartySize` (1–100, default 1; migration `PlanPartySize`) on create, update, summaries and shared plans.
+- Saving uses the existing endpoints (create, add each step, then budget/status); a failure deletes the half-made plan.
+- Checked: 1440×900 (preferences, itinerary and both save buttons without scrolling), 1024, 768, 390, 320 (no sideways
+  scroll); reorder, edit, undo, reload recovery, choose a venue, save → plan page, signed-out save → sign-in → draft kept.
+
+**Known gaps until P0-C:** a placeholder's kind isn't stored (a saved "Bowling" step comes back as a plain step); saving is
+several calls, not one atomic PUT; no idempotency key (saving twice makes two plans); signing in still needs a second tap
+on Save. There is no web unit-test runner yet, so the reducer is covered by the browser checks above.
+
+## P0-C + edit view: done (2026-11-22)
+
+- **API:** `POST /api/plans` takes the whole itinerary plus `clientDraftId` (unique per owner): a repeat returns the same
+  plan with 200 instead of 201 (retries, the import after sign-in). `PUT /api/plans/{id}` saves fields + the full
+  itinerary in one transaction; `If-Match` with the plan's version (ETag; also `version` in the body) is required: 428
+  without it, 412 when the plan changed since. Items keep their id when they still point at the same thing; left-out items
+  are removed. Each step stores `StepKind` (restaurant / activity / movie / idea / custom), so placeholders keep their kind;
+  older steps get one derived from their type and place. Migration `PlanBuilderDraftsAndStepKinds` (additive).
+- **Web:** `/plans/{id}/edit` opens a saved plan in the builder ("Edit plan", "Unsaved changes (kept on this device)" /
+  "All changes saved", Save changes, Save & schedule for drafts, Discard changes). Unsaved edits are kept per plan and
+  restored only for the same version. A 412 shows "changed somewhere else" with Load latest / Save mine over it; nothing is
+  overwritten silently. The plan page has an Edit plan button and the same summary panel beside the itinerary; draft cards
+  on My plans open the editor ("Draft · Continue →"). The builder also edits the plan's end time, notes and each step's end.
+- **Guest claim:** signed out, Save goes to sign-in with `next=/plans/new?import=1`; back in, the draft on this device is
+  saved once (same `clientDraftId`, so a repeat lands on the same plan) and the local copy is cleared.
+- Checked: API tests (idempotent create, 428/412, reorder/remove/add with kept ids, step kinds, other users → 404); browser:
+  edit + save, conflict between two editors, import twice → one plan.
+
+**Deviations:** no separate `POST /plans/import-draft` (the idempotent create covers it); no `CostBasis` / `Quantity` /
+`DurationMinutes` yet (P1 estimates); guests, sharing and status changes other than scheduling stay on the plan page.
+
+## P0-D: done (2026-11-22): sharing v2 and guest copy
+
+- **Share links** live in `plans.PlanShares` (migration `PlanSharesHashed`): only a SHA-256 hash of each token is stored;
+  new tokens are 256 bits (43 characters); expiry 7 days, 30 days (default) or none; one working link per plan (a new
+  link revokes the old); `ShowCosts` lets friends see estimated costs and the budget. The migration hashes existing
+  128-bit links into the table and clears the plain-text column, so links already sent keep working.
+- **API:** `POST /api/plans/{id}/share` `{expiry, showCosts}` → `{token, expiresAt, showCosts}` (the token only here);
+  `DELETE …/share` revokes; plan details carry `sharing` (created, expires, costs) but never the token.
+  `GET /api/shared/plans/{token}`: unknown, revoked and expired are the same 404; `Cache-Control: private, no-store`,
+  `X-Robots-Tag: noindex`; rate limited (Places policy: it triggers live place lookups); adds step kinds, `updatedAt`,
+  `expiresAt`, and costs/budget only when shown.
+- **Web:** Share dialog (expiry, show costs, Create link; then Send / Copy / WhatsApp / Preview, New link, Stop sharing).
+  The link is remembered only on the device that made it; elsewhere the dialog explains why and offers a new link.
+  `/p/{token}` headers: `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`. Shared page:
+  "Shared plan · View only", costs when shown, Last updated, "Like this plan?" with **Make this plan mine** (sticky on
+  phones) and Start a new plan; dead links: "This link is no longer available. Ask your friend for a new link."
+- **Make this plan mine:** `/plans/new?from={token}` builds an independent draft from what the link shows (`fromShared`:
+  no notes, guests or ids; new draft id), asks to keep or clear the date, and never replaces a draft in progress without
+  asking ("Use the copy" / "Keep my earlier plan"). Works signed out; saving follows the usual sign-in + import.
+
+**Deviations:** no `POST /shared-plans/{token}/copy` (the copy is built from the public view, which is already
+sanitized); no feature flag (the old New plan form was removed in P0-B, so there is nothing to fall back to; rollback is
+redeploying the previous version, and the migrations only add).
+
+## RSVP (spec §23–24, P0 part): done (2026-11-22)
+
+- **Data:** `plans.PlanInvitations` (one per guest name: label, personal link hash, status pending/going/maybe/declined,
+  the name they answered with, extras requested/approved, a note for the organizer) and `plans.PlanRsvpSettings` (extras
+  on/off, max 0–5, capacity incl. the organizer, approval, deadline as local time + UTC, a version). Migration
+  `PlanInvitationsAndRsvp`. The plan's guest list stays the organizer's list; invitations follow it (created on demand,
+  so existing names need no data migration).
+- **Rules:** confirmed = organizer + going + approved extras; maybe and requested extras never count. Every answer or
+  approval saves against the settings' version and retries, so two guests can't take the last spot (tested with six at
+  once). Capacity can't be set below the confirmed count (no silent evictions). Declining clears extras. After the
+  deadline answers are locked.
+- **API:** `GET /api/plans/{id}/people`, `POST …/invitations` (returns the link token once), `POST …/invitations/{id}/link`
+  (new link, old one stops), `DELETE …/invitations/{id}`, `POST …/invitations/{id}/extras {approve}`,
+  `PUT …/rsvp-settings`; guests: `GET /api/invites/{token}`, `PUT /api/invites/{token}/rsvp` (no account; no-store,
+  noindex; rate limited). Public share links now show counts (going / maybe), never guest names.
+- **Web:** plan page "Guests & RSVP" (headcount, invite by name, Copy link / WhatsApp per guest, approve extras, remove,
+  settings) and a header line "3 going · 1 maybe · 1 waiting"; the summary uses the confirmed count. `/i/{token}`: the
+  guest's page (Going / Maybe / Can't make it, name, Just me / +1…, private note, Edit response, closed/full states).
+
+**Deviations:** invites are links the organizer sends (no email / contacts stored, no notifications yet: Sprint 4); the
+personal link is read on each visit rather than exchanged for a guest session; proposals, polls and expenses (§25–27)
+are not built.
+
+## Delivery slices (each a small reviewable commit, screenshots at 1440×900 and 390×844)
+
+- **P0-B** Builder shell `/plans/new` (picker · timeline · summary; mobile editor + picker sheet + review), `usePlanBuilder`
+  reducer, item editor, add / remove (undo) / Move up/down. Exit: AT-02, AT-12.
+- **P0-C** Additive migration (PartySize, ClientDraftId, DurationMinutes, CostBasis, Quantity, PlanShares), PUT aggregate with
+  If-Match / 412, guest local draft + `import-draft` (idempotent). Exit: AT-01, AT-04, AT-05, AT-13.
+- **P0-D** Entry points (Add to plan → builder, `/plans?new=1` redirect), My Plans draft resume, sharing v2 (expiry, revoke,
+  copy as guest), feature flag. Exit: sharing acceptance gates in §16.
+- **P1** (after review): templates, estimates, validate / schedule, calendar export, picker search with paging.

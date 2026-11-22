@@ -51,10 +51,17 @@ internal sealed class Plan
     /// <summary>Where the event is, in the user's words (e.g. "Gachibowli").</summary>
     public string? Area { get; set; }
 
+    /// <summary>How many people the plan is for (1–100), used for per-person estimates.</summary>
+    public int PartySize { get; set; } = 1;
+
+    /// <summary>The client's id for the draft this plan was created from: creating twice with it returns the same plan.</summary>
+    public Guid? ClientDraftId { get; set; }
+
     /// <summary>Who's coming: names only, as a JSON array (no accounts, no contact details).</summary>
     public string? GuestsJson { get; set; }
 
     /// <summary>Secret for the read-only share link (/p/{token}); null when the plan isn't shared.</summary>
+    /// <summary>Old plain-text share tokens; no longer used (links live in PlanShares, hashed). Kept empty for rollback.</summary>
     public string? ShareToken { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -117,4 +124,7 @@ internal sealed class PlanItem
 
     /// <summary>Our own label for what the place is: restaurant | activity | getaway (picked with the place).</summary>
     public string? PlaceKind { get; set; }
+
+    /// <summary>What the step is: restaurant | activity | movie | idea | custom (kept for placeholders, before a venue is chosen).</summary>
+    public string? StepKind { get; set; }
 }

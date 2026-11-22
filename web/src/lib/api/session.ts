@@ -20,7 +20,7 @@ export type Me = Schemas["MeResponse"];
 export type ApiResult<T> = { ok: true; status: number; data: T } | { ok: false; status: number; problem?: ValidationProblem };
 
 /** Sends a request with the visitor's auth cookie. Never throws for HTTP errors; network errors still throw. */
-export async function sessionFetch<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<ApiResult<T>> {
+export async function sessionFetch<T>(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<ApiResult<T>> {
   const store = await cookies();
   const token = store.get(authCookie)?.value;
   const method = init.method ?? "GET";
@@ -32,6 +32,7 @@ export async function sessionFetch<T>(path: string, init: { method?: string; bod
       ...(init.body !== undefined ? { "Content-Type": "application/json" } : {}),
       ...(token ? { Cookie: `${authCookie}=${token}` } : {}),
       ...(method !== "GET" ? { "X-Scoutzo-Csrf": "1" } : {}),
+      ...init.headers,
     },
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });

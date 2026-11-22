@@ -72,6 +72,8 @@ export function PlacePicker({
     placeId: string;
     name: string;
     kind: "restaurant" | "activity";
+    /** The provider's photo reference, for a thumbnail (shown via /place-photo, never stored). */
+    photoName?: string | null;
   }) => Promise<string | null>;
 }) {
   const [category, setCategory] = useState<Category>(initialCategory);
@@ -210,6 +212,7 @@ export function PlacePicker({
                           category === "restaurants"
                             ? "restaurant"
                             : "activity",
+                        photoName: p.place.photo?.name ?? null,
                       }),
                     );
                     setPicked(p.place.externalId);

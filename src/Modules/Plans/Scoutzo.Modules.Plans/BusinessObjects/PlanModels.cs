@@ -14,7 +14,53 @@ public sealed record CreatePlanRequest(
     DateOnly? EndDate,
     string? Country,
     TimeOnly? StartTime = null,
-    string? Area = null);
+    string? Area = null,
+    int? PartySize = null,
+    Guid? ClientDraftId = null,
+    IReadOnlyList<SavePlanItem>? Items = null,
+    decimal? BudgetAmount = null,
+    TimeOnly? EndTime = null,
+    string? Notes = null,
+    string? Status = null);
+
+/// <summary>
+/// The whole editable plan, saved at once (Plan Builder). Fields replace what's there; guests, sharing and the time zone are
+/// managed separately. Items are the full itinerary in order: an item with a known <c>Id</c> keeps it, one without is new, and
+/// items left out are removed.
+/// </summary>
+/// <param name="Status">draft | scheduled, or null to keep the current status.</param>
+public sealed record SavePlanRequest(
+    string? Title,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime,
+    string? Area,
+    int? PartySize,
+    decimal? BudgetAmount,
+    string? Notes,
+    string? Status,
+    IReadOnlyList<SavePlanItem>? Items);
+
+/// <summary>One step in a saved itinerary.</summary>
+/// <param name="StepKind">restaurant | activity | movie | idea | custom.</param>
+/// <param name="ItemType">experience | title | custom.</param>
+public sealed record SavePlanItem(
+    Guid? Id,
+    string? StepKind,
+    string? ItemType,
+    Guid? ReferenceId,
+    string? Title,
+    DateTime? StartsAt,
+    DateTime? EndsAt,
+    decimal? EstimatedCost,
+    string? Notes,
+    string? PlaceId,
+    string? PlaceName,
+    string? PlaceKind);
+
+/// <summary>A created plan; <c>AlreadyExisted</c> when the same client draft had been created before.</summary>
+public sealed record CreatedPlan(PlanDetails Plan, bool AlreadyExisted);
 
 /// <summary>Only the fields that are sent change. Use <see cref="ClearDates"/>/<see cref="ClearBudget"/> to remove values.</summary>
 /// <param name="Status">draft | scheduled | completed | cancelled. Scheduling needs a date.</param>
@@ -34,7 +80,8 @@ public sealed record UpdatePlanRequest(
     TimeOnly? EndTime = null,
     bool? ClearTimes = null,
     string? Area = null,
-    IReadOnlyList<string>? Guests = null);
+    IReadOnlyList<string>? Guests = null,
+    int? PartySize = null);
 
 /// <param name="ItemType">experience | title | custom.</param>
 /// <param name="ReferenceId">The experience or title id (not for custom items).</param>
@@ -50,7 +97,8 @@ public sealed record AddPlanItemRequest(
     string? Notes,
     string? PlaceId = null,
     string? PlaceName = null,
-    string? PlaceKind = null);
+    string? PlaceKind = null,
+    string? StepKind = null);
 
 /// <summary>Where a step happens.</summary>
 /// <param name="PlaceId">The places provider's id (e.g. a Google place id); optional when picking by name only.</param>
@@ -90,7 +138,19 @@ public sealed record PlanStepPlace(
 public sealed record UseAsPlaceRequest(Guid? TargetItemId);
 
 /// <summary>The read-only link for sharing a plan, e.g. "/p/abc…" (the web adds its own origin).</summary>
-public sealed record PlanShareLink(string Token);
+/// <param name="Token">Shown once: only its hash is stored.</param>
+public sealed record PlanShareLink(string Token, DateTimeOffset? ExpiresAt, bool ShowCosts);
+
+/// <summary>Creating a share link.</summary>
+/// <param name="Expiry">7d | 30d (default) | never.</param>
+/// <param name="ShowCosts">Show estimated costs and the budget to friends (default no).</param>
+public sealed record SharePlanRequest(string? Expiry, bool? ShowCosts);
+
+/// <summary>The plan's working share link, without its token (the owner keeps the link they were given).</summary>
+public sealed record PlanSharing(DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt, bool ShowCosts);
+
+/// <summary>A stored share link (its token's hash only).</summary>
+internal sealed record PlanShareRecord(Guid Id, Guid PlanId, byte[] TokenHash, DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt, DateTimeOffset? RevokedAt, bool ShowCosts);
 
 /// <summary>A plan as friends see it through a share link: no notes, costs, budget or owner details.</summary>
 public sealed record SharedPlan(
@@ -106,7 +166,14 @@ public sealed record SharedPlan(
     TimeOnly? EndTime = null,
     string? Area = null,
     IReadOnlyList<string>? Guests = null,
-    Guid? CoverIdeaId = null);
+    Guid? CoverIdeaId = null,
+    int PartySize = 1,
+    DateTimeOffset? UpdatedAt = null,
+    DateTimeOffset? ExpiresAt = null,
+    decimal? BudgetAmount = null,
+    string? Currency = null,
+    int Going = 0,
+    int Maybe = 0);
 
 public sealed record SharedPlanItem(
     PlanItemType ItemType,
@@ -120,7 +187,9 @@ public sealed record SharedPlanItem(
     DateTimeOffset? EndsAtUtc,
     string? PlaceName,
     string? PlaceUrl,
-    PlanStepPlace? Place = null);
+    PlanStepPlace? Place = null,
+    string StepKind = "custom",
+    decimal? EstimatedCost = null);
 
 /// <summary>Replaces the item's editable fields: anything not sent is cleared.</summary>
 /// <param name="Title">Custom items only.</param>
@@ -156,7 +225,8 @@ public sealed record PlanSummary(
     string? Area = null,
     IReadOnlyList<string>? Guests = null,
     IReadOnlyList<string>? PlaceNames = null,
-    Guid? CoverIdeaId = null);
+    Guid? CoverIdeaId = null,
+    int PartySize = 1);
 
 /// <param name="Available">False when the idea or title it points at no longer exists (the saved title is shown).</param>
 /// <param name="Subtitle">The idea's summary, or a title's year and kind.</param>
@@ -180,17 +250,19 @@ public sealed record PlanItemView(
     string? PlaceId = null,
     string? PlaceName = null,
     string? PlaceUrl = null,
-    PlanStepPlace? Place = null);
+    PlanStepPlace? Place = null,
+    string StepKind = "custom");
 
-/// <param name="ShareToken">Set while the plan has a share link.</param>
+/// <param name="Sharing">Set while the plan has a working share link.</param>
 public sealed record PlanDetails(
     PlanSummary Plan,
     string? Notes,
     decimal? BudgetAmount,
     IReadOnlyList<PlanItemView> Items,
-    string? ShareToken = null,
+    PlanSharing? Sharing = null,
     int? TotalMinutes = null,
-    string? RouteUrl = null);
+    string? RouteUrl = null,
+    string? Version = null);
 
 /// <summary>Which plans to list: upcoming (scheduled, not yet over), drafts, past (done, cancelled or over), or all.</summary>
 internal enum PlanView
