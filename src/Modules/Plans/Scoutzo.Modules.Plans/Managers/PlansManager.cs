@@ -347,11 +347,112 @@ internal sealed class PlansManager(
             return Result<PlanDetails>.Fail(Outcome.Conflict, "plan", "This plan was changed somewhere else since you opened it.");
         }
 
+        if (await ApplySaveAsync(plan, request, ct) is { } error)
+        {
+            return Fail<PlanDetails>(error.Field, error.Error);
+        }
+
+        return await SaveAsync(plan, async () => await DetailsAsync(plan, ct), ct);
+    }
+
+    /// <summary>
+    /// Read-only: the plan's validation, or (with <paramref name="proposed"/>) what it would be after those edits. Nothing is
+    /// saved. Invalid proposed input is an Invalid result, like saving it would be.
+    /// </summary>
+    public async Task<Result<PlanValidation>> ValidateAsync(Guid userId, Guid id, SavePlanRequest? proposed, CancellationToken ct)
+    {
+        var plan = await LoadAsync(userId, id, ct);
+        if (plan is null)
+        {
+            return Result<PlanValidation>.Fail(Outcome.NotFound, "id", "Plan not found.");
+        }
+
+        if (proposed is not null && await ApplySaveAsync(plan, proposed with { Status = null }, ct) is { } error)
+        {
+            return Fail<PlanValidation>(error.Field, error.Error);
+        }
+
+        return Result<PlanValidation>.Ok(PlanValidator.Validate(plan, time.GetUtcNow()));
+    }
+
+    /// <summary>
+    /// Draft → scheduled after an explicit confirmation: every ambiguous time has a choice, nothing blocks it and every current
+    /// warning was acknowledged; otherwise nothing changes and the current validation comes back. Already scheduled → the plan
+    /// as it is (safe to retry). Scheduling is not booking; reminders come with Sprint 4.
+    /// </summary>
+    public async Task<Result<ScheduleOutcome>> ScheduleAsync(Guid userId, Guid id, byte[] expectedVersion, SchedulePlanRequest request, CancellationToken ct)
+    {
+        var plan = await LoadAsync(userId, id, ct);
+        if (plan is null)
+        {
+            return Result<ScheduleOutcome>.Fail(Outcome.NotFound, "id", "Plan not found.");
+        }
+
+        if (plan.Status == PlanStatus.Scheduled)
+        {
+            return Result<ScheduleOutcome>.Ok(new ScheduleOutcome(await DetailsAsync(plan, ct), null));
+        }
+
+        if (!plan.RowVersion.SequenceEqual(expectedVersion))
+        {
+            return Result<ScheduleOutcome>.Fail(Outcome.Conflict, "plan", "This plan was changed somewhere else since you opened it.");
+        }
+
+        var zone = PlanTime.FindZone(plan.TimeZoneId) ?? TimeZoneInfo.Utc;
+        var choices = request.TimeChoices ?? [];
+        if (choices.Count > 2 * plan.Items.Count)
+        {
+            return Fail<ScheduleOutcome>("timeChoices", "Too many time choices.");
+        }
+
+        foreach (var choice in choices)
+        {
+            var item = plan.Items.FirstOrDefault(i => i.Id == choice.ItemId);
+            var field = choice.Field?.Trim();
+            var local = field switch { "startsAt" => item?.StartsAtLocal, "endsAt" => item?.EndsAtLocal, _ => null };
+            if (item is null || local is null || PlanTime.Occurrences(local.Value, zone) is not { } both)
+            {
+                return Fail<ScheduleOutcome>("timeChoices", "That step's time doesn't happen twice; reload the plan.");
+            }
+
+            var utc = choice.Choice?.Trim().ToLowerInvariant() switch
+            {
+                TimeChoices.Earlier => both.Earlier,
+                TimeChoices.Later => both.Later,
+                _ => (DateTimeOffset?)null,
+            };
+            if (utc is null)
+            {
+                return Fail<ScheduleOutcome>("timeChoices", "choice must be earlier or later.");
+            }
+
+            item.Schedule(item.StartsAtLocal, field == "startsAt" ? utc : item.StartsAtUtc, item.EndsAtLocal, field == "endsAt" ? utc : item.EndsAtUtc);
+            if (item.EndsAtUtc is { } end && end <= item.StartsAtUtc)
+            {
+                return Fail<ScheduleOutcome>("timeChoices", $"With that choice “{item.Title}” would end before it starts.");
+            }
+        }
+
+        var validation = PlanValidator.Validate(plan, time.GetUtcNow());
+        var acknowledged = (request.AcknowledgedWarnings ?? []).ToHashSet(StringComparer.Ordinal);
+        var unchosen = validation.AmbiguousTimes.Any(a => !choices.Any(c => c.ItemId == a.ItemId && c.Field?.Trim() == a.Field));
+        if (!validation.Ready || unchosen || validation.Warnings.Any(w => !acknowledged.Contains(w.Key)))
+        {
+            return Result<ScheduleOutcome>.Ok(new ScheduleOutcome(null, validation));
+        }
+
+        plan.Status = PlanStatus.Scheduled;
+        return await SaveAsync(plan, async () => new ScheduleOutcome(await DetailsAsync(plan, ct), null), ct);
+    }
+
+    /// <summary>Applies a whole-plan save to the loaded plan (not saved yet): shared by save-all and validating proposed edits.</summary>
+    private async Task<(string Field, string Error)?> ApplySaveAsync(PlanRecord plan, SavePlanRequest request, CancellationToken ct)
+    {
         if (!string.IsNullOrWhiteSpace(request.Title))
         {
             if (request.Title.Trim().Length > Limits.MaxTitleLength)
             {
-                return Fail<PlanDetails>("title", $"Titles can be at most {Limits.MaxTitleLength} characters.");
+                return ("title", $"Titles can be at most {Limits.MaxTitleLength} characters.");
             }
 
             plan.Title = request.Title.Trim();
@@ -360,31 +461,31 @@ internal sealed class PlansManager(
         var end = request.StartDate is null ? null : request.EndDate ?? request.StartDate;
         if (request.StartDate is null && request.EndDate is not null)
         {
-            return Fail<PlanDetails>("startDate", "Set a start date first.");
+            return ("startDate", "Set a start date first.");
         }
 
         if (DatesError(request.StartDate, end) is { } dateError)
         {
-            return Fail<PlanDetails>("endDate", dateError);
+            return ("endDate", dateError);
         }
 
         plan.StartDate = request.StartDate;
         plan.EndDate = end;
         if (AreaError(request.Area) is { } areaError)
         {
-            return Fail<PlanDetails>("area", areaError);
+            return ("area", areaError);
         }
 
         plan.Area = string.IsNullOrWhiteSpace(request.Area) ? null : request.Area.Trim();
         if (PartySizeError(request.PartySize) is { } partyError)
         {
-            return Fail<PlanDetails>("partySize", partyError);
+            return ("partySize", partyError);
         }
 
         plan.PartySize = request.PartySize ?? plan.PartySize;
         if (request.StartTime is not null && plan.StartDate is null)
         {
-            return Fail<PlanDetails>("startTime", "Pick a date before a time.");
+            return ("startTime", "Pick a date before a time.");
         }
 
         plan.StartTime = request.StartTime;
@@ -393,20 +494,20 @@ internal sealed class PlansManager(
         plan.Notes = null;
         if (ApplyExtras(plan, request.BudgetAmount, request.EndTime, request.Notes) is { } extraError)
         {
-            return Fail<PlanDetails>(extraError.Field, extraError.Error);
+            return extraError;
         }
 
         if (await ApplyItineraryAsync(plan, request.Items ?? [], ct) is { } itemError)
         {
-            return Fail<PlanDetails>(itemError.Field, itemError.Error);
+            return itemError;
         }
 
         if (StatusError(plan, request.Status) is { } statusError)
         {
-            return Fail<PlanDetails>("status", statusError);
+            return ("status", statusError);
         }
 
-        return await SaveAsync(plan, async () => await DetailsAsync(plan, ct), ct);
+        return null;
     }
 
     /// <summary>Budget, end time and notes, shared by create and save-all (the caller has set the date and start time).</summary>
@@ -578,7 +679,8 @@ internal sealed class PlansManager(
             }
 
             record.StepKind = NormalizeStepKind(i.StepKind) ?? DefaultStepKind(type, record.PlaceKind);
-            if (ApplyEdits(plan, record, i.StartsAt, i.EndsAt, i.EstimatedCost, i.Notes) is { } failure)
+            if ((ApplyEdits(plan, record, i.StartsAt, i.EndsAt, i.EstimatedCost, i.Notes)
+                ?? ApplyEstimates(record, i.CostBasis, i.Quantity, i.DurationMinutes)) is { } failure)
             {
                 return ($"items[{n}].{failure.Field}", failure.Error);
             }
@@ -708,7 +810,8 @@ internal sealed class PlansManager(
             item.Title = request.Title!.Trim();
         }
 
-        if (ApplyEdits(plan, item, request.StartsAt, request.EndsAt, request.EstimatedCost, request.Notes) is { } failure)
+        if ((ApplyEdits(plan, item, request.StartsAt, request.EndsAt, request.EstimatedCost, request.Notes)
+            ?? ApplyEstimates(item, request.CostBasis, request.Quantity, request.DurationMinutes)) is { } failure)
         {
             return Fail<PlanItemView>(failure.Field, failure.Error);
         }
@@ -846,6 +949,32 @@ internal sealed class PlansManager(
         return await PublicViewAsync(plan, share.ShowCosts, share.ExpiresAt, ct);
     }
 
+    /// <summary>The owner's plan as a calendar file (with step notes); Invalid when it has no date yet.</summary>
+    public async Task<Result<PlanCalendarFile>> CalendarAsync(Guid userId, Guid id, CancellationToken ct)
+    {
+        if (await LoadAsync(userId, id, ct) is not { } plan)
+        {
+            return Result<PlanCalendarFile>.Fail(Outcome.NotFound, "id", "Plan not found.");
+        }
+
+        return PlanCalendar.Build(plan, shared: false, time.GetUtcNow()) is { } ics
+            ? Result<PlanCalendarFile>.Ok(new PlanCalendarFile(PlanCalendar.FileName(plan.Title), ics))
+            : Fail<PlanCalendarFile>("startDate", "Pick a date before adding the plan to a calendar.");
+    }
+
+    /// <summary>A shared plan as a calendar file, without notes; null for unknown, revoked or expired links and undated plans.</summary>
+    public async Task<PlanCalendarFile?> SharedCalendarAsync(string token, CancellationToken ct)
+    {
+        if (token.Length is not (PlanRecord.ShareTokenLength or PlanRecord.OldShareTokenLength)
+            || token.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_')
+            || await plans.GetSharedAsync(HashToken(token), time.GetUtcNow(), ct) is not var (plan, _))
+        {
+            return null;
+        }
+
+        return PlanCalendar.Build(plan, shared: true, time.GetUtcNow()) is { } ics ? new PlanCalendarFile(PlanCalendar.FileName(plan.Title), ics) : null;
+    }
+
     /// <summary>
     /// The plan as anyone with a link sees it. Guests appear only as counts (going / maybe), never by name; costs and the
     /// budget only when <paramref name="showCosts"/>.
@@ -858,7 +987,7 @@ internal sealed class PlansManager(
         return new SharedPlan(plan.Title, plan.Occasion, plan.TimeZoneId, plan.StartDate, plan.EndDate,
             [.. details.Items.Select(i => new SharedPlanItem(i.ItemType, i.Available ? i.ReferenceId : null, i.Title, i.Subtitle, i.PosterPath,
                 i.StartsAt, i.EndsAt, i.StartsAtUtc, i.EndsAtUtc, i.PlaceName, i.PlaceUrl, i.Place,
-                i.StepKind, showCosts ? records[i.Id].EstimatedCost : null))],
+                i.StepKind, showCosts ? records[i.Id].GroupCost(plan.PartySize) : null, i.DurationMinutes))],
             details.TotalMinutes, details.RouteUrl,
             plan.StartTime, plan.EndTime, plan.Area, Guests: null, details.Plan.CoverIdeaId, plan.PartySize,
             plan.UpdatedAt, expiresAt, showCosts ? plan.BudgetAmount : null, showCosts ? plan.Currency : null,
@@ -922,7 +1051,8 @@ internal sealed class PlansManager(
         }
 
         var zone = PlanTime.FindZone(plan.TimeZoneId) ?? TimeZoneInfo.Utc;
-        var (startUtc, endUtc, error) = Resolve(startsAt, endsAt, zone);
+        // An ambiguous time keeps the occurrence chosen when scheduling, as long as the step's time is unchanged.
+        var (startUtc, endUtc, error) = Resolve(startsAt, endsAt, zone, item.StartsAtUtc, item.EndsAtUtc);
         if (error is not null)
         {
             return ("startsAt", error);
@@ -953,12 +1083,47 @@ internal sealed class PlansManager(
         return null;
     }
 
-    private static (DateTimeOffset? Start, DateTimeOffset? End, string? Error) Resolve(DateTime? startsAt, DateTime? endsAt, TimeZoneInfo zone)
+    /// <summary>
+    /// How the step's cost is counted and how long it takes. Not sent = group cost, no quantity, no duration. A quantity only
+    /// applies to a per-person cost (null = the plan's party size).
+    /// </summary>
+    private static (string Field, string Error)? ApplyEstimates(PlanItemRecord item, string? costBasis, int? quantity, int? durationMinutes)
+    {
+        var basis = costBasis?.Trim() switch
+        {
+            null or "" => CostBases.Group,
+            var b when b.Equals(CostBases.Group, StringComparison.OrdinalIgnoreCase) => CostBases.Group,
+            var b when b.Equals(CostBases.PerPerson, StringComparison.OrdinalIgnoreCase) => CostBases.PerPerson,
+            _ => null,
+        };
+        if (basis is null)
+        {
+            return ("costBasis", "costBasis must be group or perPerson.");
+        }
+
+        if (quantity is < 1 or > PlanRecord.MaxPartySize)
+        {
+            return ("quantity", $"quantity must be between 1 and {PlanRecord.MaxPartySize}.");
+        }
+
+        if (durationMinutes is < 1 or > CostBases.MaxDurationMinutes)
+        {
+            return ("durationMinutes", $"durationMinutes must be between 1 and {CostBases.MaxDurationMinutes}.");
+        }
+
+        item.CostBasis = basis;
+        item.Quantity = basis == CostBases.PerPerson ? quantity : null;
+        item.DurationMinutes = durationMinutes;
+        return null;
+    }
+
+    private static (DateTimeOffset? Start, DateTimeOffset? End, string? Error) Resolve(
+        DateTime? startsAt, DateTime? endsAt, TimeZoneInfo zone, DateTimeOffset? keepStart = null, DateTimeOffset? keepEnd = null)
     {
         DateTimeOffset? start = null, end = null;
         if (startsAt is { } s)
         {
-            var (utc, error) = PlanTime.ToUtc(s, zone);
+            var (utc, error) = PlanTime.ToUtc(s, zone, keepStart);
             if (error is not null)
             {
                 return (null, null, error);
@@ -969,7 +1134,7 @@ internal sealed class PlansManager(
 
         if (endsAt is { } e)
         {
-            var (utc, error) = PlanTime.ToUtc(e, zone);
+            var (utc, error) = PlanTime.ToUtc(e, zone, keepEnd);
             if (error is not null)
             {
                 return (null, null, error);
@@ -1012,7 +1177,8 @@ internal sealed class PlansManager(
             };
             return new PlanItemView(i.Id, i.Sequence, i.ItemType, i.ReferenceId, title, subtitle, poster, available,
                 i.StartsAtLocal, i.EndsAtLocal, i.StartsAtUtc, i.EndsAtUtc, i.EstimatedCost, i.Notes,
-                i.PlaceId, i.PlaceName, PlaceUrl(i.PlaceId, i.PlaceName), StepKind: i.StepKind ?? DefaultStepKind(i.ItemType, i.PlaceKind));
+                i.PlaceId, i.PlaceName, PlaceUrl(i.PlaceId, i.PlaceName), StepKind: i.StepKind ?? DefaultStepKind(i.ItemType, i.PlaceKind),
+                CostBasis: i.CostBasis, Quantity: i.Quantity, DurationMinutes: i.DurationMinutes, GroupCost: i.GroupCost(plan.PartySize));
         }).ToList();
 
         // Live facts for the steps' places (cached briefly; never stored), then distances from one place to the next.
@@ -1044,13 +1210,14 @@ internal sealed class PlansManager(
         var share = await plans.GetActiveShareAsync(plan.Id, time.GetUtcNow(), ct);
         return new PlanDetails(Summary(plan, time.GetUtcNow()), plan.Notes, plan.BudgetAmount, items,
             share is null ? null : new PlanSharing(share.CreatedAt, share.ExpiresAt, share.ShowCosts),
-            TotalMinutes(plan, ordered), RouteUrl(ordered), Version: Convert.ToBase64String(plan.RowVersion));
+            TotalMinutes(plan, ordered), RouteUrl(ordered), Version: Convert.ToBase64String(plan.RowVersion),
+            Validation: PlanValidator.Validate(plan, time.GetUtcNow()));
     }
 
     private static PlanSummary Summary(PlanRecord plan, DateTimeOffset now)
     {
         var ordered = plan.OrderedItems.ToList();
-        var costs = ordered.Where(i => i.EstimatedCost is not null).Select(i => i.EstimatedCost!.Value).ToList();
+        var costs = ordered.Select(i => i.GroupCost(plan.PartySize)).OfType<decimal>().ToList();
         var next = NextItem(plan, now);
         return new PlanSummary(
             plan.Id, plan.Title, plan.Occasion, plan.Status, plan.TimeZoneId, plan.StartDate, plan.EndDate, ordered.Count,
@@ -1190,7 +1357,7 @@ internal sealed class PlansManager(
         }
 
         var from = timed.Min(i => i.StartsAtUtc!.Value);
-        var to = timed.Max(i => i.EndsAtUtc ?? i.StartsAtUtc!.Value);
+        var to = timed.Max(i => i.EndsAtUtc ?? i.StartsAtUtc!.Value.AddMinutes(i.DurationMinutes ?? 0));
         return to > from ? (int)(to - from).TotalMinutes : null;
     }
 

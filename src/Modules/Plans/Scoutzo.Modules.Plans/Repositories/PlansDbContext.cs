@@ -100,6 +100,9 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             {
                 t.HasCheckConstraint("CK_PlanItems_Reference", "([ItemType] = 'Custom') OR [ReferenceId] IS NOT NULL");
                 t.HasCheckConstraint("CK_PlanItems_Cost", "[EstimatedCost] IS NULL OR [EstimatedCost] >= 0");
+                t.HasCheckConstraint("CK_PlanItems_CostBasis", "[CostBasis] IS NULL OR [CostBasis] = 'perPerson'");
+                t.HasCheckConstraint("CK_PlanItems_Quantity", "[Quantity] IS NULL OR ([Quantity] >= 1 AND [Quantity] <= 100)");
+                t.HasCheckConstraint("CK_PlanItems_Duration", "[DurationMinutes] IS NULL OR ([DurationMinutes] >= 1 AND [DurationMinutes] <= 1440)");
             });
             e.HasKey(i => i.Id);
             e.Property(i => i.Id).ValueGeneratedNever();
@@ -113,6 +116,7 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.Property(i => i.PlaceName).HasMaxLength(PlanRecord.MaxTitleLength);
             e.Property(i => i.PlaceKind).HasMaxLength(16).IsUnicode(false);
             e.Property(i => i.StepKind).HasMaxLength(16).IsUnicode(false);
+            e.Property(i => i.CostBasis).HasMaxLength(16).IsUnicode(false);
             // Not unique: reorders rewrite every sequence in one transaction.
             e.HasIndex(i => new { i.PlanId, i.Sequence });
             // For reminders (Sprint 4): upcoming items by instant.

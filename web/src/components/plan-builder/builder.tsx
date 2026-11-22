@@ -15,16 +15,27 @@ import {
   builderReducer,
   contentOf,
   emptyDraft,
+  groupCost,
   MaxItems,
   MaxPeople,
+  minutesOf,
   missingFor,
   parseDraft,
   saveErrors,
+  stepMinutes,
   summarize,
+  timeOf,
   type BuilderDraft,
   type BuilderItem,
+  type CostBasis,
+  type Overlap,
 } from "@/lib/plan-builder";
+import { instantiate, startFor, type PlanTemplate } from "@/lib/plan-templates";
 import { isTmdbPath, tmdbSrc } from "../poster";
+import { duration, SummaryFacts } from "./summary-panel";
+import { AddToCalendar } from "../add-to-calendar";
+import { PlanScheduleDialog } from "../plan-schedule-dialog";
+import { TemplateDialog, TemplateStarter } from "./templates";
 import {
   categories,
   PickerSheet,
@@ -95,12 +106,6 @@ function clock(time: string) {
     : `${hour} ${suffix}`;
 }
 
-function duration(minutes: number) {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`;
-}
-
 /**
  * /plans/new (Plan Builder spec v4 §2–8): name and preferences on top, then on wide screens three columns: "Add to plan"
  * categories, the itinerary, and a sticky summary. Phones get the editor with a picker sheet and a sticky "Review plan" footer.
@@ -139,6 +144,11 @@ export function PlanBuilder({
     target: PickerTarget;
   } | null>(null);
   const [review, setReview] = useState(false);
+  /** The saved plan being scheduled (Save & schedule saves first, then asks to confirm). */
+  const [scheduling, setScheduling] = useState<string | null>(null);
+  // The whole draft before a template replaced the steps, for Undo.
+  const [replaced, setReplaced] = useState<BuilderDraft | null>(null);
+  const [templates, setTemplates] = useState(false);
   const [undo, setUndo] = useState<{ item: BuilderItem; index: number } | null>(
     null,
   );
@@ -191,6 +201,11 @@ export function PlanBuilder({
     const t = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(t);
   }, [undo]);
+  useEffect(() => {
+    if (!replaced) return;
+    const t = setTimeout(() => setReplaced(null), 8000);
+    return () => clearTimeout(t);
+  }, [replaced]);
 
   const summary = summarize(draft);
   const openPicker = useCallback(
@@ -204,6 +219,24 @@ export function PlanBuilder({
     setUndo({ item, index: draft.items.findIndex((i) => i.key === item.key) });
     dispatch({ type: "remove", key: item.key });
     setAnnounce(`Removed ${item.title}`);
+  };
+  /** Adds a template's placeholders (after the steps, or in place of them with Undo for 8 seconds). */
+  const applyTemplate = (t: PlanTemplate, mode: "append" | "replace") => {
+    setTemplates(false);
+    if (mode === "replace" && draft.items.length > 0) setReplaced(draft);
+    dispatch({
+      type: "template",
+      items: instantiate(
+        t,
+        startFor(draft.items, draft.date ? draft.time : "", mode),
+      ),
+      mode,
+      people: t.people,
+      name: t.id.startsWith("idea:") ? null : t.title,
+    });
+    setAnnounce(
+      `${mode === "replace" ? "Replaced the steps with" : "Added"} ${t.title}: ${t.steps.length} steps`,
+    );
   };
   const move = (item: BuilderItem, by: -1 | 1) => {
     dispatch({ type: "move", key: item.key, by });
@@ -230,6 +263,11 @@ export function PlanBuilder({
           setConflict(false);
           setSaved(contentOf(draft));
           setAnnounce("Saved");
+          if (schedule) {
+            setReview(false);
+            setScheduling(result.planId);
+            return;
+          }
           router.push(`/plans/${result.planId}`);
           router.refresh();
         } else if ("signedOut" in result) {
@@ -451,9 +489,20 @@ export function PlanBuilder({
             <h2 id="itinerary-heading" className="text-lg font-semibold">
               Your itinerary
             </h2>
-            <span className="text-xs text-muted">
-              {draft.items.length}{" "}
-              {draft.items.length === 1 ? "activity" : "activities"}
+            <span className="flex items-center gap-3 text-xs text-muted">
+              {draft.items.length > 0 && draft.items.length < MaxItems && (
+                <button
+                  type="button"
+                  onClick={() => setTemplates(true)}
+                  className="h-9 text-[13px] font-semibold text-accent hover:underline"
+                >
+                  Templates
+                </button>
+              )}
+              <span>
+                {draft.items.length}{" "}
+                {draft.items.length === 1 ? "activity" : "activities"}
+              </span>
             </span>
           </div>
           {draft.items.length === 0 && (
@@ -478,6 +527,7 @@ export function PlanBuilder({
                     </button>
                   ))}
               </div>
+              <TemplateStarter onPick={(t) => applyTemplate(t, "append")} />
             </div>
           )}
           <ol className="space-y-3">
@@ -485,6 +535,10 @@ export function PlanBuilder({
               <ItemCard
                 key={item.key}
                 item={item}
+                people={draft.people}
+                overlap={
+                  summary.overlaps.find((o) => o.key === item.key) ?? null
+                }
                 first={n === 0}
                 last={n === draft.items.length - 1}
                 hasDate={!!draft.date}
@@ -575,6 +629,32 @@ export function PlanBuilder({
         </div>
       )}
 
+      {templates && (
+        <TemplateDialog
+          stepCount={draft.items.length}
+          onApply={applyTemplate}
+          onClose={() => setTemplates(false)}
+        />
+      )}
+      {replaced && !undo && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-fg px-4 py-3 text-sm text-bg shadow-xl lg:bottom-6"
+        >
+          <span className="truncate">Replaced your steps</span>
+          <button
+            type="button"
+            onClick={() => {
+              dispatch({ type: "load", draft: replaced });
+              setAnnounce("Restored your steps");
+              setReplaced(null);
+            }}
+            className="h-9 shrink-0 rounded-lg px-3 font-semibold text-accent hover:bg-white/10"
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {undo && (
         <div
           role="status"
@@ -613,6 +693,22 @@ export function PlanBuilder({
           }}
           onFill={(key, patch) => dispatch({ type: "update", key, patch })}
           onClose={closePicker}
+        />
+      )}
+      {scheduling && (
+        <PlanScheduleDialog
+          planId={scheduling}
+          currency={currency}
+          // Saved either way: closing leaves it a draft on its plan page.
+          onClose={() => {
+            router.push(`/plans/${scheduling}`);
+            router.refresh();
+          }}
+          onScheduled={() => {
+            router.push(`/plans/${scheduling}`);
+            router.refresh();
+          }}
+          onFixDate={() => router.push(`/plans/${scheduling}`)}
         />
       )}
     </div>
@@ -812,6 +908,8 @@ function Thumb({ item }: { item: BuilderItem }) {
 
 function ItemCard({
   item,
+  people,
+  overlap,
   first,
   last,
   hasDate,
@@ -822,6 +920,8 @@ function ItemCard({
   onChoose,
 }: {
   item: BuilderItem;
+  people: number;
+  overlap: Overlap | null;
   first: boolean;
   last: boolean;
   hasDate: boolean;
@@ -859,8 +959,42 @@ function ItemCard({
                 {missing} →
               </button>
             )}
-            {item.cost !== null && <span>· ~{money(item.cost, currency)}</span>}
+            {item.duration !== null && !item.end && (
+              <span title="Estimated time">· ~{duration(item.duration)}</span>
+            )}
+            {item.cost !== null && (
+              <span>
+                · ~{money(groupCost(item, people)!, currency)}
+                {item.costBasis === "perPerson" &&
+                  ` (${money(item.cost, currency)} × ${item.quantity ?? people})`}
+              </span>
+            )}
           </p>
+          {overlap && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-danger">
+              <span>
+                Starts {duration(overlap.minutes)} before “{overlap.after}”
+                ends.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  // Keeps the step's length when it has an end time; nothing moves until this is pressed.
+                  const length = stepMinutes(item);
+                  onChange({
+                    time: overlap.suggest,
+                    end:
+                      item.end && length !== null
+                        ? timeOf(minutesOf(overlap.suggest) + length)
+                        : item.end,
+                  });
+                }}
+                className="inline-flex h-8 items-center font-semibold text-accent hover:underline"
+              >
+                Start at {clock(overlap.suggest)}
+              </button>
+            </p>
+          )}
         </div>
         <div className="-mr-2 -mb-2 flex w-full shrink-0 items-start justify-end sm:mr-0 sm:mb-0 sm:w-auto">
           <button
@@ -903,6 +1037,7 @@ function ItemCard({
       {editing && (
         <ItemEditor
           item={item}
+          people={people}
           hasDate={hasDate}
           currency={currency}
           onChoose={
@@ -922,6 +1057,7 @@ function ItemCard({
 /** Edits one step: name, time, cost and notes. Cancel throws away only these edits. */
 function ItemEditor({
   item,
+  people,
   hasDate,
   currency,
   onChoose,
@@ -929,6 +1065,7 @@ function ItemEditor({
   onCancel,
 }: {
   item: BuilderItem;
+  people: number;
   hasDate: boolean;
   currency: string;
   onChoose: (() => void) | null;
@@ -939,21 +1076,44 @@ function ItemEditor({
   const [time, setTime] = useState(item.time ?? "");
   const [end, setEnd] = useState(item.end ?? "");
   const [cost, setCost] = useState(item.cost === null ? "" : String(item.cost));
+  const [basis, setBasis] = useState<CostBasis>(item.costBasis);
+  const [quantity, setQuantity] = useState(
+    item.quantity === null ? "" : String(item.quantity),
+  );
+  const [length, setLength] = useState(
+    item.duration === null ? "" : String(item.duration),
+  );
   const [notes, setNotes] = useState(item.notes);
   const costValue = cost.trim() === "" ? null : Number(cost);
   const costInvalid = costValue !== null && !(costValue >= 0);
+  const quantityValue = quantity.trim() === "" ? null : Number(quantity);
+  const quantityInvalid =
+    quantityValue !== null &&
+    !(
+      Number.isInteger(quantityValue) &&
+      quantityValue >= 1 &&
+      quantityValue <= MaxPeople
+    );
+  // The usual lengths, plus the step's own when it's something else (e.g. a template's 150 min).
+  const lengths = [...new Set([30, 45, 60, 90, 120, 150, 180, 240, 300, 480])];
+  if (item.duration !== null && !lengths.includes(item.duration))
+    lengths.push(item.duration);
+  lengths.sort((a, b) => a - b);
   const field =
     "h-11 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-accent";
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (costInvalid || !title.trim()) return;
+        if (costInvalid || quantityInvalid || !title.trim()) return;
         onSave({
           title: title.trim().slice(0, 120),
           time: hasDate && time ? time : null,
           end: hasDate && time && end ? end : null,
           cost: costValue,
+          costBasis: basis,
+          quantity: basis === "perPerson" ? quantityValue : null,
+          duration: length === "" ? null : Number(length),
           notes: notes.slice(0, 1000),
         });
       }}
@@ -991,16 +1151,68 @@ function ItemEditor({
         />
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted">
-        Estimated cost for the group ({currency})
-        <input
-          inputMode="decimal"
-          value={cost}
-          onChange={(e) => setCost(e.target.value.replace(/[^\d.]/g, ""))}
-          placeholder="Unknown"
-          aria-invalid={costInvalid}
-          className={`${field} text-fg ${costInvalid ? "border-danger" : ""}`}
-        />
+        Takes about
+        <select
+          value={length}
+          onChange={(e) => setLength(e.target.value)}
+          className={`${field} text-fg`}
+        >
+          <option value="">Not sure</option>
+          {lengths.map((m) => (
+            <option key={m} value={m}>
+              {duration(m)}
+            </option>
+          ))}
+        </select>
+        {end && time && <span>The end time is used while it&apos;s set.</span>}
       </label>
+      <fieldset className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
+        <legend className="pb-1">Estimated cost ({currency})</legend>
+        <div className="flex flex-wrap gap-2">
+          <input
+            inputMode="decimal"
+            value={cost}
+            onChange={(e) => setCost(e.target.value.replace(/[^\d.]/g, ""))}
+            placeholder="Unknown"
+            aria-label={`Estimated cost in ${currency}`}
+            aria-invalid={costInvalid}
+            className={`${field} w-32 flex-none text-fg ${costInvalid ? "border-danger" : ""}`}
+          />
+          <select
+            value={basis}
+            onChange={(e) => setBasis(e.target.value as CostBasis)}
+            aria-label="Cost is"
+            className={`${field} w-auto flex-none text-fg`}
+          >
+            <option value="group">for the group</option>
+            <option value="perPerson">per person</option>
+          </select>
+          {basis === "perPerson" && (
+            <label className="flex items-center gap-2">
+              ×
+              <input
+                inputMode="numeric"
+                value={quantity}
+                onChange={(e) =>
+                  setQuantity(e.target.value.replace(/[^\d]/g, ""))
+                }
+                placeholder={String(people)}
+                aria-label="People"
+                aria-invalid={quantityInvalid}
+                className={`${field} w-20 text-fg ${quantityInvalid ? "border-danger" : ""}`}
+              />
+              people
+            </label>
+          )}
+        </div>
+        {basis === "perPerson" && costValue !== null && !costInvalid && (
+          <span>
+            {money(costValue * (quantityValue ?? people), currency)} for the
+            group
+            {quantityValue === null ? ` (${people} people in the plan)` : ""}
+          </span>
+        )}
+      </fieldset>
       <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
         Notes
         <textarea
@@ -1073,54 +1285,10 @@ function PlanSummary({
   onChoose: (key: string) => void;
   onReset: () => void;
 }) {
-  const row = "flex items-baseline justify-between gap-3 text-sm";
-  const cost =
-    summary.knownCost === null
-      ? draft.items.length
-        ? "Pending"
-        : "—"
-      : `${money(summary.knownCost, currency)}${summary.unknownCostCount ? ` + ${summary.unknownCostCount} unknown` : ""}`;
   return (
     <div className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
       <h2 className="text-lg font-semibold">Plan summary</h2>
-      <dl className="space-y-2">
-        <div className={row}>
-          <dt className="text-muted">Who & what</dt>
-          <dd>
-            {draft.people} {draft.people === 1 ? "person" : "people"} ·{" "}
-            {draft.items.length}{" "}
-            {draft.items.length === 1 ? "activity" : "activities"}
-          </dd>
-        </div>
-        <div className={row}>
-          <dt className="text-muted">Duration</dt>
-          <dd>
-            {summary.spanMinutes !== null
-              ? `${duration(summary.spanMinutes)} (first to last start)`
-              : "Pending"}
-          </dd>
-        </div>
-        <div className={row}>
-          <dt className="text-muted">Known cost</dt>
-          <dd>{cost}</dd>
-        </div>
-        <div className={row}>
-          <dt className="text-muted">Budget</dt>
-          <dd>
-            {summary.budget === null
-              ? "Not set"
-              : `${money(summary.budget, currency)}${
-                  summary.remaining !== null && summary.knownCost !== null
-                    ? ` · ${summary.remaining >= 0 ? `${money(summary.remaining, currency)} left` : `${money(-summary.remaining, currency)} over`}${summary.unknownCostCount ? " so far" : ""}`
-                    : ""
-                }`}
-          </dd>
-        </div>
-        <div className={row}>
-          <dt className="text-muted">Travel</dt>
-          <dd className="text-muted">Not calculated</dd>
-        </div>
-      </dl>
+      <SummaryFacts draft={draft} summary={summary} currency={currency} />
       {summary.missing.length > 0 && (
         <div className="space-y-1 rounded-lg bg-accent/10 p-3">
           <p className="text-xs font-semibold text-accent">Still to choose</p>
@@ -1204,6 +1372,13 @@ function PlanSummary({
               >
                 Discard changes
               </button>
+            )}
+            {/* The export is the saved plan (its UTC times come from the server), so only once nothing is unsaved. */}
+            {draft.planId && !dirty && (
+              <AddToCalendar
+                href={`/plans/${draft.planId}/calendar`}
+                hasDate={!!draft.date}
+              />
             )}
           </>
         ) : (

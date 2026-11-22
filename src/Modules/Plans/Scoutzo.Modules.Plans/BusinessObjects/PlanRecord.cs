@@ -178,7 +178,21 @@ internal sealed class PlanItemRecord(Guid id, int sequence, PlanItemType itemTyp
 
     public DateTimeOffset? EndsAtUtc { get; private set; }
 
+    /// <summary>The amount as entered: for the whole group, or per person (<see cref="CostBasis"/>).</summary>
     public decimal? EstimatedCost { get; set; }
+
+    /// <summary><see cref="CostBases.Group"/> or <see cref="CostBases.PerPerson"/>.</summary>
+    public string CostBasis { get; set; } = CostBases.Group;
+
+    /// <summary>People a per-person cost is for; null = the plan's party size.</summary>
+    public int? Quantity { get; set; }
+
+    /// <summary>How long the step takes (an estimate), when known.</summary>
+    public int? DurationMinutes { get; set; }
+
+    /// <summary>The step's cost for the whole group: per person × people, or the flat amount; null when unknown.</summary>
+    public decimal? GroupCost(int partySize) =>
+        EstimatedCost is not { } cost ? null : CostBasis == CostBases.PerPerson ? cost * (Quantity ?? partySize) : cost;
 
     public string? Notes { get; set; }
 
@@ -208,4 +222,14 @@ internal sealed class PlanItemRecord(Guid id, int sequence, PlanItemType itemTyp
         EndsAtLocal = endsLocal;
         EndsAtUtc = endsUtc;
     }
+}
+
+/// <summary>How a step's estimated cost is counted.</summary>
+public static class CostBases
+{
+    public const string Group = "group";
+    public const string PerPerson = "perPerson";
+
+    /// <summary>Longest a step can be estimated to take (a full day).</summary>
+    public const int MaxDurationMinutes = 24 * 60;
 }

@@ -7,7 +7,11 @@ import {
   builderSaved,
   type PickerOption,
 } from "@/app/actions/plan-builder";
-import { panelMovies, type PanelOption } from "@/app/actions/plan-panel";
+import {
+  panelMovies,
+  searchMoviesPage,
+  type PanelOption,
+} from "@/app/actions/plan-panel";
 import {
   newKey,
   placeholder,
@@ -16,6 +20,9 @@ import {
 } from "@/lib/plan-builder";
 import { PlacePicker } from "../plan-places";
 import { isTmdbPath, tmdbSrc } from "../poster";
+
+/** Results shown per "page" in the picker lists. */
+const PageSize = 12;
 
 export type PickerCategory =
   | "restaurants"
@@ -348,24 +355,67 @@ function MoviesList({
   const [groups, setGroups] = useState<
     { heading: string; items: PanelOption[] }[] | null
   >(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [pending, start] = useTransition();
-
-  // Debounced search (300 ms); the newest query wins.
+  // Each request gets a number; an answer that isn't the newest is dropped (a slow old search never replaces a newer one).
+  const latest = useRef(0);
+  // Debounced search (300 ms).
   useEffect(() => {
     const t = setTimeout(() => setQuery(input.trim() || null), 300);
     return () => clearTimeout(t);
   }, [input]);
   useEffect(() => {
-    let current = true;
+    const request = ++latest.current;
     start(async () => {
-      const result = await panelMovies(query);
-      if (current) setGroups(result);
+      if (!query) {
+        const result = await panelMovies(null);
+        if (request !== latest.current) return;
+        setGroups(result);
+        setHasMore(false);
+        setFailed(false);
+        return;
+      }
+      const result = await searchMoviesPage(query, 1);
+      if (request !== latest.current) return;
+      setFailed(result === null);
+      setGroups([
+        { heading: `Titles matching “${query}”`, items: result?.items ?? [] },
+      ]);
+      setPage(1);
+      setHasMore(result?.hasMore ?? false);
     });
-    return () => {
-      current = false;
-    };
   }, [query]);
-
+  const more = () => {
+    if (!query) return;
+    const request = ++latest.current;
+    start(async () => {
+      const result = await searchMoviesPage(query, page + 1);
+      if (request !== latest.current || !result) {
+        if (!result) setFailed(true);
+        return;
+      }
+      setGroups((g) =>
+        g && g[0]
+          ? [
+              {
+                ...g[0],
+                // A title can move between pages while the catalog updates; keep each once.
+                items: [
+                  ...g[0].items,
+                  ...result.items.filter(
+                    (m) => !g[0].items.some((x) => x.id === m.id),
+                  ),
+                ],
+              },
+            ]
+          : g,
+      );
+      setPage(page + 1);
+      setHasMore(result.hasMore);
+    });
+  };
   return (
     <div className="space-y-3">
       {!target && (
@@ -392,7 +442,9 @@ function MoviesList({
           <section key={g.heading} className="space-y-1">
             <h3 className="text-xs font-semibold text-muted">{g.heading}</h3>
             {g.items.length === 0 ? (
-              <p className="text-sm text-muted">Nothing found.</p>
+              <p className="text-sm text-muted">
+                {failed ? "Search isn't working right now." : "Nothing found."}
+              </p>
             ) : (
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {g.items.map((m) => (
@@ -425,7 +477,35 @@ function MoviesList({
           </section>
         ))
       )}
+      {query && hasMore && <ShowMore pending={pending} onClick={more} />}
+      {query && failed && groups && groups[0]?.items.length > 0 && (
+        <p className="text-sm text-muted">
+          More results couldn&apos;t be loaded. Try again.
+        </p>
+      )}
     </div>
+  );
+}
+
+/** "Show more" under a list; the next page or the next part of what's already loaded. */
+function ShowMore({
+  pending = false,
+  onClick,
+  label = "Show more",
+}: {
+  pending?: boolean;
+  onClick: () => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={onClick}
+      className="h-10 w-full rounded-lg border border-border text-sm font-semibold hover:border-accent disabled:opacity-60"
+    >
+      {pending ? "Loading…" : label}
+    </button>
   );
 }
 
@@ -453,6 +533,8 @@ function OptionsList({
       current = false;
     };
   }, [load]);
+  const [filter, setFilter] = useState("");
+  const [shown, setShown] = useState(PageSize);
   if (options === "loading")
     return <p className="text-sm text-muted">Loading…</p>;
   if (!options || options.length === 0)
@@ -461,19 +543,53 @@ function OptionsList({
         {empty}
       </p>
     );
+  // Filters what's already loaded (no new requests); accents and case don't matter.
+  const fold = (t: string) =>
+    t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const words = fold(filter).split(/\s+/).filter(Boolean);
+  const matching = words.length
+    ? options.filter((o) =>
+        words.every((w) => fold(`${o.title} ${o.note ?? ""}`).includes(w)),
+      )
+    : options;
   return (
-    <ul className="divide-y divide-border rounded-lg border border-border">
-      {options.map((o) => (
-        <Row
-          key={`${o.type}:${o.id}`}
-          title={o.title}
-          note={o.note}
-          image={o.image}
-          label={target ? "Choose" : "Add"}
-          onClick={() => onPick(optionItem(o))}
+    <div className="space-y-3">
+      {options.length > PageSize && (
+        <input
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setShown(PageSize);
+          }}
+          maxLength={60}
+          placeholder="Filter these"
+          aria-label="Filter the list"
+          className="h-11 w-full rounded-lg border border-border bg-bg px-3 text-sm outline-none focus:border-accent"
         />
-      ))}
-    </ul>
+      )}
+      {matching.length === 0 ? (
+        <p className="text-sm text-muted">Nothing matches “{filter.trim()}”.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-lg border border-border">
+          {matching.slice(0, shown).map((o) => (
+            <Row
+              key={`${o.type}:${o.id}`}
+              title={o.title}
+              note={o.note}
+              image={o.image}
+              label={target ? "Choose" : "Add"}
+              onClick={() => onPick(optionItem(o))}
+            />
+          ))}
+        </ul>
+      )}
+      {matching.length > shown && (
+        <ShowMore
+          label={`Show more (${matching.length - shown})`}
+          onClick={() => setShown((n) => n + PageSize)}
+        />
+      )}
+    </div>
   );
 }
 

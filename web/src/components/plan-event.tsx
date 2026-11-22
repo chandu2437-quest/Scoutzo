@@ -8,6 +8,7 @@ import {
   sharePlan,
   unsharePlan,
 } from "@/app/actions/plans";
+import { PlanScheduleDialog } from "./plan-schedule-dialog";
 import { useDismiss } from "./use-dismiss";
 
 const chipButton =
@@ -372,13 +373,15 @@ export function ShareEvent({
 export function EventMenu({
   planId,
   status,
-  hasDate,
+  currency,
 }: {
   planId: string;
   status: string;
-  hasDate: boolean;
+  currency: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const closeSchedule = useCallback(() => setScheduling(false), []);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -411,12 +414,14 @@ export function EventMenu({
           {status === "draft" && (
             <button
               type="button"
-              disabled={pending || !hasDate}
-              onClick={() => set("scheduled")}
+              disabled={pending}
+              onClick={() => {
+                setOpen(false);
+                setScheduling(true);
+              }}
               className={item}
-              title={hasDate ? undefined : "Pick a date first"}
             >
-              Schedule it{hasDate ? "" : " (pick a date first)"}
+              Schedule it…
             </button>
           )}
           {status === "scheduled" && (
@@ -472,6 +477,25 @@ export function EventMenu({
           </button>
           {error && <p className="px-3 py-1 text-xs text-danger">{error}</p>}
         </div>
+      )}
+      {scheduling && (
+        <PlanScheduleDialog
+          planId={planId}
+          currency={currency}
+          onClose={closeSchedule}
+          onScheduled={closeSchedule}
+          onFixDate={() => {
+            setScheduling(false);
+            // AT-08: open "Set date, time & place" and put the cursor in the date.
+            const details = document.getElementById("plan-details");
+            if (details instanceof HTMLDetailsElement) details.open = true;
+            requestAnimationFrame(() =>
+              details
+                ?.querySelector<HTMLInputElement>('input[name="startDate"]')
+                ?.focus(),
+            );
+          }}
+        />
       )}
     </div>
   );

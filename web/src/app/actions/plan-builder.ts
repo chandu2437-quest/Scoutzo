@@ -19,6 +19,7 @@ import {
   type BuilderDraft,
 } from "@/lib/plan-builder";
 import { experiencePhoto } from "@/lib/photos";
+import { ideaTemplate, type PlanTemplate } from "@/lib/plan-templates";
 
 /** Something the builder's picker can add: a title or an idea, with a thumbnail. */
 export type PickerOption = {
@@ -31,7 +32,7 @@ export type PickerOption = {
 
 /** Editorial ideas, the plan's occasion first when known. */
 export async function builderIdeas(): Promise<PickerOption[]> {
-  const ideas = await listExperiences({ pageSize: 24 });
+  const ideas = await listExperiences({ pageSize: 100 });
   return ideas.items.map((e) => {
     const photo = experiencePhoto({ id: e.id });
     return {
@@ -42,6 +43,14 @@ export async function builderIdeas(): Promise<PickerOption[]> {
       image: photo ? { type: "url", value: photo.src } : null,
     };
   });
+}
+
+/** Ideas with two or more steps ("Dinner and a movie") as builder templates, in the editorial order. */
+export async function builderTemplates(): Promise<PlanTemplate[]> {
+  const ideas = await listExperiences({ pageSize: 100 });
+  return ideas.items
+    .map((e) => ideaTemplate(e))
+    .filter((t): t is PlanTemplate => t !== null);
 }
 
 /** Everything the viewer saved (all collections), newest first. Null when signed out. */
@@ -89,7 +98,8 @@ export type SaveResult =
 /**
  * Saves the builder's draft in one call. New plans: POST /api/plans with the draft's id (a retry or the import after signing
  * in returns the same plan). Existing plans: PUT /api/plans/{id} with If-Match, so a change made elsewhere since opening is
- * never overwritten silently (→ { conflict }); `overwrite` is the user's explicit "save mine over it".
+ * never overwritten silently (→ { conflict }); `overwrite` is the user's explicit "save mine over it". `schedule` only adds
+ * the checks scheduling needs (a date); the builder then opens the schedule dialog on the saved plan.
  */
 export async function saveBuilderPlan(
   raw: BuilderDraft,
@@ -115,7 +125,8 @@ export async function saveBuilderPlan(
     }
     const saved = await sessionFetch<PlanDetails>(`/api/plans/${id}`, {
       method: "PUT",
-      body: { ...body, status: schedule ? "scheduled" : null },
+      // Scheduling is its own confirmed step (the schedule dialog), so saves never change the status.
+      body: { ...body, status: null },
       headers: { "If-Match": `"${etag ?? ""}"` },
     });
     if (saved.ok)
@@ -149,7 +160,7 @@ export async function saveBuilderPlan(
       timeZone: time.timeZone,
       country: location.country,
       clientDraftId: draft.clientDraftId,
-      status: schedule ? "scheduled" : null,
+      status: null,
     },
   });
   if (!created.ok)

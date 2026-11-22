@@ -8,9 +8,11 @@ internal static class PlanTime
 
     /// <summary>
     /// The instant for a local time. Fails for a time sent with an offset (plans take local times) and for a time that
-    /// doesn't exist because clocks jump forward. An ambiguous time (clocks fall back) resolves to standard time.
+    /// doesn't exist because clocks jump forward. An ambiguous time (clocks fall back) keeps <paramref name="keep"/> when that
+    /// is one of its two instants (a choice made when scheduling survives later saves), otherwise it resolves to standard time
+    /// (the later one) and validation asks the person to choose.
     /// </summary>
-    public static (DateTimeOffset? Utc, string? Error) ToUtc(DateTime local, TimeZoneInfo zone)
+    public static (DateTimeOffset? Utc, string? Error) ToUtc(DateTime local, TimeZoneInfo zone, DateTimeOffset? keep = null)
     {
         if (local.Kind != DateTimeKind.Unspecified)
         {
@@ -23,7 +25,30 @@ internal static class PlanTime
             return (null, $"{trimmed:HH:mm} doesn't exist on {trimmed:d MMM} in {zone.Id} (the clocks change). Pick another time.");
         }
 
+        if (keep is { } kept && Occurrences(trimmed, zone) is { } both && (kept == both.Earlier || kept == both.Later))
+        {
+            return (kept, null);
+        }
+
         return (new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(trimmed, zone), TimeSpan.Zero), null);
+    }
+
+    /// <summary>
+    /// The two instants of a local time that happens twice (clocks go back), with their UTC offsets; null for any other time.
+    /// </summary>
+    public static (DateTimeOffset Earlier, DateTimeOffset Later, TimeSpan EarlierOffset, TimeSpan LaterOffset)? Occurrences(DateTime local, TimeZoneInfo zone)
+    {
+        var trimmed = Trim(local);
+        if (!zone.IsAmbiguousTime(trimmed))
+        {
+            return null;
+        }
+
+        var offsets = zone.GetAmbiguousTimeOffsets(trimmed);
+        var first = offsets.Max();
+        var second = offsets.Min();
+        var wall = new DateTimeOffset(trimmed, TimeSpan.Zero);
+        return (wall - first, wall - second, first, second);
     }
 
     public static DateTime Trim(DateTime local) =>

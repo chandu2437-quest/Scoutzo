@@ -99,3 +99,15 @@ export function problemMessage(result: { status: number; problem?: ValidationPro
   const fieldErrors = Object.values(result.problem?.errors ?? {}).flat();
   return fieldErrors[0] ?? result.problem?.detail ?? result.problem?.title ?? fallback;
 }
+
+/** A GET with the visitor's auth cookie, returning the raw response (for files such as calendar exports). */
+export async function sessionRaw(path: string): Promise<Response | null> {
+  const store = await cookies();
+  const token = store.get(authCookie)?.value;
+  const response = await fetch(new URL(path, baseUrl), {
+    cache: "no-store",
+    headers: token ? { Cookie: `${authCookie}=${token}` } : {},
+  }).catch(() => null);
+  if (response) await keepRenewedCookie(response);
+  return response;
+}

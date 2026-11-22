@@ -57,7 +57,7 @@ public sealed record SavePlanItem(
     string? Notes,
     string? PlaceId,
     string? PlaceName,
-    string? PlaceKind);
+    string? PlaceKind, string? CostBasis = null, int? Quantity = null, int? DurationMinutes = null);
 
 /// <summary>A created plan; <c>AlreadyExisted</c> when the same client draft had been created before.</summary>
 public sealed record CreatedPlan(PlanDetails Plan, bool AlreadyExisted);
@@ -189,7 +189,8 @@ public sealed record SharedPlanItem(
     string? PlaceUrl,
     PlanStepPlace? Place = null,
     string StepKind = "custom",
-    decimal? EstimatedCost = null);
+    decimal? EstimatedCost = null,
+    int? DurationMinutes = null);
 
 /// <summary>Replaces the item's editable fields: anything not sent is cleared.</summary>
 /// <param name="Title">Custom items only.</param>
@@ -198,7 +199,7 @@ public sealed record UpdatePlanItemRequest(
     DateTime? StartsAt,
     DateTime? EndsAt,
     decimal? EstimatedCost,
-    string? Notes);
+    string? Notes, string? CostBasis = null, int? Quantity = null, int? DurationMinutes = null);
 
 /// <param name="ItemIds">Every item of the plan, in the new order.</param>
 public sealed record ReorderPlanItemsRequest(IReadOnlyList<Guid>? ItemIds);
@@ -251,7 +252,11 @@ public sealed record PlanItemView(
     string? PlaceName = null,
     string? PlaceUrl = null,
     PlanStepPlace? Place = null,
-    string StepKind = "custom");
+    string StepKind = "custom",
+    string CostBasis = "group",
+    int? Quantity = null,
+    int? DurationMinutes = null,
+    decimal? GroupCost = null);
 
 /// <param name="Sharing">Set while the plan has a working share link.</param>
 public sealed record PlanDetails(
@@ -262,7 +267,8 @@ public sealed record PlanDetails(
     PlanSharing? Sharing = null,
     int? TotalMinutes = null,
     string? RouteUrl = null,
-    string? Version = null);
+    string? Version = null,
+    PlanValidation? Validation = null);
 
 /// <summary>Which plans to list: upcoming (scheduled, not yet over), drafts, past (done, cancelled or over), or all.</summary>
 internal enum PlanView

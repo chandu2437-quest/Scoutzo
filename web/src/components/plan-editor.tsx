@@ -146,7 +146,18 @@ export function PlanStatusActions({ planId, status, hasDate }: { planId: string;
 
 type ItemProps = {
   planId: string;
-  item: { id: string; itemType: string; title: string; startsAt: string | null; endsAt: string | null; estimatedCost: number | null; notes: string | null };
+  item: {
+    id: string;
+    itemType: string;
+    title: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    estimatedCost: number | null;
+    notes: string | null;
+    costBasis?: string;
+    quantity?: number | null;
+    durationMinutes?: number | null;
+  };
   /** The plan's dates (yyyy-MM-dd); null when undated, then any date can be picked. */
   dates: string[] | null;
   currency: string | null;
@@ -192,7 +203,14 @@ export function PlanItemEditor({ planId, item, dates, currency, first, last }: I
           <input type="time" name="endTime" defaultValue={item.endsAt?.slice(11, 16) ?? ""} className={input} />
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-muted">Est. cost{currency ? ` (${currency})` : ""}</span>
+          <span className="text-xs text-muted">
+            Est. cost{currency ? ` (${currency})` : ""}
+            {item.costBasis === "perPerson" ? " per person" : ""}
+          </span>
+          {/* Set in the builder; this form keeps them as they are. */}
+          <input type="hidden" name="costBasis" value={item.costBasis ?? "group"} />
+          <input type="hidden" name="quantity" value={item.quantity ?? ""} />
+          <input type="hidden" name="durationMinutes" value={item.durationMinutes ?? ""} />
           <input type="number" name="cost" min={0} step="0.01" inputMode="decimal" defaultValue={item.estimatedCost ?? ""} className={`${input} w-28`} />
         </label>
         <label className="min-w-40 flex-1 space-y-1">

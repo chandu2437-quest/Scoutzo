@@ -134,7 +134,7 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
                 {plan.area}
               </span>
             )}
-            <details className="group open:basis-full lg:relative lg:open:basis-auto">
+            <details id="plan-details" className="group open:basis-full lg:relative lg:open:basis-auto">
               <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent hover:underline [&::-webkit-details-marker]:hidden">
                 {when ? "Edit date, time & place" : "Set date, time & place"}
               </summary>
@@ -193,15 +193,14 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
               </a>
             )}
             <AddToCalendar
-              planId={plan.id}
-              title={plan.title}
-              items={items}
+              href={`/plans/${plan.id}/calendar`}
+              hasDate={plan.startDate !== null}
               compact
             />
             <EventMenu
               planId={plan.id}
               status={plan.status}
-              hasDate={plan.startDate !== null}
+              currency={plan.currency}
             />
             {(total !== null || details.budgetAmount !== null) && (
               <span
@@ -428,8 +427,13 @@ function StepRow({
               )}
             </div>
             {item.estimatedCost !== null && (
-              <span className="shrink-0 text-xs text-muted">
-                {formatMoney(item.estimatedCost, currency)}
+              <span className="shrink-0 text-right text-xs text-muted">
+                {formatMoney(item.groupCost ?? item.estimatedCost, currency)}
+                {item.costBasis === "perPerson" && (
+                  <span className="block">
+                    {formatMoney(item.estimatedCost, currency)} per person
+                  </span>
+                )}
               </span>
             )}
           </div>

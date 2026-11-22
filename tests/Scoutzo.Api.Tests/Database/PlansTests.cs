@@ -457,6 +457,249 @@ public class PlansTests(SqlServerFixture db)
         Assert.Equal(HttpStatusCode.NotFound, (await Put(stranger, id, Body("Mine now"), current)).StatusCode);
     }
 
+    [Fact]
+    public async Task Steps_have_estimates_per_person_or_for_the_group_and_a_duration()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        // Spec AT-06: two people × 30 per person + 15 for the group + an unknown → 75 known.
+        var created = await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Dinner and bowling",
+            timeZone = "America/Chicago",
+            startDate = $"{Saturday:yyyy-MM-dd}",
+            partySize = 2,
+            clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), estimatedCost = 30, costBasis = "perPerson", durationMinutes = 90 },
+                new { itemType = "custom", title = "Bowling", stepKind = "activity", startsAt = At(Saturday, 19, 30), estimatedCost = 15, durationMinutes = 60 },
+                new { itemType = "custom", title = "Dessert", stepKind = "restaurant" },
+            },
+        });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var plan = await created.Json();
+        var id = plan.GetProperty("plan").GetProperty("id").GetGuid();
+        var items = plan.GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal("perPerson", items[0].GetProperty("costBasis").GetString());
+        Assert.Equal(30, items[0].GetProperty("estimatedCost").GetDecimal()); // as entered
+        Assert.Equal(60, items[0].GetProperty("groupCost").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, items[0].GetProperty("quantity").ValueKind); // = the party size
+        Assert.Equal("group", items[1].GetProperty("costBasis").GetString());
+        Assert.Equal(15, items[1].GetProperty("groupCost").GetDecimal());
+        Assert.Equal(JsonValueKind.Null, items[2].GetProperty("groupCost").ValueKind); // unknown stays unknown, not zero
+        Assert.Equal(75, plan.GetProperty("plan").GetProperty("estimatedTotal").GetDecimal());
+        Assert.Equal(90, items[0].GetProperty("durationMinutes").GetInt32());
+        Assert.Equal(150, plan.GetProperty("totalMinutes").GetInt32()); // 18:00 → bowling ends 20:30
+
+        // A per-person cost follows the party size; an explicit quantity doesn't.
+        await owner.PatchAsJsonAsync($"/api/plans/{id}", new { partySize = 4 });
+        Assert.Equal(135, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("plan").GetProperty("estimatedTotal").GetDecimal());
+
+        // Editing the step on the plan page keeps the estimates it sends back.
+        var dinner = items[0].GetProperty("id").GetGuid();
+        var edited = await owner.PutAsJsonAsync($"/api/plans/{id}/items/{dinner}", new
+        {
+            title = "Dinner", startsAt = At(Saturday, 18, 0), estimatedCost = 40, notes = "Window table", costBasis = "perPerson", quantity = 3, durationMinutes = 120,
+        });
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        var step = await edited.Json();
+        Assert.Equal(120, step.GetProperty("groupCost").GetDecimal());
+        Assert.Equal(3, step.GetProperty("quantity").GetInt32());
+        Assert.Equal(120, step.GetProperty("durationMinutes").GetInt32());
+
+        // Friends see the group cost (when shown) and the duration.
+        var token = (await (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "7d", showCosts = true })).Json()).GetProperty("token").GetString();
+        var shared = (await (await app().GetAsync($"/api/shared/plans/{token}")).Json()).GetProperty("items").EnumerateArray().First();
+        Assert.Equal(120, shared.GetProperty("estimatedCost").GetDecimal());
+        Assert.Equal(120, shared.GetProperty("durationMinutes").GetInt32());
+
+        foreach (var bad in new object[]
+        {
+            new { title = "Dinner", costBasis = "perTable" },
+            new { title = "Dinner", costBasis = "perPerson", quantity = 0 },
+            new { title = "Dinner", durationMinutes = 0 },
+            new { title = "Dinner", durationMinutes = 24 * 60 + 1 },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync($"/api/plans/{id}/items/{dinner}", bad)).StatusCode);
+        }
+
+        HttpClient app() => db.Factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Scheduling_validates_first_and_needs_every_warning_acknowledged()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+
+        // AT-08: no date → saving as a draft works, scheduling is blocked by an error naming the date.
+        var undated = await NewPlan(owner, new { title = "Someday", timeZone = "Asia/Kolkata", clientDraftId = Guid.NewGuid(), items = new object[] { new { itemType = "custom", title = "Picnic", stepKind = "custom" } } });
+        var check = await (await owner.PostAsync($"/api/plans/{undated}/validate", null)).Json();
+        Assert.False(check.GetProperty("ready").GetBoolean());
+        Assert.Equal("startDate", check.GetProperty("errors").EnumerateArray().Single().GetProperty("field").GetString());
+        Assert.Equal(HttpStatusCode.PreconditionRequired, (await Schedule(owner, undated, new { }, null)).StatusCode);
+        var blocked = await Schedule(owner, undated, new { }, await ETag(owner, undated));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, blocked.StatusCode);
+        Assert.Equal("noDate", (await blocked.Json()).GetProperty("errors")[0].GetProperty("code").GetString());
+
+        // A dated plan with an overlap (AT-07), a step still to choose and unknown costs: ready, but with warnings.
+        var created = await (await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Date night", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), durationMinutes = 90, placeName = "Rooftop Grill" },
+                new { itemType = "custom", title = "Movie", stepKind = "movie", startsAt = At(Saturday, 19, 0) },
+            },
+        })).Json();
+        var id = created.GetProperty("plan").GetProperty("id").GetGuid();
+        var movie = created.GetProperty("items")[1].GetProperty("id").GetGuid();
+        var validation = created.GetProperty("validation");
+        Assert.True(validation.GetProperty("ready").GetBoolean());
+        var keys = validation.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("key").GetString()!).ToList();
+        Assert.Equal(["unchosen", "unknownCost", $"overlap:{movie}"], keys);
+        Assert.Contains("Start it at 7:30 pm", validation.GetProperty("warnings")[2].GetProperty("message").GetString());
+
+        // Proposed edits are checked without being saved.
+        var proposed = await (await owner.PostAsJsonAsync($"/api/plans/{id}/validate", new
+        {
+            title = "Date night", startDate = $"{Saturday:yyyy-MM-dd}",
+            items = new object[]
+            {
+                new { id = created.GetProperty("items")[0].GetProperty("id").GetGuid(), itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), durationMinutes = 90, placeName = "Rooftop Grill", estimatedCost = 1200 },
+                new { id = movie, itemType = "custom", title = "Movie", stepKind = "movie", startsAt = At(Saturday, 19, 30), estimatedCost = 600 },
+            },
+        })).Json();
+        Assert.Equal(["unchosen"], proposed.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("key").GetString()!));
+        Assert.Equal(1800, proposed.GetProperty("knownTotal").GetDecimal());
+        Assert.Equal(3, (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("validation").GetProperty("warnings").GetArrayLength());
+
+        // Scheduling without acknowledging every warning changes nothing; a stale version is 412.
+        var etag = await ETag(owner, id);
+        var unacknowledged = await Schedule(owner, id, new { acknowledgedWarnings = new[] { "unchosen", "unknownCost" } }, etag);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, unacknowledged.StatusCode);
+        Assert.Equal(3, (await unacknowledged.Json()).GetProperty("warnings").GetArrayLength());
+        Assert.Equal(HttpStatusCode.PreconditionFailed, (await Schedule(owner, id, new { acknowledgedWarnings = keys }, "\"AAAAAAAAB9E=\"")).StatusCode);
+
+        var scheduled = await Schedule(owner, id, new { acknowledgedWarnings = keys }, etag);
+        Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
+        Assert.Equal("scheduled", (await scheduled.Json()).GetProperty("plan").GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await Schedule(owner, id, new { acknowledgedWarnings = keys }, etag)).StatusCode); // a retry is harmless
+
+        // Someone else's plan stays a 404.
+        var other = await ApiClient.SignedInAsync(db.Factory);
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PostAsync($"/api/plans/{id}/validate", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Schedule(other, undated, new { }, "\"AAAAAAAAB9E=\"")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_time_that_happens_twice_needs_a_choice_that_later_saves_keep()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        // New York's clocks go back at 2:00 on 7 Nov 2027, so 1:30 happens twice (EDT −4 h, then EST −5 h).
+        var night = new DateOnly(2027, 11, 7);
+        var created = await (await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Late show", timeZone = "America/New_York", startDate = $"{night:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[] { new { itemType = "custom", title = "Late show", stepKind = "custom", startsAt = At(night, 1, 30), estimatedCost = 20 } },
+        })).Json();
+        var id = created.GetProperty("plan").GetProperty("id").GetGuid();
+        var step = created.GetProperty("items")[0].GetProperty("id").GetGuid();
+        var ambiguous = created.GetProperty("validation").GetProperty("ambiguousTimes").EnumerateArray().Single();
+        Assert.Equal("startsAt", ambiguous.GetProperty("field").GetString());
+        Assert.Equal(-240, ambiguous.GetProperty("earlierOffsetMinutes").GetInt32());
+        Assert.Equal(-300, ambiguous.GetProperty("laterOffsetMinutes").GetInt32());
+        Assert.Equal("later", ambiguous.GetProperty("chosen").GetString());
+
+        var etag = await ETag(owner, id);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Schedule(owner, id, new { }, etag)).StatusCode); // no choice yet
+        Assert.Equal(HttpStatusCode.BadRequest, (await Schedule(owner, id, new { timeChoices = new[] { new { itemId = step, field = "startsAt", choice = "middle" } } }, etag)).StatusCode);
+
+        var scheduled = await Schedule(owner, id, new { timeChoices = new[] { new { itemId = step, field = "startsAt", choice = "earlier" } } }, etag);
+        Assert.Equal(HttpStatusCode.OK, scheduled.StatusCode);
+        var item = (await scheduled.Json()).GetProperty("items")[0];
+        Assert.Equal(new DateTimeOffset(2027, 11, 7, 5, 30, 0, TimeSpan.Zero), item.GetProperty("startsAtUtc").GetDateTimeOffset());
+
+        // Saving the plan again with the same local time keeps the chosen occurrence.
+        var saved = await Put(owner, id, new
+        {
+            title = "Late show", startDate = $"{night:yyyy-MM-dd}",
+            items = new object[] { new { id = step, itemType = "custom", title = "Late show", stepKind = "custom", startsAt = At(night, 1, 30), estimatedCost = 25 } },
+        }, await ETag(owner, id));
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        var after = await saved.Json();
+        Assert.Equal(new DateTimeOffset(2027, 11, 7, 5, 30, 0, TimeSpan.Zero), after.GetProperty("items")[0].GetProperty("startsAtUtc").GetDateTimeOffset());
+        Assert.Equal("earlier", after.GetProperty("validation").GetProperty("ambiguousTimes")[0].GetProperty("chosen").GetString());
+    }
+
+    [Fact]
+    public async Task Plans_export_to_a_calendar_with_real_lengths_and_no_notes_on_shared_links()
+    {
+        var owner = await ApiClient.SignedInAsync(db.Factory);
+        var created = await (await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Date night, with dessert", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", stepKind = "restaurant", startsAt = At(Saturday, 18, 0), durationMinutes = 90, placeName = "Rooftop Grill; Jubilee Hills", notes = "Ask for the window table, it has the best view of the city lights at night" },
+                new { itemType = "custom", title = "Movie", stepKind = "movie", startsAt = At(Saturday, 20, 0), endsAt = At(Saturday, 22, 30) },
+                new { itemType = "custom", title = "Dessert", stepKind = "restaurant", startsAt = At(Saturday, 22, 45) },
+                new { itemType = "custom", title = "Someday", stepKind = "custom" },
+            },
+        })).Json();
+        var id = created.GetProperty("plan").GetProperty("id").GetGuid();
+        var dinner = created.GetProperty("items")[0].GetProperty("id").GetGuid();
+
+        var response = await owner.GetAsync($"/api/plans/{id}/calendar");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/calendar", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("date-night-with-dessert.ics", response.Content.Headers.ContentDisposition!.FileName!.Trim('"'));
+        var ics = await response.Content.ReadAsStringAsync();
+        Assert.All(ics.Split("\r\n"), line => Assert.True(System.Text.Encoding.UTF8.GetByteCount(line) <= 75, line));
+        var unfolded = ics.Replace("\r\n ", "", StringComparison.Ordinal);
+        Assert.Equal(3, unfolded.Split("BEGIN:VEVENT").Length - 1); // the untimed step isn't an event
+        var start = Saturday.ToDateTime(new TimeOnly(18, 0)).AddHours(-5.5);
+        Assert.Contains($"UID:{dinner}@scoutzo.app", unfolded);
+        Assert.Contains($"DTSTART:{start:yyyyMMdd'T'HHmmss'Z'}", unfolded);
+        Assert.Contains($"DTEND:{start.AddMinutes(90):yyyyMMdd'T'HHmmss'Z'}", unfolded); // from the duration
+        Assert.Contains($"DTEND:{start.AddHours(4.5):yyyyMMdd'T'HHmmss'Z'}", unfolded); // the movie's end time
+        Assert.Contains("LOCATION:Rooftop Grill\\; Jubilee Hills", unfolded);
+        Assert.Contains("Length not set.", unfolded); // dessert: no end is made up
+        Assert.Contains("window table", unfolded);
+        Assert.Contains("STATUS:TENTATIVE", unfolded);
+
+        // Friends with the link get the same events without the notes.
+        var token = (await (await owner.PostAsJsonAsync($"/api/plans/{id}/share", new { expiry = "7d" })).Json()).GetProperty("token").GetString();
+        var shared = (await (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{token}/calendar")).Content.ReadAsStringAsync()).Replace("\r\n ", "", StringComparison.Ordinal);
+        Assert.Equal(3, shared.Split("BEGIN:VEVENT").Length - 1);
+        Assert.DoesNotContain(dinner.ToString(), shared); // no internal ids
+        Assert.DoesNotContain("window table", shared);
+        Assert.Equal(HttpStatusCode.NotFound, (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{new string('x', 43)}/calendar")).StatusCode);
+
+        // A dated plan without times is one all-day event; an undated one can't be exported; others' plans are 404.
+        var allDay = await NewPlan(owner, new { title = "Beach day", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(), items = new object[] { new { itemType = "custom", title = "Swim", stepKind = "custom" } } });
+        var day = await (await owner.GetAsync($"/api/plans/{allDay}/calendar")).Content.ReadAsStringAsync();
+        Assert.Contains($"DTSTART;VALUE=DATE:{Saturday:yyyyMMdd}", day);
+        Assert.Contains($"DTEND;VALUE=DATE:{Saturday.AddDays(1):yyyyMMdd}", day);
+        var undated = await NewPlan(owner, new { title = "Someday", timeZone = "Asia/Kolkata", clientDraftId = Guid.NewGuid() });
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.GetAsync($"/api/plans/{undated}/calendar")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await (await ApiClient.SignedInAsync(db.Factory)).GetAsync($"/api/plans/{id}/calendar")).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> Schedule(HttpClient client, Guid id, object body, string? ifMatch)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{id}/schedule") { Content = JsonContent.Create(body) };
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
+        return client.SendAsync(request);
+    }
+
+    private static async Task<string> ETag(HttpClient client, Guid id) =>
+        (await client.GetAsync($"/api/plans/{id}")).Headers.ETag!.Tag;
+
     private static Task<HttpResponseMessage> Put(HttpClient client, Guid id, object body, string? ifMatch)
     {
         var request = new HttpRequestMessage(HttpMethod.Put, $"/api/plans/{id}") { Content = JsonContent.Create(body) };

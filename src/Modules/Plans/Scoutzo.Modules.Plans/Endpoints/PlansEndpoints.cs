@@ -33,6 +33,18 @@ internal static class PlansEndpoints
             .WithName("Plans_SaveAll")
             .WithSummary("Saves the whole plan (fields and the full itinerary in order) in one transaction. Needs If-Match with the plan's version (ETag): 412 when it changed since, 428 without it.");
 
+        group.MapPost("/{id:guid}/validate", Validate)
+            .WithName("Plans_Validate")
+            .WithSummary("Read-only check before scheduling: errors (block it), warnings (need acknowledging), ambiguous times (need a choice), known total. With a body (the same shape as PUT), checks those proposed edits without saving them.");
+
+        group.MapPost("/{id:guid}/schedule", Schedule)
+            .WithName("Plans_Schedule")
+            .WithSummary("Schedules a draft (If-Match with its version): every current warning key acknowledged and every ambiguous time chosen. 422 with the current validation otherwise; 412 when the plan changed; already scheduled → 200 (safe to retry). Not a booking.");
+
+        group.MapGet("/{id:guid}/calendar", Calendar)
+            .WithName("Plans_Calendar")
+            .WithSummary("The plan as an iCalendar file (text/calendar): one event per timed step (end time or estimated duration; no made-up lengths), or one event for a dated plan without times. 400 when the plan has no date.");
+
         group.MapPatch("/{id:guid}", Update)
             .WithName("Plans_Update")
             .WithSummary("Changes title, notes, dates, budget, currency, time zone or status. Only the fields sent change.");
@@ -78,6 +90,12 @@ internal static class PlansEndpoints
             .WithTags("Plans")
             .WithName("Plans_GetShared")
             .WithSummary("A shared plan, read-only: title, dates and steps with places. No notes or owner; costs only if the owner chose. 404 for unknown, revoked or expired links.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        endpoints.MapGet("/api/shared/plans/{token}/calendar", SharedCalendar)
+            .WithTags("Plans")
+            .WithName("Plans_SharedCalendar")
+            .WithSummary("A shared plan as an iCalendar file, without notes. 404 for unknown, revoked or expired links and undated plans.")
             .RequireRateLimiting(RateLimitPolicies.Places);
 
         group.MapPost("/{id:guid}/items/reorder", Reorder)
@@ -153,6 +171,63 @@ internal static class PlansEndpoints
             default:
                 return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status403Forbidden);
         }
+    }
+
+    private static async Task<Results<Ok<PlanValidationDto>, NotFound, ValidationProblem, ProblemHttpResult>> Validate(
+        Guid id, SavePlanRequestDto? body, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.ValidateAsync(user.RequiredUserId, id, body?.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<Ok<PlanDetailsDto>, UnprocessableEntity<PlanValidationDto>, NotFound, ValidationProblem, ProblemHttpResult>> Schedule(
+        Guid id, SchedulePlanRequestDto? body, ICurrentUser user, PlansManager plans, HttpRequest request, HttpResponse response, CancellationToken ct)
+    {
+        var expected = ParseIfMatch(request.Headers.IfMatch.ToString());
+        if (expected is null)
+        {
+            return TypedResults.Problem("Send If-Match with the plan's version (its ETag).", statusCode: StatusCodes.Status428PreconditionRequired);
+        }
+
+        var result = await plans.ScheduleAsync(user.RequiredUserId, id, expected, body?.ToModel() ?? new SchedulePlanRequest(), ct);
+        switch (result.Outcome)
+        {
+            case Outcome.Ok when result.Value!.Plan is { } plan:
+                SetETag(response, plan);
+                return TypedResults.Ok(plan.ToDto());
+            case Outcome.Ok:
+                return TypedResults.UnprocessableEntity(result.Value!.Validation!.ToDto());
+            case Outcome.NotFound:
+                return TypedResults.NotFound();
+            case Outcome.Invalid:
+                return Invalid(result);
+            case Outcome.Conflict:
+                return TypedResults.Problem(result.Error, statusCode: StatusCodes.Status412PreconditionFailed);
+            default:
+                return Problem(result);
+        }
+    }
+
+    private static async Task<Results<ContentHttpResult, NotFound, ValidationProblem>> Calendar(
+        Guid id, ICurrentUser user, PlansManager plans, HttpResponse response, CancellationToken ct)
+    {
+        var result = await plans.CalendarAsync(user.RequiredUserId, id, ct);
+        return result.Outcome switch
+        {
+            Outcome.Ok => CalendarFile(response, result.Value!),
+            Outcome.NotFound => TypedResults.NotFound(),
+            _ => Invalid(result),
+        };
+    }
+
+    private static async Task<Results<ContentHttpResult, NotFound>> SharedCalendar(string token, PlansManager plans, HttpResponse response, CancellationToken ct)
+    {
+        response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+        return await plans.SharedCalendarAsync(token, ct) is { } file ? CalendarFile(response, file) : TypedResults.NotFound();
+    }
+
+    private static ContentHttpResult CalendarFile(HttpResponse response, PlanCalendarFile file)
+    {
+        response.Headers.CacheControl = "private, no-store";
+        response.Headers.ContentDisposition = $"attachment; filename=\"{file.FileName}\"";
+        return TypedResults.Text(file.Content, "text/calendar; charset=utf-8");
     }
 
     private static void SetETag(HttpResponse response, PlanDetails plan)

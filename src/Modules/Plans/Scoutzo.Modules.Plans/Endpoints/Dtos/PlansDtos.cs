@@ -60,7 +60,7 @@ public sealed record SavePlanItemDto(
     string? Notes,
     string? PlaceId,
     string? PlaceName,
-    string? PlaceKind);
+    string? PlaceKind, string? CostBasis = null, int? Quantity = null, int? DurationMinutes = null);
 
 public sealed record PlanDetailsDto(
     PlanSummaryDto Plan,
@@ -70,7 +70,24 @@ public sealed record PlanDetailsDto(
     PlanSharingDto? Sharing = null,
     int? TotalMinutes = null,
     string? RouteUrl = null,
-    string? Version = null);
+    string? Version = null,
+    PlanValidationDto? Validation = null);
+
+public sealed record PlanIssueDto(string Code, string Key, string Message, string? Field = null, Guid? ItemId = null);
+
+public sealed record AmbiguousPlanTimeDto(Guid ItemId, string Field, string ItemTitle, DateTime Local, int EarlierOffsetMinutes, int LaterOffsetMinutes, string Chosen);
+
+public sealed record PlanValidationDto(
+    bool Ready,
+    IReadOnlyList<PlanIssueDto> Errors,
+    IReadOnlyList<PlanIssueDto> Warnings,
+    IReadOnlyList<AmbiguousPlanTimeDto> AmbiguousTimes,
+    decimal? KnownTotal,
+    int UnknownCostCount);
+
+public sealed record PlanTimeChoiceDto(Guid ItemId, string Field, string Choice);
+
+public sealed record SchedulePlanRequestDto(IReadOnlyList<string>? AcknowledgedWarnings = null, IReadOnlyList<PlanTimeChoiceDto>? TimeChoices = null);
 
 public sealed record PlanItemPreviewDto(
     Guid Id,
@@ -96,7 +113,11 @@ public sealed record PlanItemViewDto(
     string? PlaceName = null,
     string? PlaceUrl = null,
     PlanStepPlaceDto? Place = null,
-    string StepKind = "custom");
+    string StepKind = "custom",
+    string CostBasis = "group",
+    int? Quantity = null,
+    int? DurationMinutes = null,
+    decimal? GroupCost = null);
 
 public sealed record PlanSummaryDto(
     Guid Id,
@@ -128,7 +149,7 @@ public sealed record UpdatePlanItemRequestDto(
     DateTime? StartsAt,
     DateTime? EndsAt,
     decimal? EstimatedCost,
-    string? Notes);
+    string? Notes, string? CostBasis = null, int? Quantity = null, int? DurationMinutes = null);
 
 public sealed record UpdatePlanRequestDto(
     string? Title,
@@ -194,7 +215,8 @@ public sealed record SharedPlanItemDto(
     string? PlaceUrl,
     PlanStepPlaceDto? Place = null,
     string StepKind = "custom",
-    decimal? EstimatedCost = null);
+    decimal? EstimatedCost = null,
+    int? DurationMinutes = null);
 
 public sealed record PlanPlaceFactsDto(
     string? Category,
