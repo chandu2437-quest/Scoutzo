@@ -122,9 +122,9 @@ export function PlacesBrowser({
         onFilters={setFilters}
       >
         {query && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-medium whitespace-nowrap text-accent-fg">
+          <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-[13px] font-medium whitespace-nowrap text-accent-fg">
             “{query}”
-            <button type="button" onClick={clearQuery} aria-label={`Clear the search for ${query}`} className="-mr-1 rounded-full px-1 hover:bg-black/15">
+            <button type="button" onClick={clearQuery} aria-label={`Clear the search for ${query}`} className="-mr-1.5 grid size-7 place-items-center rounded-full hover:bg-black/15">
               ×
             </button>
           </span>

@@ -1,13 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { saveLocation } from "@/app/actions/location";
 import type { Market } from "@/lib/api/reference";
 import { detectLocation } from "@/lib/detect-location";
 import { languageName } from "@/lib/languages";
 import type { ViewerLocation } from "@/lib/location";
 import type { SavedLocation } from "@/lib/region-language";
+import { openLocationEvent } from "./choose-city-button";
 import { CrosshairIcon, MapPinIcon } from "./icons";
 import { useDismiss } from "./use-dismiss";
 
@@ -21,6 +22,12 @@ export function LocationPicker({ location, markets }: Props) {
   const panelId = useId();
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, close, rootRef, buttonRef);
+  // Other parts of the page (e.g. Home's "Choose your city") can open this picker.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(openLocationEvent, show);
+    return () => window.removeEventListener(openLocationEvent, show);
+  }, []);
 
   const place = location.city ?? location.countryName;
   return (
@@ -45,7 +52,7 @@ export function LocationPicker({ location, markets }: Props) {
       {open && (
         <div
           id={panelId}
-          className="absolute right-0 z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] animate-[menu-in_120ms_ease-out] rounded-xl border border-border bg-surface p-4 shadow-2xl motion-reduce:animate-none md:left-0 md:right-auto"
+          className="fixed inset-x-4 top-16 z-30 animate-[menu-in_120ms_ease-out] rounded-xl border border-border bg-surface p-4 shadow-2xl motion-reduce:animate-none md:absolute md:inset-x-auto md:top-auto md:left-0 md:mt-2 md:w-80"
         >
           <LocationForm location={location} markets={markets} onDone={close} />
         </div>

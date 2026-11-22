@@ -9,7 +9,7 @@ export type PlaceFilters = { openNow: boolean; minRating: number | null; maxPric
 export const noPlaceFilters: PlaceFilters = { openNow: false, minRating: null, maxPriceLevel: null, maxDistanceMeters: null };
 
 export const filterChip = (on: boolean) =>
-  `shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent"}`;
+  `inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent"}`;
 
 /**
  * The compact toolbar for every places page (idea pages, Restaurants, Activities): one line for where (area search,
@@ -129,7 +129,7 @@ export function PlaceToolbar({
       {/* One line, scrolling sideways: what's applied (an area), then the cuisines or kinds. */}
       <div className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] sm:-mx-6 sm:px-6">
         {area && (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-medium whitespace-nowrap text-accent-fg">
+          <span className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-[13px] font-medium whitespace-nowrap text-accent-fg">
             In {area}
             <button
               type="button"
@@ -138,7 +138,7 @@ export function PlaceToolbar({
                 onArea(null);
               }}
               aria-label={`Stop searching in ${area}`}
-              className="-mr-1 rounded-full px-1 hover:bg-black/15"
+              className="-mr-1.5 grid size-7 place-items-center rounded-full hover:bg-black/15"
             >
               ×
             </button>

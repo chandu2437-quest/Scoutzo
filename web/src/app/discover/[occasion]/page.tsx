@@ -114,7 +114,7 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
           <details className="group relative">
             <summary
               aria-label="How these ideas are picked"
-              className="grid size-6 cursor-pointer list-none place-items-center rounded-full border border-border text-xs text-muted hover:border-accent hover:text-accent [&::-webkit-details-marker]:hidden"
+              className="grid size-9 cursor-pointer list-none place-items-center rounded-full border border-border text-xs text-muted hover:border-accent hover:text-accent [&::-webkit-details-marker]:hidden"
             >
               i
             </summary>
@@ -160,7 +160,7 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
                 href={hrefWith(a.key, undefined)}
                 scroll={false}
                 aria-label={`Remove ${a.label}`}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs font-medium whitespace-nowrap text-accent-fg"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-accent px-3 text-[13px] font-medium whitespace-nowrap text-accent-fg"
               >
                 {a.label} <span aria-hidden>×</span>
               </Link>
@@ -173,7 +173,7 @@ async function Discover({ params, searchParams }: Pick<Props, "params" | "search
                 href={toggleInterest(c.code)}
                 aria-pressed={on}
                 scroll={false}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs whitespace-nowrap transition ${
+                className={`inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-[13px] whitespace-nowrap transition ${
                   on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
                 }`}
               >
@@ -256,7 +256,7 @@ function ChipGroup({
             href={href(v.code)}
             aria-pressed={on}
             scroll={false}
-            className={`rounded-full border px-3 py-1 text-xs transition ${
+            className={`inline-flex h-9 items-center rounded-full border px-3.5 text-[13px] transition ${
               on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
             }`}
           >
