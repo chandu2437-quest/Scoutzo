@@ -18,6 +18,9 @@ internal sealed class NotConfiguredPlacesClient : IPlacesClient
     public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) =>
         Task.FromResult<PlaceExtras?>(null);
 
+    public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) =>
+        Task.FromResult<PlaceCandidate?>(null);
+
     public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) =>
         Task.FromResult<string?>(null);
 }

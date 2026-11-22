@@ -33,7 +33,8 @@ public sealed record OfferDto(
     DateOnly? LeavingOn,
     LeavingKind? LeavingKind,
     string Source,
-    DateTimeOffset LastVerifiedAt);
+    DateTimeOffset LastVerifiedAt,
+    string? LogoPath = null);
 
 public sealed record ProviderDto(
     string Id,

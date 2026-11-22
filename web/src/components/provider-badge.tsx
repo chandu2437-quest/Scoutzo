@@ -1,5 +1,15 @@
-/** Provider mark. Logos arrive with real provider data (layer 3); until then, a monogram. */
-export function ProviderBadge({ id, name }: { id: string; name: string }) {
+import Image from "next/image";
+import { isTmdbPath, tmdbSrc } from "./poster";
+
+/** Provider mark: the provider's logo from the feed (TMDB image), otherwise a monogram. */
+export function ProviderBadge({ id, name, logoPath }: { id: string; name: string; logoPath?: string | null }) {
+  if (isTmdbPath(logoPath)) {
+    return (
+      <span className="relative size-9 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+        <Image src={tmdbSrc("logo", logoPath)} alt="" fill sizes="36px" className="object-cover" />
+      </span>
+    );
+  }
   let hash = 0;
   for (const c of id) hash = (hash * 31 + c.charCodeAt(0)) | 0;
   const hue = Math.abs(hash) % 360;

@@ -35,6 +35,10 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.Property(p => p.BudgetAmount).HasPrecision(12, 2);
             e.Property(p => p.Currency).HasMaxLength(3).IsFixedLength();
             e.Property(p => p.Notes).HasMaxLength(PlanRecord.MaxNotesLength);
+            e.Property(p => p.ShareToken).HasMaxLength(PlanRecord.ShareTokenLength).IsUnicode(false);
+            e.Property(p => p.Area).HasMaxLength(PlanRecord.MaxAreaLength);
+            e.Property(p => p.GuestsJson).HasMaxLength(2000);
+            e.HasIndex(p => p.ShareToken).IsUnique().HasFilter("[ShareToken] IS NOT NULL");
             e.Property(p => p.RowVersion).IsRowVersion();
             e.HasIndex(p => new { p.OwnerId, p.Status, p.StartDate });
             e.HasMany(p => p.Items).WithOne().HasForeignKey(i => i.PlanId).OnDelete(DeleteBehavior.Cascade);
@@ -56,6 +60,9 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.Property(i => i.EndsAtLocal).HasColumnType("datetime2(0)");
             e.Property(i => i.EstimatedCost).HasPrecision(12, 2);
             e.Property(i => i.Notes).HasMaxLength(PlanRecord.MaxNotesLength);
+            e.Property(i => i.PlaceId).HasMaxLength(PlanRecord.MaxPlaceIdLength).IsUnicode(false);
+            e.Property(i => i.PlaceName).HasMaxLength(PlanRecord.MaxTitleLength);
+            e.Property(i => i.PlaceKind).HasMaxLength(16).IsUnicode(false);
             // Not unique: reorders rewrite every sequence in one transaction.
             e.HasIndex(i => new { i.PlanId, i.Sequence });
             // For reminders (Sprint 4): upcoming items by instant.

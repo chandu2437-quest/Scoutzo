@@ -83,6 +83,26 @@ public class BrowsePlacesTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
         Assert.Contains("Share your location", nowhere.GetProperty("note").GetString());
     }
 
+    [Fact]
+    public async Task A_provider_failure_says_where_it_searched_so_the_page_can_retry()
+    {
+        var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddScoped<IPlacesProvider>(_ => new FailingPlaces())));
+        var failed = await Browse(Client(app), new { category = "restaurants", country = "IN", city = "Hyderabad" });
+        Assert.Empty(failed.GetProperty("places").EnumerateArray());
+        Assert.Equal("in Hyderabad", failed.GetProperty("near").GetString());
+        Assert.Contains("couldn't be loaded", failed.GetProperty("note").GetString());
+    }
+
+    private sealed class FailingPlaces : IPlacesProvider
+    {
+        public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken ct) => Task.FromResult(new PlacesProviderStatus(true, "Fake"));
+        public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken ct) => throw new HttpRequestException("provider down");
+        public Task<PlaceExtras?> GetExtrasAsync(string placeId, CancellationToken ct) => Task.FromResult<PlaceExtras?>(null);
+        public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken ct) => Task.FromResult<PlaceCandidate?>(null);
+
+        public Task<string?> GetPhotoUriAsync(string name, int maxWidth, CancellationToken ct) => Task.FromResult<string?>(null);
+    }
+
     [Theory]
     [InlineData("""{ "country": "IN", "city": "Hyderabad" }""")]
     [InlineData("""{ "category": "restaurants", "kind": "martian" }""")]

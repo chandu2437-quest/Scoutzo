@@ -24,6 +24,8 @@ internal interface ICatalogRepository
 
     Task<Guid?> FindIdByExternalIdAsync(string source, string value, CancellationToken cancellationToken);
 
+    Task<string?> GetExternalIdAsync(Guid itemId, string source, CancellationToken cancellationToken);
+
     /// <summary>Creates or updates the item the provider identifies by <paramref name="externalKey"/>.</summary>
     Task<CatalogImportResult> UpsertFromProviderAsync(ImportedCatalogItem item, string externalKey, DateTimeOffset now, CancellationToken cancellationToken);
 }

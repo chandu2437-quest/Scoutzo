@@ -150,6 +150,12 @@ internal sealed class CatalogRepository(CatalogDbContext db, ILogger<CatalogRepo
             .Select(x => (Guid?)x.ItemId)
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<string?> GetExternalIdAsync(Guid itemId, string source, CancellationToken cancellationToken) =>
+        db.ExternalIds.AsNoTracking()
+            .Where(x => x.ItemId == itemId && x.Source == source)
+            .Select(x => x.Value)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<IReadOnlyList<CatalogItemSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         CatalogProjections.ToSummariesAsync(db.Items.AsNoTracking().Where(i => ids.Contains(i.Id)), cancellationToken);
 

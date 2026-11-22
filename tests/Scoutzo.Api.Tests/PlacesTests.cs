@@ -464,6 +464,8 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
                 ? new PlaceExtras("A busy chaat corner.", null, null, [new PlaceFeatureGroup("Service", ["Takeaway"])], [], null, null, null, null)
                 : null);
 
+        public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) => Task.FromResult<PlaceCandidate?>(null);
+
         public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) =>
             Task.FromResult<string?>(photoName == "places/1/photos/a" ? $"https://photos.example/a?w={maxWidth}" : null);
 

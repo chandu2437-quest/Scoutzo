@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SectionTag } from "@/components/section-tag";
+import { ShowMoreList } from "@/components/show-more-list";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CountryPicker } from "@/components/country-picker";
@@ -20,8 +21,9 @@ type When = keyof typeof windows;
 
 /** Cinema releases or digital (OTT) releases: one channel per page, never mixed. */
 const channels = {
-  theatrical: { now: "Now in theatres", upcoming: "Coming soon to theatres", noun: "Cinema", empty: "cinema releases" },
-  ott: { now: "New on OTT", upcoming: "Coming soon to OTT", noun: "Digital (OTT)", empty: "OTT releases" },
+  // "Recent cinema releases", not "Now playing": we know release dates, not current showtimes.
+  theatrical: { now: "Recent cinema releases", upcoming: "Coming to cinemas", noun: "Cinema", empty: "cinema releases" },
+  ott: { now: "New on streaming", upcoming: "Coming to streaming", noun: "Digital (streaming)", empty: "streaming releases" },
 };
 type Channel = keyof typeof channels;
 
@@ -68,9 +70,16 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
     pageSize: 100,
   });
 
-  // The viewer's language first, each group keeping the calendar order.
+  // Grouped by week (in calendar order); within a week the viewer's language comes first.
   const native = location.language;
-  const items = [...data.items.filter((e) => e.originalLanguage === native), ...data.items.filter((e) => e.originalLanguage !== native)];
+  const items = data.items;
+  const weeks = groupByWeek(items, isoDate(0)).map((w) => ({
+    ...w,
+    entries: [...w.entries.filter((e) => e.originalLanguage === native), ...w.entries.filter((e) => e.originalLanguage !== native)],
+  }));
+  // About 24 titles first (whole weeks), the rest behind "Show more".
+  let shownWeeks = 0;
+  for (let count = 0; shownWeeks < weeks.length && count < 24; shownWeeks++) count += weeks[shownWeeks].entries.length;
   const href = (next: { country?: string; when?: When; language?: string | null; channel?: Channel }) => {
     const q = new URLSearchParams({ country: next.country ?? market.country, when: next.when ?? when });
     if ((next.channel ?? channel) === "ott") q.set("channel", "ott");
@@ -90,7 +99,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
             </h1>
             {/* One tag instead of a paragraph; the details are its tooltip. */}
             <SectionTag
-              hint={`${labels.noun} release dates from TMDB for ${market.name}.${channel === "ott" ? " Which service a title is on is shown on the title's page." : ""}`}
+              hint={`${labels.noun} release dates from TMDB for ${market.name}.${channel === "ott" ? " Which service a title is on is shown on the title's page." : " A release date doesn't mean it's still showing; check the cinema."}`}
             >
               {when === "upcoming" ? "Dates may change" : `Last ${-window.fromDays} days`}
             </SectionTag>
@@ -110,7 +119,7 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
                 aria-current={c === channel ? "page" : undefined}
                 className={`inline-flex h-9 items-center whitespace-nowrap rounded-full px-3 text-sm ${c === channel ? "bg-surface-2 font-medium text-fg" : "text-muted hover:text-fg"}`}
               >
-                {c === "ott" ? "OTT" : "Theatres"}
+                {c === "ott" ? "Streaming" : "Theatres"}
               </Link>
             ))}
           </nav>
@@ -152,16 +161,61 @@ async function Releases({ searchParams }: Pick<PageProps<"/releases">, "searchPa
           No {labels.empty} known for {market.name} in this period.
         </p>
       ) : (
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
-          {items.map((entry) => (
-            <li key={`${entry.itemId}-${entry.channel}`}>
-              <ItemCard item={toSummary(entry)} badge={when === "upcoming" ? `${channel === "ott" ? "From" : "Opens"} ${formatShortDate(entry.releaseDate)}` : formatShortDate(entry.releaseDate)} />
+        <ShowMoreList initial={shownWeeks} className="flex flex-col gap-5 sm:gap-6">
+          {weeks.map((week) => (
+            <li key={week.start}>
+              <section aria-labelledby={`week-${week.start}`} className="space-y-2">
+                <h2 id={`week-${week.start}`} className="flex items-baseline gap-2 text-base font-semibold tracking-tight">
+                  {week.label}
+                  <span className="text-sm font-normal text-muted">{week.entries.length}</span>
+                </h2>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-4 lg:grid-cols-6">
+                  {week.entries.map((entry) => (
+                    <li key={`${entry.itemId}-${entry.channel}`}>
+                      <ItemCard
+                        item={toSummary(entry)}
+                        badge={when === "upcoming" ? `${channel === "ott" ? "From" : "Opens"} ${formatShortDate(entry.releaseDate)}` : formatShortDate(entry.releaseDate)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
             </li>
           ))}
-        </ul>
+        </ShowMoreList>
       )}
     </>
   );
+}
+
+/** Monday (yyyy-mm-dd) of the week an ISO date falls in. */
+function weekStart(date: string): string {
+  const d = new Date(`${date.slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+
+/** Entries grouped into Monday–Sunday weeks, keeping their order; labelled "This week", "Last week", "Next week" or a range. */
+function groupByWeek(entries: ReleaseCalendarEntry[], today: string) {
+  const thisWeek = weekStart(today);
+  const shift = (start: string, days: number) => {
+    const d = new Date(`${start}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const groups: { start: string; label: string; entries: ReleaseCalendarEntry[] }[] = [];
+  for (const entry of entries) {
+    const start = weekStart(entry.releaseDate);
+    let group = groups.find((g) => g.start === start);
+    if (!group) {
+      const label =
+        start === thisWeek ? "This week" : start === shift(thisWeek, -7) ? "Last week" : start === shift(thisWeek, 7) ? "Next week" : `${formatShortDate(start)} – ${formatShortDate(shift(start, 6))}`;
+      group = { start, label, entries: [] };
+      groups.push(group);
+    }
+    group.entries.push(entry);
+  }
+  return groups;
 }
 
 function toSummary(entry: ReleaseCalendarEntry) {

@@ -22,6 +22,9 @@ internal interface IPlansRepository
     /// <returns>False when someone else saved the plan meanwhile (nothing is written).</returns>
     Task<bool> SaveAsync(PlanRecord plan, CancellationToken cancellationToken);
 
+    /// <returns>The plan shared under <paramref name="token"/>, or null (no owner check: the token is the permission).</returns>
+    Task<PlanRecord?> GetSharedAsync(string token, CancellationToken cancellationToken);
+
     /// <returns>False when it doesn't exist or belongs to someone else.</returns>
     Task<bool> DeleteAsync(Guid ownerId, Guid id, CancellationToken cancellationToken);
 }

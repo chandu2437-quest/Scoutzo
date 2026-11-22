@@ -118,6 +118,12 @@ public interface IPlacesProvider
     /// </summary>
     Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// The basic, live facts for one place by id (name, type, rating, price, location, open now): the same fields as a search
+    /// result, for places we keep only the id of. Null when unknown.
+    /// </summary>
+    Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken);
+
     /// <summary>A short-lived image URL for a photo returned by <see cref="SearchAsync"/>; null when unknown or unavailable.</summary>
     Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken);
 }

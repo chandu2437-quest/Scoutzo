@@ -52,6 +52,7 @@ public sealed class IngestionModule : IModule
 
         // Managers (the places contract is answered by the manager)
         services.AddScoped<IPlacesProvider, PlacesManager>();
+        services.AddScoped<IWatchProviderFeed, WatchProvidersManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

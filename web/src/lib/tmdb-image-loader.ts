@@ -16,6 +16,8 @@ const base = "https://image.tmdb.org/t/p";
 const widths = {
   poster: [92, 154, 185, 342, 500, 780],
   backdrop: [300, 780, 1280],
+  logo: [45, 92, 154, 185],
+  profile: [45, 185, 632],
 } as const;
 
 export type TmdbImageKind = keyof typeof widths;
@@ -36,7 +38,7 @@ export default function tmdbImageLoader({ src, width, quality }: { src: string; 
     return url.toString();
   }
 
-  const match = /^\/tmdb\/(poster|backdrop)(\/.+)$/.exec(src);
+  const match = /^\/tmdb\/(poster|backdrop|logo|profile)(\/.+)$/.exec(src);
   if (!match) return src;
 
   const kind = match[1] as TmdbImageKind;

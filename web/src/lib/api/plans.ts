@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { Schemas } from "./client";
+import { apiGet, type Schemas } from "./client";
 import { getCurrentUser, sessionFetch } from "./session";
 
 export type PlanSummary = Schemas["PlanSummary"];
@@ -19,4 +19,12 @@ export async function listPlans(view: PlanView = "all"): Promise<PlanSummary[]> 
 export async function getPlan(id: string): Promise<PlanDetails | null> {
   const result = await sessionFetch<PlanDetails>(`/api/plans/${encodeURIComponent(id)}`);
   return result.ok ? result.data : null;
+}
+
+export type SharedPlan = Schemas["SharedPlan"];
+
+/** A plan shared by link (read-only, no personal details). Not cached: the owner can turn the link off any time. */
+export async function getSharedPlan(token: string): Promise<SharedPlan | null> {
+  if (!/^[A-Za-z0-9_-]{22}$/.test(token)) return null;
+  return apiGet<SharedPlan>(`/api/shared/plans/${token}`);
 }

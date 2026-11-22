@@ -49,6 +49,32 @@ internal static class PlansEndpoints
             .WithName("Plans_RemoveItem")
             .WithSummary("Removes an item from a plan.");
 
+        group.MapPut("/{id:guid}/items/{itemId:guid}/place", SetItemPlace)
+            .WithName("Plans_SetItemPlace")
+            .WithSummary("Sets where a step happens (a place id and/or its name). The step keeps its title and time.");
+
+        group.MapDelete("/{id:guid}/items/{itemId:guid}/place", ClearItemPlace)
+            .WithName("Plans_ClearItemPlace")
+            .WithSummary("Removes a step's place.");
+
+        group.MapPost("/{id:guid}/items/{itemId:guid}/use-as-place", UseAsPlace)
+            .WithName("Plans_UseAsPlace")
+            .WithSummary("Moves one of your own steps onto another step as its place, then removes it.");
+
+        group.MapPost("/{id:guid}/share", Share)
+            .WithName("Plans_Share")
+            .WithSummary("Creates (or returns) a read-only share link token for the plan.");
+
+        group.MapDelete("/{id:guid}/share", Unshare)
+            .WithName("Plans_Unshare")
+            .WithSummary("Turns the plan's share link off; old links stop working.");
+
+        // Anyone with the link (no sign-in): the unguessable token is the permission. Read-only, no personal details.
+        endpoints.MapGet("/api/shared/plans/{token}", GetShared)
+            .WithTags("Plans")
+            .WithName("Plans_GetShared")
+            .WithSummary("A shared plan, read-only: title, dates and steps with places. No notes, costs, budget or owner.");
+
         group.MapPost("/{id:guid}/items/reorder", Reorder)
             .WithName("Plans_ReorderItems")
             .WithSummary("Puts the plan's items in a new order (all items, each once), in one transaction.");
@@ -106,6 +132,28 @@ internal static class PlansEndpoints
     private static async Task<Results<Ok<PlanItemViewDto>, NotFound, ValidationProblem, ProblemHttpResult>> UpdateItem(
         Guid id, Guid itemId, UpdatePlanItemRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
         Map(await plans.UpdateItemAsync(user.RequiredUserId, id, itemId, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<Ok<PlanItemViewDto>, NotFound, ValidationProblem, ProblemHttpResult>> SetItemPlace(
+        Guid id, Guid itemId, SetPlanItemPlaceRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.SetItemPlaceAsync(user.RequiredUserId, id, itemId, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<Ok<PlanItemViewDto>, NotFound, ValidationProblem, ProblemHttpResult>> ClearItemPlace(
+        Guid id, Guid itemId, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.ClearItemPlaceAsync(user.RequiredUserId, id, itemId, ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<Ok<PlanDetailsDto>, NotFound, ValidationProblem, ProblemHttpResult>> UseAsPlace(
+        Guid id, Guid itemId, UseAsPlaceRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.UseAsPlaceAsync(user.RequiredUserId, id, itemId, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<Ok<PlanShareLinkDto>, NotFound, ValidationProblem, ProblemHttpResult>> Share(
+        Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        Map(await plans.ShareAsync(user.RequiredUserId, id, ct), v => TypedResults.Ok(v.ToDto()));
+
+    private static async Task<Results<NoContent, NotFound>> Unshare(Guid id, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
+        await plans.UnshareAsync(user.RequiredUserId, id, ct) == Outcome.Ok ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    private static async Task<Results<Ok<SharedPlanDto>, NotFound>> GetShared(string token, PlansManager plans, CancellationToken ct) =>
+        await plans.GetSharedAsync(token, ct) is { } shared ? TypedResults.Ok(shared.ToDto()) : TypedResults.NotFound();
 
     private static async Task<Results<NoContent, NotFound>> RemoveItem(
         Guid id, Guid itemId, ICurrentUser user, PlansManager plans, CancellationToken ct) =>

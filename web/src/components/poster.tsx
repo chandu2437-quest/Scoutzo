@@ -42,7 +42,7 @@ export function Poster({ id, title, path, sizes = "(min-width: 1024px) 16vw, (mi
 export function Backdrop({ path }: { path: string | null }) {
   if (!isTmdbPath(path)) return null;
   return (
-    <div className="relative -mt-2 h-48 overflow-hidden rounded-xl sm:h-72 lg:h-96">
+    <div className="relative -mt-2 h-36 overflow-hidden rounded-xl sm:h-52 lg:h-64">
       <Image src={tmdbSrc("backdrop", path)} alt="" fill sizes="(min-width: 1280px) 1280px, 100vw" priority className="object-cover" />
       <div aria-hidden className="absolute inset-0 bg-linear-to-t from-bg via-bg/30 to-transparent" />
     </div>

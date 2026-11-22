@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LoadError } from "./load-error";
 import { SectionTag } from "./section-tag";
 import { useEffect, useRef, useState } from "react";
 import { findHomePlaces, type HomePlacesResponse } from "@/app/actions/places";
@@ -28,6 +29,7 @@ function HomePlacesRow({ kind, fallbackTitle, seeAll, country }: { kind: Kind; f
   const ref = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(false);
   const [answer, setAnswer] = useState<HomePlacesResponse | null | "loading">("loading");
+  const [attempt, setAttempt] = useState(0);
 
   // Wait until the row is close to the viewport.
   useEffect(() => {
@@ -51,19 +53,20 @@ function HomePlacesRow({ kind, fallbackTitle, seeAll, country }: { kind: Kind; f
     let cancelled = false;
     (async () => {
       const position = await allowedPosition();
-      const key = JSON.stringify(["home-places", kind, position]);
+      const key = JSON.stringify(["home-places", kind, position, attempt]);
       const result = await cached(key, () => findHomePlaces({ kind, latitude: position?.latitude ?? null, longitude: position?.longitude ?? null }));
       if (!cancelled) setAnswer(result);
     })();
     return () => {
       cancelled = true;
     };
-  }, [visible, kind]);
+  }, [visible, kind, attempt]);
 
-  // No provider configured (or the request failed): the row isn't worth showing.
-  if (answer !== "loading" && (answer === null || (!answer.available && !answer.provider))) return <section ref={ref} hidden />;
+  // No provider configured: the row isn't worth showing. (A failed request shows Retry below instead.)
+  if (answer !== "loading" && answer !== null && !answer.available && !answer.provider) return <section ref={ref} hidden />;
 
-  const result = answer === "loading" ? null : answer;
+  const failed = answer === null;
+  const result = answer === "loading" || answer === null ? null : answer;
   // The featured spot goes to the first place with a photo, so the big tile is never an empty grey box.
   const places = result?.places ?? [];
   const featured = places.find((p) => p.place.photo) ?? places[0];
@@ -83,7 +86,15 @@ function HomePlacesRow({ kind, fallbackTitle, seeAll, country }: { kind: Kind; f
         </Link>
       </div>
 
-      {result === null ? (
+      {failed ? (
+        <LoadError
+          message="Places couldn't be loaded right now."
+          onRetry={() => {
+            setAnswer("loading");
+            setAttempt((a) => a + 1);
+          }}
+        />
+      ) : result === null ? (
         <div aria-label="Loading places" className="space-y-2">
           <div className="aspect-[16/9] animate-pulse max-h-72 rounded-xl bg-surface-2 xl:aspect-[2/1]" />
           {[0, 1, 2].map((i) => (
@@ -91,7 +102,13 @@ function HomePlacesRow({ kind, fallbackTitle, seeAll, country }: { kind: Kind; f
           ))}
         </div>
       ) : !featured ? (
-        <p className="rounded-xl bg-surface-2 p-4 text-sm text-muted">{result.note ?? "Nothing to show right now."}</p>
+        <LoadError
+          message={result.note ?? "Nothing to show right now."}
+          onRetry={result.near === null ? undefined : () => {
+            setAnswer("loading");
+            setAttempt((a) => a + 1);
+          }}
+        />
       ) : (
         <>
           <PlaceCard item={featured} country={country} variant="featured" />

@@ -196,6 +196,33 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
         return place is null ? null : GooglePlacesMapper.ToExtras(place);
     }
 
+    /// <summary>
+    /// Place Details (New) for one place with the search fields only (same billing tier as a search result): what a plan shows
+    /// for a place it keeps only the id of. Not stored by us (Google's terms).
+    /// </summary>
+    public async Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken)
+    {
+        if (!IsConfigured || !PlaceId.IsMatch(externalId))
+        {
+            return null;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"./places/{externalId}?languageCode=en", UriKind.Relative));
+        request.Headers.Add("X-Goog-Api-Key", options.Value.ApiKey!.Trim());
+        request.Headers.Add("X-Goog-FieldMask", DetailsFieldMask);
+        using var response = await http.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        var place = await response.Content.ReadFromJsonAsync<GooglePlace>(Json, cancellationToken);
+        return place is null ? null : GooglePlacesMapper.ToCandidate(place, time.GetUtcNow());
+    }
+
+    /// <summary>The search field mask without the "places." prefix (Place Details names fields directly).</summary>
+    internal static readonly string DetailsFieldMask = SearchFieldMask.Replace("places.", "", StringComparison.Ordinal);
+
     /// <summary>Place Photos (New) with skipHttpRedirect: returns Google's short-lived image URL, so the key never reaches browsers.</summary>
     public async Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken)
     {

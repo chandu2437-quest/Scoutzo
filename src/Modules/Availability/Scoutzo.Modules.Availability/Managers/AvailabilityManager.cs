@@ -1,23 +1,143 @@
+using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.Modules.Availability.BusinessObjects;
+using Scoutzo.Modules.Availability.Contracts;
 using Scoutzo.Modules.Availability.Repositories;
+using Scoutzo.Modules.Catalog.Contracts;
+using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.SharedKernel;
+using Microsoft.Extensions.Logging;
 
 namespace Scoutzo.Modules.Availability.Managers;
 
 /// <summary>
-/// Where a title can be watched in a country, the providers there, and what's arriving or leaving. Availability is never
-/// inferred: it comes only from the repository's data source, with its source and verification time.
+/// Where a title can be watched in a country, from a licensed feed (TMDB's watch providers, powered by JustWatch). Never
+/// inferred. With a database, each title is re-checked at most once a day and its history kept: when an offer was first
+/// observed (offers already there at our first check have no known start), last verified, and removed.
 /// </summary>
-internal sealed class AvailabilityManager(IAvailabilityRepository availability)
+internal sealed class AvailabilityManager(
+    IAvailabilityRepository store,
+    IWatchProviderFeed feed,
+    ICatalogQueries catalog,
+    IMarkets markets,
+    TimeProvider time,
+    ILogger<AvailabilityManager> logger)
 {
-    /// <returns>The title's offers in <paramref name="country"/> (possibly none), or null for an unknown title.</returns>
-    public Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken) =>
-        availability.GetItemAvailabilityAsync(itemId, country, cancellationToken);
+    /// <summary>How long a check stays fresh before the feed is asked again.</summary>
+    public static readonly TimeSpan RefreshAfter = TimeSpan.FromHours(24);
+
+    private const string Source = "tmdb-justwatch";
+
+    /// <returns>
+    /// The title's offers in <paramref name="country"/> (possibly none), or null when the title is unknown or no availability
+    /// source covers it yet (the UI says "not connected" rather than guessing).
+    /// </returns>
+    public async Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken)
+    {
+        if ((await catalog.GetSummariesAsync([itemId], cancellationToken)).Count == 0)
+        {
+            return null;
+        }
+
+        if (!store.IsPersistent)
+        {
+            // No database: show the feed live (no history, so no "since" dates).
+            var live = await FetchAsync(itemId, cancellationToken);
+            return live is null
+                ? null
+                : new ItemAvailability(itemId, country, [.. live.Where(o => o.Country == country).OrderBy(o => o.DisplayPriority)
+                    .Select(o => ToOffer(new OfferRecord(itemId, o.Country, o.ProviderId, o.ProviderName, o.LogoPath, o.AccessType, o.Link,
+                        o.DisplayPriority, Source, true, time.GetUtcNow(), time.GetUtcNow())))]);
+        }
+
+        var lastCheck = await store.GetLastCheckAsync(itemId, Source, cancellationToken);
+        var now = time.GetUtcNow();
+        if (lastCheck is null || now - lastCheck.Value > RefreshAfter)
+        {
+            if (await FetchAsync(itemId, cancellationToken) is { } current)
+            {
+                await store.SaveCheckAsync(itemId, Source, current, now, cancellationToken);
+                lastCheck = now;
+            }
+        }
+
+        if (lastCheck is null)
+        {
+            return null;
+        }
+
+        var offers = await store.GetCurrentAsync(itemId, country, cancellationToken);
+        return new ItemAvailability(itemId, country, [.. offers.Select(ToOffer)]);
+    }
 
     public Task<IReadOnlyList<ProviderItem>> GetProvidersAsync(string country, CancellationToken cancellationToken) =>
-        availability.GetProvidersAsync(country, cancellationToken);
+        store.GetProvidersAsync(country, cancellationToken);
 
-    /// <summary>Additions and departures, newest effective date first.</summary>
-    public Task<PagedResult<AvailabilityChange>> GetChangesAsync(AvailabilityChangeQuery query, CancellationToken cancellationToken) =>
-        availability.GetChangesAsync(query, cancellationToken);
+    /// <summary>
+    /// Titles that arrived on a service (first observed after we started tracking them), newest first. Departures are not
+    /// announced by the feed, so "leaving" is always empty rather than guessed.
+    /// </summary>
+    public async Task<PagedResult<AvailabilityChange>> GetChangesAsync(AvailabilityChangeQuery query, CancellationToken cancellationToken)
+    {
+        if (query.Type == AvailabilityChangeType.Leaving)
+        {
+            return new PagedResult<AvailabilityChange>([], query.Page, query.PageSize, 0);
+        }
+
+        var since = query.Since is { } s ? new DateTimeOffset(s.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) : time.GetUtcNow().AddDays(-30);
+        var added = await store.GetAddedAsync(query.Country, since, query.Page, query.PageSize, cancellationToken);
+        var titles = (await catalog.GetSummariesAsync([.. added.Items.Select(o => o.ItemId).Distinct()], cancellationToken)).ToDictionary(t => t.Id, t => t.Title);
+        return new PagedResult<AvailabilityChange>(
+            [.. added.Items.Where(o => titles.ContainsKey(o.ItemId)).Select(o => new AvailabilityChange(
+                o.ItemId, titles[o.ItemId], o.ProviderId, o.ProviderName, AvailabilityChangeType.Added,
+                DateOnly.FromDateTime(o.FirstObservedAt.UtcDateTime), ChangeDateKind.FirstObserved, o.FirstObservedAt))],
+            added.Page, added.PageSize, added.TotalCount);
+    }
+
+    /// <summary>The feed's offers for our markets, or null when the feed isn't configured, doesn't know the title, or fails.</summary>
+    private async Task<IReadOnlyList<FeedOffer>?> FetchAsync(Guid itemId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await catalog.GetExternalIdAsync(itemId, "tmdb", cancellationToken) is not { } tmdbId
+                || await feed.GetAsync(tmdbId, cancellationToken) is not { } listing)
+            {
+                return null;
+            }
+
+            return [.. listing.Countries
+                .Where(c => markets.Find(c.Country) is not null)
+                .SelectMany(c => c.Offers.Select(o => new FeedOffer(c.Country, o.ProviderId, o.ProviderName, o.LogoPath, ToAccessType(o.Kind), c.Link, o.DisplayPriority)))];
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            // A feed outage keeps what we last stored; it never wipes availability.
+            logger.LogWarning(ex, "Watch-provider feed failed for an item.");
+            return null;
+        }
+    }
+
+    private static AccessType ToAccessType(WatchOfferKind kind) => kind switch
+    {
+        WatchOfferKind.Subscription => AccessType.Subscription,
+        WatchOfferKind.Free => AccessType.Free,
+        WatchOfferKind.Ads => AccessType.Ads,
+        WatchOfferKind.Rent => AccessType.Rent,
+        _ => AccessType.Buy,
+    };
+
+    private static Offer ToOffer(OfferRecord o) => new(
+        o.ProviderId,
+        o.ProviderName,
+        o.AccessType,
+        Price: null,
+        Currency: null,
+        Quality: null,
+        DeepLink: o.Link ?? "https://www.themoviedb.org/",
+        AvailableFrom: o.SeenAtFirstCheck ? null : DateOnly.FromDateTime(o.FirstObservedAt.UtcDateTime),
+        AvailableFromKind: AvailableFromKind.FirstObserved,
+        LeavingOn: null,
+        LeavingKind: null,
+        Source: o.Source,
+        LastVerifiedAt: o.LastVerifiedAt,
+        LogoPath: o.LogoPath);
 }

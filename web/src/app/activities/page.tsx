@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PlacesBrowser } from "@/components/places-browser";
 import { getPlaceKinds } from "@/lib/api/discovery";
-import { getCurrentUser } from "@/lib/api/session";
 import { getViewerLocation } from "@/lib/location";
 
 export const metadata: Metadata = { title: "Activities" };
@@ -10,7 +9,6 @@ export const metadata: Metadata = { title: "Activities" };
 export default function ActivitiesPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   return (
     <div className="space-y-3">
-      <h1 className="text-2xl font-semibold tracking-tight">Activities</h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-xl bg-surface" />}>
         <Browser searchParams={searchParams} />
       </Suspense>
@@ -21,7 +19,7 @@ export default function ActivitiesPage({ searchParams }: { searchParams: Promise
 async function Browser({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
   const { q } = await searchParams;
   const query = (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 60) || null;
-  const [location, kinds, user] = await Promise.all([getViewerLocation(), getPlaceKinds(), getCurrentUser()]);
+  const [location, kinds] = await Promise.all([getViewerLocation(), getPlaceKinds()]);
   return (
     <PlacesBrowser
       key={query ?? ""}
@@ -29,7 +27,6 @@ async function Browser({ searchParams }: { searchParams: Promise<{ q?: string | 
       category="activities"
       country={location.country}
       kinds={kinds.activities}
-      signedIn={user !== null}
     />
   );
 }

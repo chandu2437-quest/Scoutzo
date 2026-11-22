@@ -143,7 +143,9 @@ internal sealed class NearbyPlacesManager(
         // Any provider failure (outage, quota, bad key) degrades to a message; the idea page must not break.
         {
             logger.LogWarning(ex, "Places provider {Provider} failed for an idea search.", provider.ProviderName);
-            return new NearbyPlacesResponse(true, provider.ProviderName, search, null, [], "Places couldn't be loaded right now. Please try again shortly.");
+            // Say where we searched, so the page can offer Retry (a missing "near" means "no location yet").
+            return new NearbyPlacesResponse(true, provider.ProviderName, search, searchNearViewer ? "your location" : where, [],
+                "Places couldn't be loaded right now. Please try again shortly.");
         }
 
         var results = found

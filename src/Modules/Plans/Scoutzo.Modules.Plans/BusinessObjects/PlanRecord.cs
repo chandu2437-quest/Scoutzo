@@ -12,6 +12,11 @@ internal sealed class PlanRecord
 {
     public const int MaxTitleLength = 120;
     public const int MaxNotesLength = 1000;
+    public const int MaxPlaceIdLength = 300;
+    public const int ShareTokenLength = 22;
+    public const int MaxAreaLength = 100;
+    public const int MaxGuests = 20;
+    public const int MaxGuestNameLength = 50;
 
     private readonly List<PlanItemRecord> _items;
 
@@ -78,6 +83,19 @@ internal sealed class PlanRecord
     public string? Currency { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>The event's local start and end time.</summary>
+    public TimeOnly? StartTime { get; set; }
+
+    public TimeOnly? EndTime { get; set; }
+
+    public string? Area { get; set; }
+
+    /// <summary>Who's coming (names only).</summary>
+    public List<string> Guests { get; set; } = [];
+
+    /// <summary>Secret for the read-only share link; null when not shared.</summary>
+    public string? ShareToken { get; set; }
 
     public DateTimeOffset CreatedAt { get; }
 
@@ -146,6 +164,22 @@ internal sealed class PlanItemRecord(Guid id, int sequence, PlanItemType itemTyp
     public decimal? EstimatedCost { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>The place provider's id for where this step happens (null without one, or for a place picked by name only).</summary>
+    public string? PlaceId { get; private set; }
+
+    /// <summary>The place's name, as the user's label.</summary>
+    public string? PlaceName { get; private set; }
+
+    /// <summary>Our label for the place: restaurant | activity | getaway (null when not known).</summary>
+    public string? PlaceKind { get; private set; }
+
+    public void SetPlace(string? placeId, string? placeName, string? placeKind = null)
+    {
+        PlaceId = placeId;
+        PlaceName = placeName;
+        PlaceKind = placeName is null ? null : placeKind;
+    }
 
     public void Schedule(DateTime? startsLocal, DateTimeOffset? startsUtc, DateTime? endsLocal, DateTimeOffset? endsUtc)
     {

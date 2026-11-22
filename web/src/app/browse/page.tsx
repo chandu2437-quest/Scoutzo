@@ -37,7 +37,7 @@ async function BrowseContent({ searchParams }: Pick<PageProps<"/browse">, "searc
     getVocabularyTerms("genre"),
   ]);
 
-  const { title, chips, hasFilters } = describeFilters(filters, genres, kinds);
+  const { title, chips } = describeFilters(filters, genres, kinds);
   const href = browseHref(filters);
 
   return (
@@ -74,8 +74,19 @@ async function BrowseContent({ searchParams }: Pick<PageProps<"/browse">, "searc
         )}
       </header>
 
-      {/* Arriving from a category: results first, the full filter form folded away. Plain /browse: form open. */}
-      <details key={href} open={!hasFilters} className="group rounded-xl border border-border bg-surface/50">
+      {/* One search bar always visible; the full filter form (kind, language, genre, years, rating, sort) folds away. */}
+      <Form action="/browse" role="search" className="flex items-center gap-2">
+        {filters.releasedFrom && <input type="hidden" name="releasedFrom" value={filters.releasedFrom} />}
+        {filters.releasedTo && <input type="hidden" name="releasedTo" value={filters.releasedTo} />}
+        {filters.genre && <input type="hidden" name="genre" value={filters.genre} />}
+        {filters.language && <input type="hidden" name="language" value={filters.language} />}
+        {filters.kind && <input type="hidden" name="kind" value={filters.kind} />}
+        <input key={href} name="q" type="search" defaultValue={filters.q} placeholder="Search titles…" aria-label="Search titles" className={`${fieldClass} min-w-0 flex-1`} />
+        <button type="submit" className="h-10 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg hover:opacity-90">
+          Search
+        </button>
+      </Form>
+      <details key={href} className="group rounded-xl border border-border bg-surface/50">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium text-muted hover:text-fg [&::-webkit-details-marker]:hidden">
           <span aria-hidden className="transition-transform group-open:rotate-90">›</span>
           Filters &amp; sort

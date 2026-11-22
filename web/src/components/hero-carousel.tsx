@@ -54,7 +54,7 @@ export function HeroCarousel({ slides, label, intervalMs = 7000 }: { slides: Her
     <section
       aria-roledescription="carousel"
       aria-label={label}
-      className="group/hero relative isolate h-[26rem] overflow-hidden rounded-2xl border border-border bg-surface sm:h-[30rem]"
+      className="group/hero relative isolate h-64 overflow-hidden rounded-2xl border border-border bg-surface sm:h-80"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -141,7 +141,7 @@ function Slide({ slide, active, position, count, priority }: { slide: HeroSlide;
         }`}
       >
         <span className="w-fit rounded-md bg-accent px-2 py-0.5 text-xs font-bold tracking-wider text-accent-fg">NEW</span>
-        <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">
+        <h2 className="text-balance text-2xl font-semibold tracking-tight sm:text-4xl">
           {/* The link's ::after covers the whole slide, so the entire tile opens the title. */}
           <Link href={`/title/${slide.id}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
             {slide.title}
@@ -164,7 +164,7 @@ function Slide({ slide, active, position, count, priority }: { slide: HeroSlide;
             </>
           )}
         </p>
-        {slide.overview && <p className="line-clamp-3 max-w-xl text-sm text-fg/85 sm:text-base">{slide.overview}</p>}
+        {slide.overview && <p className="line-clamp-2 max-w-xl text-sm text-fg/85 sm:text-base">{slide.overview}</p>}
       </div>
     </div>
   );

@@ -35,6 +35,44 @@ public class TmdbMapperTests
     }
 
     [Fact]
+    public void Keeps_top_billed_cast_key_crew_money_and_age_ratings()
+    {
+        var movie = Parse<TmdbMovie>("""
+            {
+              "id": 579974, "title": "RRR", "vote_average": 7.8, "vote_count": 1500, "popularity": 60.5, "budget": 72000000, "revenue": 0,
+              "credits": {
+                "cast": [
+                  { "id": 2, "name": "Ram Charan", "character": "Raju", "profile_path": "/rc.jpg", "order": 1 },
+                  { "id": 1, "name": "N.T. Rama Rao Jr.", "character": "Bheem", "profile_path": null, "order": 0 }
+                ],
+                "crew": [
+                  { "id": 10, "name": "S. S. Rajamouli", "job": "Director", "department": "Directing" },
+                  { "id": 10, "name": "S. S. Rajamouli", "job": "Screenplay", "department": "Writing" },
+                  { "id": 11, "name": "Someone", "job": "Grip", "department": "Crew" }
+                ]
+              },
+              "release_dates": { "results": [
+                { "iso_3166_1": "IN", "release_dates": [ { "type": 3, "release_date": "2022-03-25T00:00:00.000Z", "certification": "UA" } ] },
+                { "iso_3166_1": "US", "release_dates": [ { "type": 1, "release_date": "2022-03-20T00:00:00.000Z", "certification": "R" },
+                                                           { "type": 3, "release_date": "2022-03-24T00:00:00.000Z", "certification": "" } ] }
+              ] }
+            }
+            """);
+
+        var attributes = TmdbMapper.ToImport(movie).Attributes!;
+
+        var cast = attributes["cast"]!.AsArray();
+        Assert.Equal(["N.T. Rama Rao Jr.", "Ram Charan"], cast.Select(c => c!["name"]!.GetValue<string>())); // billing order
+        Assert.Equal("Raju", cast[1]!["character"]!.GetValue<string>());
+        var crew = Assert.Single(attributes["crew"]!.AsArray());
+        Assert.Equal("Director, Screenplay", crew!["job"]!.GetValue<string>());
+        Assert.Equal(72000000, attributes["budget"]!.GetValue<long>());
+        Assert.False(attributes.ContainsKey("revenue")); // zero means unknown, not zero
+        Assert.Equal("UA", attributes["ratings"]!["IN"]!.GetValue<string>());
+        Assert.False(attributes["ratings"]!.AsObject().ContainsKey("US")); // only theatrical ratings, never a premiere's
+    }
+
+    [Fact]
     public void Maps_a_TMDB_series_and_splits_combined_genres()
     {
         var tv = Parse<TmdbTv>("""

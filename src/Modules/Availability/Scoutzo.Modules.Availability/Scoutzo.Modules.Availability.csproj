@@ -2,5 +2,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Scoutzo.Modules.Availability.Contracts\Scoutzo.Modules.Availability.Contracts.csproj" />
+    <!-- The title's TMDB id comes from the Catalog, and the watch-provider feed from Ingestion: public contracts only. -->
+    <ProjectReference Include="..\..\Catalog\Scoutzo.Modules.Catalog.Contracts\Scoutzo.Modules.Catalog.Contracts.csproj" />
+    <ProjectReference Include="..\..\Ingestion\Scoutzo.Modules.Ingestion.Contracts\Scoutzo.Modules.Ingestion.Contracts.csproj" />
   </ItemGroup>
 </Project>

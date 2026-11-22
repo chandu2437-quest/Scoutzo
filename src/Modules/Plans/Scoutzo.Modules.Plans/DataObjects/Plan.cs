@@ -43,6 +43,20 @@ internal sealed class Plan
 
     public string? Notes { get; set; }
 
+    /// <summary>The event's local start and end time (on <see cref="StartDate"/>), when set.</summary>
+    public TimeOnly? StartTime { get; set; }
+
+    public TimeOnly? EndTime { get; set; }
+
+    /// <summary>Where the event is, in the user's words (e.g. "Gachibowli").</summary>
+    public string? Area { get; set; }
+
+    /// <summary>Who's coming: names only, as a JSON array (no accounts, no contact details).</summary>
+    public string? GuestsJson { get; set; }
+
+    /// <summary>Secret for the read-only share link (/p/{token}); null when the plan isn't shared.</summary>
+    public string? ShareToken { get; set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
@@ -94,4 +108,13 @@ internal sealed class PlanItem
     public decimal? EstimatedCost { get; set; }
 
     public string? Notes { get; set; }
+
+    /// <summary>Where the step happens: the places provider's id (the only provider data we may keep) …</summary>
+    public string? PlaceId { get; set; }
+
+    /// <summary>… and the place's name as the user's own label.</summary>
+    public string? PlaceName { get; set; }
+
+    /// <summary>Our own label for what the place is: restaurant | activity | getaway (picked with the place).</summary>
+    public string? PlaceKind { get; set; }
 }

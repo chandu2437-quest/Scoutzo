@@ -165,7 +165,55 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
      signed in; the reasons are shown), fetched only when scrolled into view.
   6. **What to watch** (`WatchTabs`): one row with In theatres / New on OTT tabs (real per-country release dates), 12 each.
   7. Saved for later (signed in), 8 items.
-  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Chips and filter buttons are 36px tall (`h-9`), occasion tiles 72px; card summaries use 16px text. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
+  Pages are up to 1536px wide (`max-w-screen-2xl`); photos keep a capped height. Chips and filter buttons are 36px tall (`h-9`), occasion tiles 72px; card summaries use 16px text. **Movie truthfulness** (phase 2a): cinema rows say "New in cinemas" (release dates, not showtimes); title pages show
+  "Not yet rated" for zero votes, "Expected" for future dates, hide empty tag boxes, and lead with one status action (a
+  showtimes web search for a cinema release in the last 42 days, "Expected …" for upcoming, else Where to watch). /movies has 8
+  sections (featured, new in cinemas, coming soon, popular and new in your language, recent movies and new series in other
+  languages, an Explore line of genre/language shortcuts). **Occasion pages** (phase 2b, `configs` in `/discover/[occasion]`): each occasion offers only relevant filters (Date Night
+  defaults to couples with "Budget for two"; Stay In is always at home; Vacation has Trip (day out / getaway) instead of hours;
+  Movie Night's Where reads At home / Cinema); Weekend groups ideas into quick plans / make a day of it / getaways; Surprise Me
+  shows one pick with "Try another" (`?pick=`); lists show 8 then "Show N more" (`ShowMoreList`, no new request).
+  Restaurants/Activities show 12 then Show more, sortable by Best match / Nearest / Top rated on the loaded results.
+  `/releases` groups titles by week (This week, Last week, Next week, ranges), viewer's language first within a week, ~24
+  titles then Show more. **Spec layouts** (V2 master specification figures, `~/Downloads/Scoutzo_V2_Master_Specification-2.docx`): Home has 3 occasion
+  tiles per row + More on phones, "Top ideas for you" (2 on phones), and New on streaming / Recent cinema releases as two
+  panels (`PosterPanel`). Occasion pages: occasion tabs, a "Make this … count" headline, For you + a few occasion quick chips
+  (Date Night moods are editorial groupings of categories) + Filters, Top picks (4 compact cards), then Weekend collections
+  (Day trips, Weekend getaways, More activities; `?group=`) or More ideas. /movies has tabs For you / Movies / TV / Theatres /
+  Streaming and a compact featured carousel (≤320px). Title pages: compact backdrop, Share, "Make a plan around it", Similar
+  titles (same genre, same language first). Restaurants/Activities: headline + "what" search, 5 shortcut tiles + More, a
+  visible filter row, 4-column grid, collections (each one typed search). My plans: tabs Upcoming / Drafts / Past / Saved;
+  a plan shows the gap between steps, Directions (map search), and a sticky summary with Add to calendar (.ics); Share and
+  Reminders are marked "soon". Not built (need data or Sprint 4): theatre comparison and movie-first experience pages,
+  maps, events, Free/Indoor/Outdoor filters, plan sharing and reminders. **Where to watch** (phase 2c): Availability is fed by TMDB's watch providers (powered by JustWatch; credit it) through
+  Ingestion's `IWatchProviderFeed` and Catalog's `GetExternalIdAsync`. With a database, `availability.Offers` keeps each
+  title × country × provider × access type with first observed / last verified / removed, and `availability.Checks` the last
+  fetch: a title is re-fetched at most every 24 h when its page asks. Offers already there at the first check have no start
+  date (never shown as "new"); later arrivals get "first seen" dates and feed `/new-and-leaving`. Departures aren't
+  announced, so "Leaving" is always empty. Without a database offers are shown live, without history. No sample data.
+  Title pages: an ⓘ next to the rating opens the details (release, language, runtime, status, tagline, budget, box office,
+  US/IN age ratings, IMDb/TMDB links); the viewer's age rating shows as a chip; key crew sit under the synopsis; "Where to
+  watch" shows provider logo icons per Stream / Free / With ads / Rent / Buy (no prices: the free feed has none); a Release &
+  streaming timeline merges TMDB release dates with services; "Top billed cast" (photos link to TMDB). Cast (15), key crew,
+  budget, revenue and age ratings come from the TMDB import (`credits`, `content_ratings`) into the item's attributes JSON;
+  existing titles need a re-import to get them. **Plans are events** (`/plans/[id]`): a header card (cover from the first idea, title edited in place, date + start/end time,
+  area, guests by name with + Invite, Share, Add to calendar, ⋯ for status/delete; "Edit date, time & place" opens the details
+  form), then the Itinerary timeline: each step shows time, title, its place (📍 name · Directions ↗ · Change · Remove, or "📍 Add
+  a place", which searches places pre-filled from the step title near the event's area) and ✎ to edit time, cost and notes.
+  "+ Add to itinerary" offers Restaurants, Activities (Google, as on those pages), Movies (search, recent cinema, new on
+  streaming), Ideas (the occasion's) and Your own. A step's place is stored as the provider's place id + its name only
+  (`PlaceId`, `PlaceName`); the map link is built from them. "Add to plan" on a place asks where it goes: as the place of an
+  existing step, or as a new step; a place-only step can be folded into another step (`use-as-place`). Plans carry
+  `StartTime`, `EndTime`, `Area` and guest names (`GuestsJson`, up to 20, no accounts or contacts). Sharing: `POST
+  /api/plans/{id}/share` makes a 128-bit token; friends open `/p/{token}` (no sign-in; notes, costs and budget never
+  shared); `DELETE …/share` turns it off. Each place step stores our kind label (`PlaceKind`: restaurant | activity | getaway; guessed from the provider's type for
+  older steps). Plan views (own and shared) add per place live provider facts (type such as "South Indian restaurant", rating,
+  price level, location, open now) via `IPlacesProvider.GetPlaceAsync` (search-tier fields; cached 10 min in memory; never
+  stored), the distance from the previous place, Directions (turn-by-turn `maps/dir` to the place id), the plan's total time
+  (event start–end, else first to last timed step) and a whole-route link through every place. The web shows kind badges,
+  "N km from you" when the viewer's browser already allows location (never sent), otherwise from the previous stop. My plans: a "+ New plan" form (name, compact date + time; as you type, `planSuggestions` offers real options to tap: restaurants nearby for food words (a typed cuisine, else the saved favourite), cinema/streaming movies for movie words, that activity nearby; picks become steps, max 5; nothing is searched for other words). Signed out (`/plans?new=1`, linked from shared plans), the form works and Create plan sends them to sign in, then back with their answers and picks filled in and
+  event cards (date badge, time · place, You + N, steps, status). **Section states:** each places section shows "couldn't be loaded"
+  with Retry (`LoadError`; Retry is a fresh request, never the cached failure); "no location" asks for one instead. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
   "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer
   why as its tooltip. Filters take one line: places pages share `PlaceToolbar` (area · Near me · a Filters menu, then one
   scrolling row of cuisines/kinds); /movies has one row of Genre/Language/Type/Year menus; occasion pages (`/discover/[occasion]`) have a Filters

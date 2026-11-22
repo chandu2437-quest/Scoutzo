@@ -25,7 +25,7 @@ type Option = CombinationResponse["options"][number];
  * "Ideas for your evening": three complete ideas, each with two facts and one action. Only the first is planned with real
  * places (one combination search, cached in this tab), so Home costs no more provider calls than one plan.
  */
-export function HomeIdeas({ heading, ideas, country, city }: { heading: string; ideas: HomeIdea[]; country: string; city: string | null }) {
+export function HomeIdeas({ when, ideas, country, city }: { when: string; ideas: HomeIdea[]; country: string; city: string | null }) {
   const first = ideas.find((i) => i.planNearby) ?? null;
   const [option, setOption] = useState<Option | null | "loading">(first ? "loading" : null);
 
@@ -60,20 +60,18 @@ export function HomeIdeas({ heading, ideas, country, city }: { heading: string; 
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h2 id="home-ideas" className="truncate text-lg font-semibold tracking-tight">
-            {heading}
+            Top ideas for you
           </h2>
-          <span className="hidden sm:inline-flex">
-            <SectionTag hint="Complete ideas for this time of day; durations and costs are typical estimates">Ready to go</SectionTag>
-          </span>
+          <SectionTag hint="Complete ideas for this time of day; durations and costs are typical estimates">{when}</SectionTag>
         </div>
         <Link href={`/discover/${ideas[0].occasion}`} className="shrink-0 text-sm text-muted hover:text-accent">
           View all →
         </Link>
       </div>
-      {/* Phones: one row that scrolls sideways (the next card peeks in). Wider screens: three columns. */}
-      <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0">
-        {ideas.map((idea) => (
-          <li key={idea.id} className="w-[78%] shrink-0 snap-start sm:w-auto">
+      {/* Phones: the first two side by side (spec figure); wider screens: three columns. */}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        {ideas.map((idea, i) => (
+          <li key={idea.id} className={i >= 2 ? "hidden sm:block" : undefined}>
             <IdeaCard idea={idea} option={idea.planNearby ? option : null} />
           </li>
         ))}
@@ -128,9 +126,10 @@ function IdeaCard({ idea, option }: { idea: HomeIdea; option: Option | null | "l
         ) : (
           <p className="line-clamp-2 text-base text-muted">{idea.summary}</p>
         )}
-        <p className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-[13px] text-muted">
-          <span className="truncate">{idea.facts.join(" · ")}</span>
-          <span className="shrink-0 font-semibold text-accent">{planned ? "Plan this →" : "See places →"}</span>
+        <p className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1.5 text-[13px] text-muted">
+          <span>{idea.facts.join(" · ")}</span>
+          {/* The whole card is the link; the words are a hint where there's room. */}
+          <span className="hidden font-semibold text-accent sm:inline">{planned ? "Plan this →" : "See places →"}</span>
         </p>
       </div>
     </Link>

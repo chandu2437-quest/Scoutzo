@@ -18,6 +18,8 @@ import {
 } from "@/app/actions/places";
 import { AddToPlan } from "./add-to-plan";
 import { MapPinIcon } from "./icons";
+import { RemoveMark } from "./applied-chip";
+import { LoadError } from "./load-error";
 import { noPlaceFilters, PlaceToolbar, type PlaceFilters } from "./place-toolbar";
 
 export type Place = NearbyPlacesResponse["places"][number];
@@ -32,7 +34,7 @@ type Position = { latitude: number; longitude: number };
 type Filters = PlaceFilters;
 
 export const chip = (on: boolean) =>
-  `h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[13px] transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
+  `inline-flex h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-[13px] transition ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"}`;
 
 /**
  * Browser-memory cache for this visit: going back to an area or position you already searched costs no new provider
@@ -243,6 +245,7 @@ export function CuisinePicker({
           className={chip(value === c.code)}
         >
           {c.name}
+          {value === c.code && <RemoveMark />}
         </button>
       ))}
       <select
@@ -309,6 +312,8 @@ function PlacesList({
     ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3"
     : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
   // Results remember which request they answer; while they don't match the current one, we're loading.
+  // Retry is a new request (part of the key), so a cached failure isn't replayed.
+  const [attempt, setAttempt] = useState(0);
   const requestKey = JSON.stringify([
     "places",
     experienceId,
@@ -318,6 +323,7 @@ function PlacesList({
     position,
     cuisine,
     step,
+    attempt,
   ]);
   const [answer, setAnswer] = useState<{
     key: string;
@@ -343,7 +349,7 @@ function PlacesList({
     return () => {
       cancelled = true;
     };
-  }, [requestKey, experienceId, country, city, area, position, cuisine, step]);
+  }, [requestKey, experienceId, country, city, area, position, cuisine, step, attempt]);
 
   const loading = answer?.key !== requestKey;
   const result = loading ? null : answer!.result;
@@ -396,9 +402,13 @@ function PlacesList({
           ))}
         </ul>
       ) : result === null ? (
-        <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
-          Places couldn&apos;t be loaded right now.
-        </p>
+        <LoadError
+          message="Places couldn't be loaded right now."
+          onRetry={() => {
+            setAnswer(null);
+            setAttempt((a) => a + 1);
+          }}
+        />
       ) : (
         <>
           {shown.length > 0 ? (
@@ -429,7 +439,18 @@ function PlacesList({
               </p>
             )
           )}
-          {result.note && <p className="text-sm text-muted">{result.note}</p>}
+          {result.note &&
+            (result.places.length === 0 ? (
+              <LoadError
+                message={result.note}
+                onRetry={result.near === null ? undefined : () => {
+                  setAnswer(null);
+                  setAttempt((n) => n + 1);
+                }}
+              />
+            ) : (
+              <p className="text-sm text-muted">{result.note}</p>
+            ))}
           {footnote && (
             <p className="text-xs text-muted">
               Details are as reported by {result.provider ?? "the provider"};
@@ -955,7 +976,7 @@ function PlaceDialog({
                 item={{
                   type: "place",
                   name: p.name,
-                  notes: [p.address, p.sourceUrl].filter(Boolean).join(" · "),
+                  placeId: p.externalId,
                 }}
                 returnTo={returnTo}
                 plans={plans}
@@ -1191,14 +1212,13 @@ function Combinations({
         date,
         stops: option.stops.map((s) => ({
           label: s.label,
-          name:
-            movie && s.place.place.name && s.label === "Movie"
-              ? `${movie.title} at ${s.place.place.name}`
-              : s.place.place.name,
+          // The step says what it is ("Dinner", "Movie: Kalki"); the place is attached separately.
+          name: movie && s.label === "Movie" ? `Movie: ${movie.title}` : s.label,
           startsAt: s.startsAt,
           endsAt: s.endsAt,
-          address: s.place.place.address,
-          mapsUrl: s.place.place.sourceUrl,
+          placeId: s.place.place.externalId,
+          placeName: s.place.place.name,
+          kind: /dinner|lunch|brunch|breakfast|food|dessert|coffee|snack|drinks/i.test(s.label) ? "restaurant" : "activity",
         })),
       });
       if (outcome.ok)

@@ -14,5 +14,7 @@ internal interface IPlacesClient
 
     Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken);
 
+    Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken);
+
     Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken);
 }

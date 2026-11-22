@@ -32,15 +32,23 @@ function Message({ state }: { state: PlanFormResult }) {
 export function PlanDetailsForm({
   plan,
 }: {
-  plan: { id: string; title: string; startDate: string | null; endDate: string | null; budgetAmount: number | null; currency: string | null; notes: string | null };
+  plan: {
+    id: string;
+    title: string;
+    startDate: string | null;
+    endDate: string | null;
+    startTime: string | null;
+    endTime: string | null;
+    area: string | null;
+    budgetAmount: number | null;
+    currency: string | null;
+    notes: string | null;
+  };
 }) {
   const [state, action, pending] = useActionState(updatePlanForm.bind(null, plan.id), {});
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-2">
-      <label className="space-y-1 sm:col-span-2">
-        <span className="text-xs font-medium text-muted">Title</span>
-        <input name="title" defaultValue={plan.title} required maxLength={120} className={`${input} w-full`} />
-      </label>
+      <input type="hidden" name="title" value={plan.title} />
       <label className="space-y-1">
         <span className="text-xs font-medium text-muted">Date</span>
         <input type="date" name="startDate" defaultValue={plan.startDate ?? ""} className={`${input} w-full`} />
@@ -48,6 +56,18 @@ export function PlanDetailsForm({
       <label className="space-y-1">
         <span className="text-xs font-medium text-muted">Until (for multi-day plans)</span>
         <input type="date" name="endDate" defaultValue={plan.endDate && plan.endDate !== plan.startDate ? plan.endDate : ""} className={`${input} w-full`} />
+      </label>
+      <label className="space-y-1">
+        <span className="text-xs font-medium text-muted">Starts at</span>
+        <input type="time" name="startTime" defaultValue={plan.startTime?.slice(0, 5) ?? ""} className={`${input} w-full`} />
+      </label>
+      <label className="space-y-1">
+        <span className="text-xs font-medium text-muted">Ends at</span>
+        <input type="time" name="endTime" defaultValue={plan.endTime?.slice(0, 5) ?? ""} className={`${input} w-full`} />
+      </label>
+      <label className="space-y-1">
+        <span className="text-xs font-medium text-muted">Where (area)</span>
+        <input name="area" defaultValue={plan.area ?? ""} maxLength={100} placeholder="e.g. Gachibowli" className={`${input} w-full`} />
       </label>
       <label className="space-y-1">
         <span className="text-xs font-medium text-muted">Budget{plan.currency ? ` (${plan.currency})` : ""}</span>

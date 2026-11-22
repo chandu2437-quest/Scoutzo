@@ -29,6 +29,9 @@ internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider ti
     public Task<Guid?> FindIdByExternalIdAsync(string source, string value, CancellationToken cancellationToken) =>
         catalog.FindIdByExternalIdAsync(source, value, cancellationToken);
 
+    public Task<string?> GetExternalIdAsync(Guid itemId, string source, CancellationToken cancellationToken) =>
+        catalog.GetExternalIdAsync(itemId, source, cancellationToken);
+
     public Task<IReadOnlyList<CatalogItemSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         catalog.GetSummariesAsync(ids, cancellationToken);
 
