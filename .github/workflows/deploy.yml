@@ -34,6 +34,8 @@ jobs:
       ACR: ${{ vars.ACR_NAME }}
       API_APP: ${{ vars.API_APP }}
       WEB_APP: ${{ vars.WEB_APP }}
+      # Set by scripts/azure/add-worker.sh once the Worker job exists; empty until then (the Worker step is skipped).
+      WORKER_JOB: ${{ vars.WORKER_JOB }}
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
@@ -55,6 +57,10 @@ jobs:
           docker push "$SERVER/api:$SHA"
           docker build -t "$SERVER/web:$SHA" web
           docker push "$SERVER/web:$SHA"
+          if [ -n "$WORKER_JOB" ]; then
+            docker build -t "$SERVER/worker:$SHA" -f src/Host/Scoutzo.Worker/Dockerfile .
+            docker push "$SERVER/worker:$SHA"
+          fi
 
       - name: Roll out the API, then the web app
         run: |
@@ -68,6 +74,13 @@ jobs:
           az containerapp update -g "$RG" -n "$WEB_APP" --image "$SERVER/web:$SHA" \
             --set-env-vars "SCOUTZO_API_URL=http://$API_APP" --output none
           az containerapp update -g "$RG" -n "$WEB_APP" --remove-env-vars BINGERADAR_API_URL --output none || true
+
+      # After the API (which applies migrations when it starts), so the Worker's next hourly run sees the new schema.
+      - name: Update the reminder Worker job
+        if: env.WORKER_JOB != ''
+        run: |
+          SERVER="$(az acr show -n "$ACR" --query loginServer -o tsv)"
+          az containerapp job update -g "$RG" -n "$WORKER_JOB" --image "$SERVER/worker:$SHA" --output none
 
       - name: Smoke test
         run: |

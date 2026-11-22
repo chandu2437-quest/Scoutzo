@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using Scoutzo.Modules.Notifications.Contracts;
 using Scoutzo.Modules.Plans.BusinessObjects;
 using Scoutzo.Modules.Plans.Contracts;
+using Scoutzo.Modules.Plans.ExternalServices.WakeupNote;
 using Scoutzo.Modules.Plans.Repositories;
 using Scoutzo.Modules.Users.Contracts;
 
@@ -24,6 +25,15 @@ internal sealed class ReminderOptions
 
     /// <summary>The web app's address for the email's link (shared with account emails: <c>App:PublicUrl</c>).</summary>
     public Uri? PublicUrl { get; set; }
+
+    /// <summary>
+    /// The Worker's wake-up note (a blob, e.g. https://…blob.core.windows.net/worker/reminders.json). Unset = no note: the
+    /// Worker checks the database on every run (local development, tests).
+    /// </summary>
+    public Uri? WakeupBlobUri { get; set; }
+
+    /// <summary>The Worker checks the database at least this often even when the note says nothing is due.</summary>
+    public int FullCheckHours { get; set; } = 24;
 }
 
 /// <summary>
@@ -39,6 +49,8 @@ internal sealed class RemindersManager(
     IPlansRepository plans,
     IUserContacts contacts,
     IEmailSender email,
+    IReminderWakeupNote note,
+    ReminderNudge nudge,
     IOptions<ReminderOptions> options,
     TimeProvider time,
     ILogger<RemindersManager> logger)
@@ -95,7 +107,35 @@ internal sealed class RemindersManager(
         }
 
         await reminders.SetForPlanAsync(planId, plan.OwnerId, leads, time.GetUtcNow(), ct);
+        if (adding.Count > 0)
+        {
+            await nudge.NowAsync(ct);
+        }
+
         return Result<PlanReminders>.Ok(await ViewAsync(plan, await reminders.ListForPlanAsync(planId, ct), ct));
+    }
+
+    /// <summary>
+    /// The Worker's run. With a wake-up note: returns without touching the database while nothing can be due (the
+    /// database stays paused); otherwise sends what is due and writes when to look next, unless the API marked the note in
+    /// the meantime (its mark wins).
+    /// </summary>
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var now = time.GetUtcNow();
+        var read = await note.ReadAsync(ct);
+        if (note.Enabled && read.Note is { } current && current.CheckAfter > now && current.LastCheck > now.AddHours(-options.Value.FullCheckHours))
+        {
+            logger.LogInformation("Plan reminders: nothing due before {CheckAfter:u}; database not checked", current.CheckAfter);
+            return;
+        }
+
+        var summary = await SendDueAsync(ct);
+        if (note.Enabled)
+        {
+            var next = summary.NextCheckAfter is { } at && at < now.AddHours(options.Value.FullCheckHours) ? at : now.AddHours(options.Value.FullCheckHours);
+            await note.WriteAsync(new ReminderWakeup(next < now ? now : next, now), read.Version, conditional: true, ct);
+        }
     }
 
     /// <summary>Sends every reminder due now (or within the send-ahead window). Safe to run again and in parallel.</summary>
@@ -104,8 +144,9 @@ internal sealed class RemindersManager(
         var now = time.GetUtcNow();
         var settings = options.Value;
         var today = DateOnly.FromDateTime(now.UtcDateTime);
-        // A plan's local date can be a day either side of the UTC date; a day-before reminder needs one more day ahead.
-        var candidates = await reminders.ListCandidatesAsync(today.AddDays(-1), today.AddDays(2), ct);
+        // A plan's local date can be a day either side of the UTC date; a day-before reminder needs one more day ahead, and
+        // one more again to know the next due time within the next day.
+        var candidates = await reminders.ListCandidatesAsync(today.AddDays(-1), today.AddDays(3), ct);
         var summary = new ReminderRunSummary();
 
         foreach (var group in candidates.GroupBy(r => r.PlanId))
@@ -156,6 +197,16 @@ internal sealed class RemindersManager(
 
                 await DeliverAsync(plan, reminder, start, now, settings, summary, ct);
                 await reminders.SaveDeliveryAsync(reminder, ct);
+            }
+
+            // When the next run must look at the database (after this run's deliveries): the earliest reminder still to send
+            // for this start, or to retry.
+            foreach (var r in group.Where(r => r.SentForStartUtc != start.Utc && r.GaveUpForStartUtc != start.Utc
+                && (r.LeadMinutes != ReminderLeads.TwoHours || start.HasTime) && now < start.Utc))
+            {
+                var sendable = start.Utc.AddMinutes(-r.LeadMinutes - settings.SendAheadMinutes);
+                var at = r.AttemptStartUtc == start.Utc && r.NextAttemptAt is { } retry && retry > sendable ? retry : sendable;
+                summary.NextCheckAfter = summary.NextCheckAfter is { } earliest && earliest < at ? earliest : at;
             }
         }
 
@@ -290,4 +341,10 @@ internal sealed class ReminderRunSummary
     public int GaveUp { get; set; }
 
     public int Skipped { get; set; }
+
+    /// <summary>
+    /// The earliest time a reminder (among plans in the next few days) can need sending or retrying, after this run's
+    /// deliveries; a time in the past (e.g. another instance held one) means "look again next run".
+    /// </summary>
+    public DateTimeOffset? NextCheckAfter { get; set; }
 }

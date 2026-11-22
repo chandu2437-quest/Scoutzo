@@ -20,7 +20,8 @@ internal sealed class PlansManager(
     IOptions<Limits> limits,
     TimeProvider time,
     IPlacesProvider places,
-    IMemoryCache cache, IRsvpRepository rsvp)
+    IMemoryCache cache, IRsvpRepository rsvp,
+    ReminderNudge nudge)
 {
     /// <summary>How long a place's live facts are reused across plan views (provider calls cost money).</summary>
     private static readonly TimeSpan PlaceFactsLifetime = TimeSpan.FromMinutes(10);
@@ -1009,7 +1010,13 @@ internal sealed class PlansManager(
 
         plan.RemoveItem(item);
         plan.Touch(time.GetUtcNow());
-        return await plans.SaveAsync(plan, ct) ? Outcome.Ok : Outcome.Conflict;
+        if (!await plans.SaveAsync(plan, ct))
+        {
+            return Outcome.Conflict;
+        }
+
+        await nudge.PlanChangedAsync(plan, ct);
+        return Outcome.Ok;
     }
 
     public async Task<Result<PlanDetails>> ReorderAsync(Guid userId, Guid planId, ReorderPlanItemsRequest request, CancellationToken ct)
@@ -1153,6 +1160,9 @@ internal sealed class PlansManager(
         {
             return Result<T>.Fail(Outcome.Conflict, "plan", "The plan changed while you were editing it. Reload and try again.");
         }
+
+        // A plan with reminders changed (time, date or status): the reminder Worker must look again.
+        await nudge.PlanChangedAsync(plan, ct);
 
         return Result<T>.Ok(await result());
     }

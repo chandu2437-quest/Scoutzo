@@ -48,3 +48,14 @@ public sealed record PlanReminders(string? Email, bool EmailConfirmed, string? B
 
 /// <summary>Which reminders the owner wants (lead minutes; empty = none).</summary>
 public sealed record SetPlanRemindersRequest(IReadOnlyList<int>? LeadMinutes);
+
+/// <summary>
+/// The reminder Worker's wake-up note (kept outside the database, so checking it never wakes the database): the Worker
+/// opens the database only once <see cref="CheckAfter"/> has passed or <see cref="LastCheck"/> is a day old.
+/// </summary>
+/// <param name="CheckAfter">The earliest a reminder could need sending; "now" when the API changed something.</param>
+/// <param name="LastCheck">When the Worker last checked the database.</param>
+public sealed record ReminderWakeup(DateTimeOffset CheckAfter, DateTimeOffset LastCheck);
+
+/// <summary>The note and its version, for a conditional write.</summary>
+internal sealed record ReminderWakeupRead(ReminderWakeup? Note, string? Version);

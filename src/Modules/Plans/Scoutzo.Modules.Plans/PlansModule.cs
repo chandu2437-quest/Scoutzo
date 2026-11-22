@@ -2,12 +2,15 @@ using Scoutzo.BuildingBlocks.Jobs;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Plans.Endpoints;
+using Scoutzo.Modules.Plans.ExternalServices.WakeupNote;
 using Scoutzo.Modules.Plans.Managers;
 using Scoutzo.Modules.Plans.Repositories;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Scoutzo.Modules.Plans;
 
@@ -36,6 +39,11 @@ public sealed class PlansModule : IModule
         services.AddOptions<ReminderOptions>()
             .Bind(configuration.GetSection(ReminderOptions.Section))
             .PostConfigure(o => o.PublicUrl ??= configuration.GetValue<Uri?>("App:PublicUrl"));
+        services.AddSingleton<IReminderWakeupNote>(sp =>
+            sp.GetRequiredService<IOptions<ReminderOptions>>().Value.WakeupBlobUri is { IsAbsoluteUri: true } blob
+                ? new BlobReminderWakeupNote(blob, sp.GetRequiredService<ILogger<BlobReminderWakeupNote>>())
+                : new NoReminderWakeupNote());
+        services.AddScoped<ReminderNudge>();
         services.AddScoped<RemindersManager>();
         services.AddScoped<IScheduledJob, PlanRemindersJob>();
     }

@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Scoutzo.Modules.Plans.BusinessObjects;
+using Scoutzo.Modules.Plans.ExternalServices.WakeupNote;
 using Scoutzo.Modules.Plans.Managers;
+using Scoutzo.Modules.Plans.Repositories;
 
 namespace Scoutzo.Api.Tests.Database;
 
@@ -121,6 +124,45 @@ public class RemindersTests(SqlServerFixture db)
         Assert.Empty(Sent(email));
     }
 
+    [Fact]
+    public async Task With_a_wake_up_note_the_worker_leaves_the_database_alone_until_something_can_be_due()
+    {
+        var (owner, email) = await OwnerAsync(confirm: true);
+        var id = await PlanAsync(owner, "Karaoke", (19, 0), schedule: true);
+        await owner.PutAsJsonAsync($"/api/plans/{id}/reminders", new { leadMinutes = new[] { 120 } });
+        var note = new MemoryNote();
+        var dueRun = Start.AddHours(-2.5);
+
+        // The note says nothing is due before tomorrow and the database was checked an hour ago: no check, no email.
+        note.Set(new ReminderWakeup(dueRun.AddDays(1), dueRun.AddHours(-1)));
+        await RunWithNote(note, dueRun);
+        Assert.Empty(Sent(email));
+
+        // Something changed (the API nudges): the next run checks, sends, and writes when to look next.
+        await using (var scope = db.Factory.Services.CreateAsyncScope())
+        {
+            await new ReminderNudge(note, scope.ServiceProvider.GetRequiredService<IReminderRepository>(), new FixedTime(dueRun.AddMinutes(-5))).NowAsync(CancellationToken.None);
+        }
+
+        Assert.Equal(dueRun.AddMinutes(-5), note.Current!.CheckAfter);
+        Assert.Equal(dueRun.AddHours(-1), note.Current.LastCheck); // a nudge keeps the last check
+        await RunWithNote(note, dueRun);
+        Assert.Equal("Today: Karaoke at 7 pm", Assert.Single(Sent(email)).Subject);
+        Assert.Equal(dueRun, note.Current!.LastCheck);
+        Assert.True(note.Current.CheckAfter > dueRun, "nothing else is due for this plan, so the next check is later");
+
+        // A full check still happens once a day, even when the note says nothing is due.
+        note.Set(new ReminderWakeup(dueRun.AddDays(3), dueRun.AddHours(-25)));
+        await RunWithNote(note, dueRun.AddMinutes(10));
+        Assert.Equal(dueRun.AddMinutes(10), note.Current!.LastCheck);
+
+        // A nudge made while the Worker runs wins: the Worker's conditional write fails, the nudge stays.
+        note.Set(new ReminderWakeup(dueRun, dueRun.AddHours(-25)));
+        note.BeforeWrite = () => note.Set(new ReminderWakeup(dueRun.AddMinutes(20), dueRun.AddMinutes(20)));
+        await RunWithNote(note, dueRun.AddMinutes(20));
+        Assert.Equal(dueRun.AddMinutes(20), note.Current!.CheckAfter);
+    }
+
     /// <summary>The reminder emails sent to this address (not the sign-up confirmation).</summary>
     private List<Modules.Notifications.Contracts.EmailMessage> Sent(string email) =>
         [.. db.Emails.To(email).Where(m => m.Subject != ConfirmSubject)];
@@ -130,6 +172,15 @@ public class RemindersTests(SqlServerFixture db)
         await using var scope = db.Factory.Services.CreateAsyncScope();
         var reminders = ActivatorUtilities.CreateInstance<RemindersManager>(scope.ServiceProvider, new FixedTime(now));
         await reminders.SendDueAsync(CancellationToken.None);
+    }
+
+    private async Task RunWithNote(MemoryNote note, DateTimeOffset now)
+    {
+        await using var scope = db.Factory.Services.CreateAsyncScope();
+        var time = new FixedTime(now);
+        var nudge = new ReminderNudge(note, scope.ServiceProvider.GetRequiredService<IReminderRepository>(), time);
+        var reminders = ActivatorUtilities.CreateInstance<RemindersManager>(scope.ServiceProvider, time, note, nudge);
+        await reminders.RunAsync(CancellationToken.None);
     }
 
     private async Task<(HttpClient Client, string Email)> OwnerAsync(bool confirm)
@@ -181,6 +232,45 @@ public class RemindersTests(SqlServerFixture db)
         var request = new HttpRequestMessage(HttpMethod.Post, $"/api/plans/{id}/schedule") { Content = JsonContent.Create(new { acknowledgedWarnings = keys }) };
         request.Headers.TryAddWithoutValidation("If-Match", current.Headers.ETag!.Tag);
         Assert.Equal(HttpStatusCode.OK, (await owner.SendAsync(request)).StatusCode);
+    }
+
+    /// <summary>An in-memory wake-up note with versions, like the blob's ETags.</summary>
+    private sealed class MemoryNote : IReminderWakeupNote
+    {
+        private int _version;
+
+        public ReminderWakeup? Current { get; private set; }
+
+        /// <summary>Runs just before the next conditional write (to simulate a nudge during a Worker run).</summary>
+        public Action? BeforeWrite { get; set; }
+
+        public bool Enabled => true;
+
+        public void Set(ReminderWakeup note)
+        {
+            Current = note;
+            _version++;
+        }
+
+        public Task<ReminderWakeupRead> ReadAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new ReminderWakeupRead(Current, Current is null ? null : _version.ToString()));
+
+        public Task<bool> WriteAsync(ReminderWakeup note, string? ifVersion, bool conditional, CancellationToken cancellationToken)
+        {
+            if (conditional && BeforeWrite is { } before)
+            {
+                BeforeWrite = null;
+                before();
+            }
+
+            if (conditional && (Current is null ? ifVersion is not null : ifVersion != _version.ToString()))
+            {
+                return Task.FromResult(false);
+            }
+
+            Set(note);
+            return Task.FromResult(true);
+        }
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider

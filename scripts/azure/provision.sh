@@ -10,6 +10,7 @@
 # 3. First images built in Azure (az acr build), then the two container apps.
 # 4. GitHub → Azure sign-in without stored passwords (OIDC federated credential) and the repo variables the deploy
 #    workflow (.github/workflows/deploy.yml) uses.
+# 5. The reminder Worker (scripts/azure/add-worker.sh): hourly Container Apps Job + storage for its wake-up note.
 set -euo pipefail
 
 RG="${RG:-quest-rg}"
@@ -123,6 +124,9 @@ for kv in "AZURE_CLIENT_ID=$CLIENT_ID" "AZURE_TENANT_ID=$TENANT" "AZURE_SUBSCRIP
           "AZURE_RESOURCE_GROUP=$RG" "ACR_NAME=$REGISTRY" "API_APP=$API_APP" "WEB_APP=$WEB_APP"; do
   gh variable set "${kv%%=*}" --repo "$REPO" --body "${kv#*=}"
 done
+
+step "The reminder Worker (hourly job + its wake-up note)"
+RG="$RG" PREFIX="$PREFIX" REPO="$REPO" "$ROOT/scripts/azure/add-worker.sh"
 
 step "Done"
 echo "Web app: $WEB_URL"

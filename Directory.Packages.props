@@ -1,6 +1,9 @@
 <Project>
   <!-- All NuGet versions live here (central package management). Projects reference packages without versions. -->
   <ItemGroup>
+    <!-- Plans: the reminder Worker's wake-up note in Azure Blob Storage (managed identity). Azure.Identity is pinned to match Azure.Core: SqlClient brings an older one.. -->
+    <PackageVersion Include="Azure.Identity" Version="1.21.0" />
+    <PackageVersion Include="Azure.Storage.Blobs" Version="12.30.1" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <!-- Persistence -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />

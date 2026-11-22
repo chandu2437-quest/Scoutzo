@@ -24,7 +24,8 @@ first on the homepage, `/discover/[occasion]` with optional chips, `/experiences
 and the home row; `IPlacesProvider` exists but is not configured. Sprint 3 is done: the `Plans` module (local time + UTC instant per
 item from the plan's IANA zone; DST gaps rejected; owner-only, 404 otherwise; `Plans:Limits`), "Add to plan" on idea and
 title pages, `/plans` (Upcoming/Drafts/Past) and `/plans/[id]` editor, home "Your plans". Sprint 4 (in progress): sharing and
-RSVP are done; **reminders + the Worker** are built (see Reminders below); hosting the Worker in Azure is still to decide.
+RSVP are done; **reminders + the Worker** are built (see Reminders below); the Worker runs hourly in Azure as a Container Apps
+Job (`infra/worker.bicep`, added once with `scripts/azure/add-worker.sh`).
 **Seeded ideas never name a venue, hours, showtime or price**; durations and cost levels are labelled estimates.
 
 Scoutzo is a global discovery platform for movies and series. It helps users find:
@@ -122,6 +123,13 @@ a reschedule; when two are due at once only the closer one goes out. Rows are cl
 `IEmailSender` (subject "Tomorrow: Date night at 7 pm", the steps, "Open your plan" → `App:PublicUrl/plans/{id}`). At least
 once: a crash between sending and recording can repeat one email. Guests don't get reminders (no guest emails are stored).
 Web: `PlanReminders` (plan page side panel for scheduled plans, and the schedule dialog's Scheduled ✓ step).
+**Keeping the database asleep** (Azure SQL free offer): with `Reminders:WakeupBlobUri` set, the Worker first reads a
+**wake-up note** (`ExternalServices/WakeupNote`, a JSON blob `{checkAfter, lastCheck}` read with the apps' managed
+identity) and returns without touching the database while `checkAfter` is ahead and the last full check is under
+`Reminders:FullCheckHours` (24) old; after a check it writes the next time anything can be due, conditionally on the
+blob's ETag. The API's `ReminderNudge` sets `checkAfter = now` when reminders are turned on or a plan with reminders is
+saved, so changes are never missed; the nudge wins over a Worker write made in between. Unset (local, tests): the Worker
+checks the database every run.
 
 ### Rules (enforced by tests/Scoutzo.ArchitectureTests; the build must stay green)
 
