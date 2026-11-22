@@ -196,7 +196,23 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   watch" shows provider logo icons per Stream / Free / With ads / Rent / Buy (no prices: the free feed has none); a Release &
   streaming timeline merges TMDB release dates with services; "Top billed cast" (photos link to TMDB). Cast (15), key crew,
   budget, revenue and age ratings come from the TMDB import (`credits`, `content_ratings`) into the item's attributes JSON;
-  existing titles need a re-import to get them. **Section states:** each places section shows "couldn't be loaded"
+  existing titles need a re-import to get them. **Plans are events** (`/plans/[id]`): a header card (cover from the first idea, title edited in place, date + start/end time,
+  area, guests by name with + Invite, Share, Add to calendar, ⋯ for status/delete; "Edit date, time & place" opens the details
+  form), then the Itinerary timeline: each step shows time, title, its place (📍 name · Directions ↗ · Change · Remove, or "📍 Add
+  a place", which searches places pre-filled from the step title near the event's area) and ✎ to edit time, cost and notes.
+  "+ Add to itinerary" offers Restaurants, Activities (Google, as on those pages), Movies (search, recent cinema, new on
+  streaming), Ideas (the occasion's) and Your own. A step's place is stored as the provider's place id + its name only
+  (`PlaceId`, `PlaceName`); the map link is built from them. "Add to plan" on a place asks where it goes: as the place of an
+  existing step, or as a new step; a place-only step can be folded into another step (`use-as-place`). Plans carry
+  `StartTime`, `EndTime`, `Area` and guest names (`GuestsJson`, up to 20, no accounts or contacts). Sharing: `POST
+  /api/plans/{id}/share` makes a 128-bit token; friends open `/p/{token}` (no sign-in; notes, costs and budget never
+  shared); `DELETE …/share` turns it off. Each place step stores our kind label (`PlaceKind`: restaurant | activity | getaway; guessed from the provider's type for
+  older steps). Plan views (own and shared) add per place live provider facts (type such as "South Indian restaurant", rating,
+  price level, location, open now) via `IPlacesProvider.GetPlaceAsync` (search-tier fields; cached 10 min in memory; never
+  stored), the distance from the previous place, Directions (turn-by-turn `maps/dir` to the place id), the plan's total time
+  (event start–end, else first to last timed step) and a whole-route link through every place. The web shows kind badges,
+  "N km from you" when the viewer's browser already allows location (never sent), otherwise from the previous stop. My plans: a "+ New plan" form (name, compact date + time; as you type, `planSuggestions` offers real options to tap: restaurants nearby for food words (a typed cuisine, else the saved favourite), cinema/streaming movies for movie words, that activity nearby; picks become steps, max 5; nothing is searched for other words). Signed out (`/plans?new=1`, linked from shared plans), the form works and Create plan sends them to sign in, then back with their answers and picks filled in and
+  event cards (date badge, time · place, You + N, steps, status). **Section states:** each places section shows "couldn't be loaded"
   with Retry (`LoadError`; Retry is a fresh request, never the cached failure); "no location" asks for one instead. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
   "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer
   why as its tooltip. Filters take one line: places pages share `PlaceToolbar` (area · Near me · a Filters menu, then one

@@ -5,6 +5,8 @@
     <!-- Plan items reference ideas and titles only through those modules' public contracts. -->
     <ProjectReference Include="..\..\Experiences\Scoutzo.Modules.Experiences.Contracts\Scoutzo.Modules.Experiences.Contracts.csproj" />
     <ProjectReference Include="..\..\Catalog\Scoutzo.Modules.Catalog.Contracts\Scoutzo.Modules.Catalog.Contracts.csproj" />
+    <!-- Live facts for a step's place (we keep only its id): the places provider's public contract. -->
+    <ProjectReference Include="..\..\Ingestion\Scoutzo.Modules.Ingestion.Contracts\Scoutzo.Modules.Ingestion.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Scoutzo.Api.Tests" />

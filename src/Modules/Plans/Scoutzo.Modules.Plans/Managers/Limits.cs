@@ -15,4 +15,9 @@ public sealed class Limits
     public int MaxPlans { get; set; } = 100;
 
     public int MaxItemsPerPlan { get; set; } = 30;
+
+    /// <summary>Guests on an event (names only).</summary>
+    public const int MaxGuests = PlanRecord.MaxGuests;
+
+    public const int MaxGuestNameLength = PlanRecord.MaxGuestNameLength;
 }

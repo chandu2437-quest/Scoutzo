@@ -10,7 +10,12 @@ export async function AuthFormLoader({ searchParams, mode }: { searchParams: Pro
   const next = typeof params.next === "string" && params.next.startsWith("/") && !params.next.startsWith("//") ? params.next : "/";
   if (await getCurrentUser()) redirect(next);
   if (mode === "register") return <RegisterForm next={next} />;
-  const notice = params.reset === "1" ? "Your password was changed. Sign in with the new one." : undefined;
+  const notice =
+    params.reset === "1"
+      ? "Your password was changed. Sign in with the new one."
+      : params.plan === "1"
+        ? "Sign in or create a free account to save your plan. We'll bring you right back to it."
+        : undefined;
   return <AuthForm next={next} notice={notice} />;
 }
 

@@ -14,7 +14,10 @@ internal static class PlansDtoMappings
         x.StartsAt,
         x.EndsAt,
         x.EstimatedCost,
-        x.Notes);
+        x.Notes,
+        x.PlaceId,
+        x.PlaceName,
+        x.PlaceKind);
 
     public static AddPlanItemRequest ToModel(this AddPlanItemRequestDto x) => new(
         x.ItemType,
@@ -23,7 +26,10 @@ internal static class PlansDtoMappings
         x.StartsAt,
         x.EndsAt,
         x.EstimatedCost,
-        x.Notes);
+        x.Notes,
+        x.PlaceId,
+        x.PlaceName,
+        x.PlaceKind);
 
     public static CreatePlanRequestDto ToDto(this CreatePlanRequest x) => new(
         x.Title,
@@ -31,7 +37,9 @@ internal static class PlansDtoMappings
         x.TimeZone,
         x.StartDate,
         x.EndDate,
-        x.Country);
+        x.Country,
+        x.StartTime,
+        x.Area);
 
     public static CreatePlanRequest ToModel(this CreatePlanRequestDto x) => new(
         x.Title,
@@ -39,19 +47,27 @@ internal static class PlansDtoMappings
         x.TimeZone,
         x.StartDate,
         x.EndDate,
-        x.Country);
+        x.Country,
+        x.StartTime,
+        x.Area);
 
     public static PlanDetailsDto ToDto(this PlanDetails x) => new(
         x.Plan.ToDto(),
         x.Notes,
         x.BudgetAmount,
-        [.. x.Items.Select(i => i.ToDto())]);
+        [.. x.Items.Select(i => i.ToDto())],
+        x.ShareToken,
+        x.TotalMinutes,
+        x.RouteUrl);
 
     public static PlanDetails ToModel(this PlanDetailsDto x) => new(
         x.Plan.ToModel(),
         x.Notes,
         x.BudgetAmount,
-        [.. x.Items.Select(i => i.ToModel())]);
+        [.. x.Items.Select(i => i.ToModel())],
+        x.ShareToken,
+        x.TotalMinutes,
+        x.RouteUrl);
 
     public static PlanItemPreviewDto ToDto(this PlanItemPreview x) => new(
         x.Id,
@@ -77,7 +93,11 @@ internal static class PlansDtoMappings
         x.StartsAtUtc,
         x.EndsAtUtc,
         x.EstimatedCost,
-        x.Notes);
+        x.Notes,
+        x.PlaceId,
+        x.PlaceName,
+        x.PlaceUrl,
+        x.Place?.ToDto());
 
     public static PlanItemView ToModel(this PlanItemViewDto x) => new(
         x.Id,
@@ -93,7 +113,11 @@ internal static class PlansDtoMappings
         x.StartsAtUtc,
         x.EndsAtUtc,
         x.EstimatedCost,
-        x.Notes);
+        x.Notes,
+        x.PlaceId,
+        x.PlaceName,
+        x.PlaceUrl,
+        x.Place?.ToModel());
 
     public static PlanSummaryDto ToDto(this PlanSummary x) => new(
         x.Id,
@@ -108,7 +132,13 @@ internal static class PlansDtoMappings
         x.NextItem?.ToDto(),
         x.EstimatedTotal,
         x.Currency,
-        x.UpdatedAt);
+        x.UpdatedAt,
+        x.StartTime,
+        x.EndTime,
+        x.Area,
+        x.Guests,
+        x.PlaceNames,
+        x.CoverIdeaId);
 
     public static PlanSummary ToModel(this PlanSummaryDto x) => new(
         x.Id,
@@ -123,7 +153,13 @@ internal static class PlansDtoMappings
         x.NextItem?.ToModel(),
         x.EstimatedTotal,
         x.Currency,
-        x.UpdatedAt);
+        x.UpdatedAt,
+        x.StartTime,
+        x.EndTime,
+        x.Area,
+        x.Guests,
+        x.PlaceNames,
+        x.CoverIdeaId);
 
     public static ReorderPlanItemsRequestDto ToDto(this ReorderPlanItemsRequest x) => new(
         x.ItemIds);
@@ -155,7 +191,12 @@ internal static class PlansDtoMappings
         x.BudgetAmount,
         x.ClearBudget,
         x.Currency,
-        x.Status);
+        x.Status,
+        x.StartTime,
+        x.EndTime,
+        x.ClearTimes,
+        x.Area,
+        x.Guests);
 
     public static UpdatePlanRequest ToModel(this UpdatePlanRequestDto x) => new(
         x.Title,
@@ -167,5 +208,63 @@ internal static class PlansDtoMappings
         x.BudgetAmount,
         x.ClearBudget,
         x.Currency,
-        x.Status);
+        x.Status,
+        x.StartTime,
+        x.EndTime,
+        x.ClearTimes,
+        x.Area,
+        x.Guests);
+
+    public static SetPlanItemPlaceRequest ToModel(this SetPlanItemPlaceRequestDto x) => new(x.PlaceId, x.Name, x.Kind);
+
+    public static UseAsPlaceRequest ToModel(this UseAsPlaceRequestDto x) => new(x.TargetItemId);
+
+    public static PlanShareLinkDto ToDto(this PlanShareLink x) => new(x.Token);
+
+    public static SharedPlanDto ToDto(this SharedPlan x) => new(
+        x.Title,
+        x.Occasion,
+        x.TimeZone,
+        x.StartDate,
+        x.EndDate,
+        [.. x.Items.Select(i => i.ToDto())],
+        x.TotalMinutes,
+        x.RouteUrl,
+        x.StartTime,
+        x.EndTime,
+        x.Area,
+        x.Guests,
+        x.CoverIdeaId);
+
+    public static SharedPlanItemDto ToDto(this SharedPlanItem x) => new(
+        x.ItemType,
+        x.ReferenceId,
+        x.Title,
+        x.Subtitle,
+        x.PosterPath,
+        x.StartsAt,
+        x.EndsAt,
+        x.StartsAtUtc,
+        x.EndsAtUtc,
+        x.PlaceName,
+        x.PlaceUrl,
+        x.Place?.ToDto());
+
+    public static PlanStepPlaceDto ToDto(this PlanStepPlace x) => new(
+        x.Name,
+        x.Kind,
+        x.PlaceId,
+        x.MapUrl,
+        x.DirectionsUrl,
+        x.Facts is { } f ? new PlanPlaceFactsDto(f.Category, f.Rating, f.RatingCount, f.PriceLevel, f.Latitude, f.Longitude, f.Address, f.OpenNow, f.PhotoName, f.WebsiteUrl) : null,
+        x.DistanceFromPreviousMeters);
+
+    public static PlanStepPlace ToModel(this PlanStepPlaceDto x) => new(
+        x.Name,
+        x.Kind,
+        x.PlaceId,
+        x.MapUrl,
+        x.DirectionsUrl,
+        x.Facts is { } f ? new PlanPlaceFacts(f.Category, f.Rating, f.RatingCount, f.PriceLevel, f.Latitude, f.Longitude, f.Address, f.OpenNow, f.PhotoName, f.WebsiteUrl) : null,
+        x.DistanceFromPreviousMeters);
 }

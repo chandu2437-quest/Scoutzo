@@ -15,10 +15,10 @@ function escape(text: string): string {
  * Downloads the plan's timed steps as a calendar file (.ics), built in the browser from the plan's UTC instants, so it works
  * with any calendar app. Steps without a time are left out (and the button says so when none have one).
  */
-export function AddToCalendar({ planId, title, items }: { planId: string; title: string; items: CalendarItem[] }) {
+export function AddToCalendar({ planId, title, items, compact = false }: { planId: string; title: string; items: CalendarItem[]; compact?: boolean }) {
   const timed = items.filter((i) => i.startsAtUtc);
   if (timed.length === 0) {
-    return <p className="text-xs text-muted">Give a step a time to add the plan to your calendar.</p>;
+    return compact ? null : <p className="text-xs text-muted">Give a step a time to add the plan to your calendar.</p>;
   }
   const download = () => {
     const stamp = icsTime(new Date().toISOString());
@@ -43,8 +43,16 @@ export function AddToCalendar({ planId, title, items }: { planId: string; title:
     URL.revokeObjectURL(url);
   };
   return (
-    <button type="button" onClick={download} className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-bg px-4 text-sm font-medium hover:border-accent">
-      Add to calendar (.ics)
+    <button
+      type="button"
+      onClick={download}
+      className={
+        compact
+          ? "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-bg/70 px-3 text-[13px] font-semibold hover:border-accent"
+          : "inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-bg px-4 text-sm font-medium hover:border-accent"
+      }
+    >
+      {compact ? "📅 Add to calendar" : "Add to calendar (.ics)"}
     </button>
   );
 }

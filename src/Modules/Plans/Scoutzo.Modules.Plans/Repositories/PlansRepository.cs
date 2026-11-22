@@ -106,6 +106,11 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         row.BudgetAmount = plan.BudgetAmount;
         row.Currency = plan.Currency;
         row.Notes = plan.Notes;
+        row.ShareToken = plan.ShareToken;
+        row.StartTime = plan.StartTime;
+        row.EndTime = plan.EndTime;
+        row.Area = plan.Area;
+        row.GuestsJson = plan.Guests.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(plan.Guests);
         row.UpdatedAt = plan.UpdatedAt;
     }
 
@@ -119,6 +124,9 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         row.EndsAtUtc = item.EndsAtUtc;
         row.EstimatedCost = item.EstimatedCost;
         row.Notes = item.Notes;
+        row.PlaceId = item.PlaceId;
+        row.PlaceName = item.PlaceName;
+        row.PlaceKind = item.PlaceKind;
     }
 
     private static PlanRecord ToRecord(Plan p) => new(
@@ -128,6 +136,19 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         {
             var item = new PlanItemRecord(i.Id, i.Sequence, i.ItemType, i.ReferenceId, i.Title) { EstimatedCost = i.EstimatedCost, Notes = i.Notes };
             item.Schedule(i.StartsAtLocal, i.StartsAtUtc, i.EndsAtLocal, i.EndsAtUtc);
+            item.SetPlace(i.PlaceId, i.PlaceName, i.PlaceKind);
             return item;
-        }));
+        }))
+    {
+        ShareToken = p.ShareToken,
+        StartTime = p.StartTime,
+        EndTime = p.EndTime,
+        Area = p.Area,
+        Guests = p.GuestsJson is null ? [] : System.Text.Json.JsonSerializer.Deserialize<List<string>>(p.GuestsJson) ?? [],
+    };
+
+    public async Task<PlanRecord?> GetSharedAsync(string token, CancellationToken cancellationToken) =>
+        await db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.ShareToken == token, cancellationToken) is { } plan
+            ? ToRecord(plan)
+            : null;
 }

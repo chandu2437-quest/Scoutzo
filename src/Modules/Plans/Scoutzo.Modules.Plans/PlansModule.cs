@@ -25,6 +25,7 @@ public sealed class PlansModule : IModule
 
         // Managers
         services.AddOptions<Limits>().Bind(configuration.GetSection("Plans:Limits"));
+        services.AddMemoryCache();
         services.AddScoped<PlansManager>();
     }
 

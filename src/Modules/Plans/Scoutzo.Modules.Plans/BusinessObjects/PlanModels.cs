@@ -12,7 +12,9 @@ public sealed record CreatePlanRequest(
     string? TimeZone,
     DateOnly? StartDate,
     DateOnly? EndDate,
-    string? Country);
+    string? Country,
+    TimeOnly? StartTime = null,
+    string? Area = null);
 
 /// <summary>Only the fields that are sent change. Use <see cref="ClearDates"/>/<see cref="ClearBudget"/> to remove values.</summary>
 /// <param name="Status">draft | scheduled | completed | cancelled. Scheduling needs a date.</param>
@@ -27,7 +29,12 @@ public sealed record UpdatePlanRequest(
     decimal? BudgetAmount,
     bool? ClearBudget,
     string? Currency,
-    string? Status);
+    string? Status,
+    TimeOnly? StartTime = null,
+    TimeOnly? EndTime = null,
+    bool? ClearTimes = null,
+    string? Area = null,
+    IReadOnlyList<string>? Guests = null);
 
 /// <param name="ItemType">experience | title | custom.</param>
 /// <param name="ReferenceId">The experience or title id (not for custom items).</param>
@@ -40,7 +47,80 @@ public sealed record AddPlanItemRequest(
     DateTime? StartsAt,
     DateTime? EndsAt,
     decimal? EstimatedCost,
-    string? Notes);
+    string? Notes,
+    string? PlaceId = null,
+    string? PlaceName = null,
+    string? PlaceKind = null);
+
+/// <summary>Where a step happens.</summary>
+/// <param name="PlaceId">The places provider's id (e.g. a Google place id); optional when picking by name only.</param>
+/// <param name="Name">The place's name, shown on the step (1–120 characters).</param>
+/// <param name="Kind">restaurant | activity | getaway (our own label, optional).</param>
+public sealed record SetPlanItemPlaceRequest(string? PlaceId, string? Name, string? Kind = null);
+
+/// <summary>
+/// Live facts for a step's place, fetched from the places provider for this view only (never stored): what it is, rating,
+/// price level, location for distances and directions, and whether it's open now.
+/// </summary>
+public sealed record PlanPlaceFacts(
+    string? Category,
+    double? Rating,
+    int? RatingCount,
+    int? PriceLevel,
+    double? Latitude,
+    double? Longitude,
+    string? Address,
+    bool? OpenNow,
+    string? PhotoName,
+    string? WebsiteUrl = null);
+
+/// <summary>A step's place in a plan view: our label, and live facts when the provider has them.</summary>
+/// <param name="DirectionsUrl">Turn-by-turn directions to the place (from wherever the viewer is).</param>
+/// <param name="DistanceFromPreviousMeters">Straight-line distance from the previous step's place, when both are known.</param>
+public sealed record PlanStepPlace(
+    string Name,
+    string? Kind,
+    string? PlaceId,
+    string MapUrl,
+    string DirectionsUrl,
+    PlanPlaceFacts? Facts,
+    int? DistanceFromPreviousMeters);
+
+/// <summary>Moves a step that names a place onto another step as its place, then removes it.</summary>
+public sealed record UseAsPlaceRequest(Guid? TargetItemId);
+
+/// <summary>The read-only link for sharing a plan, e.g. "/p/abc…" (the web adds its own origin).</summary>
+public sealed record PlanShareLink(string Token);
+
+/// <summary>A plan as friends see it through a share link: no notes, costs, budget or owner details.</summary>
+public sealed record SharedPlan(
+    string Title,
+    string? Occasion,
+    string TimeZone,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    IReadOnlyList<SharedPlanItem> Items,
+    int? TotalMinutes = null,
+    string? RouteUrl = null,
+    TimeOnly? StartTime = null,
+    TimeOnly? EndTime = null,
+    string? Area = null,
+    IReadOnlyList<string>? Guests = null,
+    Guid? CoverIdeaId = null);
+
+public sealed record SharedPlanItem(
+    PlanItemType ItemType,
+    Guid? ReferenceId,
+    string Title,
+    string? Subtitle,
+    string? PosterPath,
+    DateTime? StartsAt,
+    DateTime? EndsAt,
+    DateTimeOffset? StartsAtUtc,
+    DateTimeOffset? EndsAtUtc,
+    string? PlaceName,
+    string? PlaceUrl,
+    PlanStepPlace? Place = null);
 
 /// <summary>Replaces the item's editable fields: anything not sent is cleared.</summary>
 /// <param name="Title">Custom items only.</param>
@@ -70,7 +150,13 @@ public sealed record PlanSummary(
     PlanItemPreview? NextItem,
     decimal? EstimatedTotal,
     string? Currency,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    TimeOnly? StartTime = null,
+    TimeOnly? EndTime = null,
+    string? Area = null,
+    IReadOnlyList<string>? Guests = null,
+    IReadOnlyList<string>? PlaceNames = null,
+    Guid? CoverIdeaId = null);
 
 /// <param name="Available">False when the idea or title it points at no longer exists (the saved title is shown).</param>
 /// <param name="Subtitle">The idea's summary, or a title's year and kind.</param>
@@ -90,13 +176,21 @@ public sealed record PlanItemView(
     DateTimeOffset? StartsAtUtc,
     DateTimeOffset? EndsAtUtc,
     decimal? EstimatedCost,
-    string? Notes);
+    string? Notes,
+    string? PlaceId = null,
+    string? PlaceName = null,
+    string? PlaceUrl = null,
+    PlanStepPlace? Place = null);
 
+/// <param name="ShareToken">Set while the plan has a share link.</param>
 public sealed record PlanDetails(
     PlanSummary Plan,
     string? Notes,
     decimal? BudgetAmount,
-    IReadOnlyList<PlanItemView> Items);
+    IReadOnlyList<PlanItemView> Items,
+    string? ShareToken = null,
+    int? TotalMinutes = null,
+    string? RouteUrl = null);
 
 /// <summary>Which plans to list: upcoming (scheduled, not yet over), drafts, past (done, cancelled or over), or all.</summary>
 internal enum PlanView

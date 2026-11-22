@@ -152,6 +152,12 @@ public class HomePlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoA
 
         public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) => Task.FromResult<PlaceExtras?>(null);
 
+        /// <summary>Known places by id (for plans that keep only the id).</summary>
+        public Dictionary<string, PlaceCandidate> Known { get; } = [];
+
+        public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) =>
+            Task.FromResult(Known.GetValueOrDefault(externalId));
+
         public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
 }

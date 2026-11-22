@@ -976,7 +976,7 @@ function PlaceDialog({
                 item={{
                   type: "place",
                   name: p.name,
-                  notes: [p.address, p.sourceUrl].filter(Boolean).join(" · "),
+                  placeId: p.externalId,
                 }}
                 returnTo={returnTo}
                 plans={plans}
@@ -1212,14 +1212,13 @@ function Combinations({
         date,
         stops: option.stops.map((s) => ({
           label: s.label,
-          name:
-            movie && s.place.place.name && s.label === "Movie"
-              ? `${movie.title} at ${s.place.place.name}`
-              : s.place.place.name,
+          // The step says what it is ("Dinner", "Movie: Kalki"); the place is attached separately.
+          name: movie && s.label === "Movie" ? `Movie: ${movie.title}` : s.label,
           startsAt: s.startsAt,
           endsAt: s.endsAt,
-          address: s.place.place.address,
-          mapsUrl: s.place.place.sourceUrl,
+          placeId: s.place.place.externalId,
+          placeName: s.place.place.name,
+          kind: /dinner|lunch|brunch|breakfast|food|dessert|coffee|snack|drinks/i.test(s.label) ? "restaurant" : "activity",
         })),
       });
       if (outcome.ok)

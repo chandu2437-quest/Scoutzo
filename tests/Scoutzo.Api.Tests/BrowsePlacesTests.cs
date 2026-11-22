@@ -98,6 +98,8 @@ public class BrowsePlacesTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
         public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken ct) => Task.FromResult(new PlacesProviderStatus(true, "Fake"));
         public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken ct) => throw new HttpRequestException("provider down");
         public Task<PlaceExtras?> GetExtrasAsync(string placeId, CancellationToken ct) => Task.FromResult<PlaceExtras?>(null);
+        public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken ct) => Task.FromResult<PlaceCandidate?>(null);
+
         public Task<string?> GetPhotoUriAsync(string name, int maxWidth, CancellationToken ct) => Task.FromResult<string?>(null);
     }
 

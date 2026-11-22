@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shared/plans/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A shared plan, read-only: title, dates and steps with places. No notes, costs, budget or owner. */
+        get: operations["Plans_GetShared"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/items": {
         parameters: {
             query?: never;
@@ -862,6 +879,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans/{id}/items/{itemId}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets where a step happens (a place id and/or its name). The step keeps its title and time. */
+        put: operations["Plans_SetItemPlace"];
+        post?: never;
+        /** Removes a step's place. */
+        delete: operations["Plans_ClearItemPlace"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/items/{itemId}/use-as-place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Moves one of your own steps onto another step as its place, then removes it. */
+        post: operations["Plans_UseAsPlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates (or returns) a read-only share link token for the plan. */
+        post: operations["Plans_Share"];
+        /** Turns the plan's share link off; old links stop working. */
+        delete: operations["Plans_Unshare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/{id}/items/reorder": {
         parameters: {
             query?: never;
@@ -902,6 +972,9 @@ export interface components {
             /** Format: double */
             estimatedCost: null | number;
             notes: null | string;
+            placeId?: null | string;
+            placeName?: null | string;
+            placeKind?: null | string;
         };
         AvailabilityChange: {
             /** Format: uuid */
@@ -1072,6 +1145,9 @@ export interface components {
             /** Format: date */
             endDate: null | string;
             country: null | string;
+            /** Format: time */
+            startTime?: null | string;
+            area?: null | string;
         };
         ExperienceDetails: {
             experience: components["schemas"]["ExperienceSummary"];
@@ -1410,6 +1486,10 @@ export interface components {
             /** Format: double */
             budgetAmount: null | number;
             items: components["schemas"]["PlanItemView"][];
+            shareToken?: null | string;
+            /** Format: int32 */
+            totalMinutes?: null | number;
+            routeUrl?: null | string;
         };
         PlanItemPreview: {
             /** Format: uuid */
@@ -1443,9 +1523,43 @@ export interface components {
             /** Format: double */
             estimatedCost: null | number;
             notes: null | string;
+            placeId?: null | string;
+            placeName?: null | string;
+            placeUrl?: null | string;
+            place?: null | components["schemas"]["PlanStepPlace"];
+        };
+        PlanPlaceFacts: {
+            category: null | string;
+            /** Format: double */
+            rating: null | number;
+            /** Format: int32 */
+            ratingCount: null | number;
+            /** Format: int32 */
+            priceLevel: null | number;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            address: null | string;
+            openNow: null | boolean;
+            photoName: null | string;
+            websiteUrl?: null | string;
+        };
+        PlanShareLink: {
+            token: string;
         };
         /** @enum {unknown} */
         PlanStatus: "draft" | "scheduled" | "completed" | "cancelled";
+        PlanStepPlace: {
+            name: string;
+            kind: null | string;
+            placeId: null | string;
+            mapUrl: string;
+            directionsUrl: string;
+            facts: null | components["schemas"]["PlanPlaceFacts"];
+            /** Format: int32 */
+            distanceFromPreviousMeters: null | number;
+        };
         PlanSummary: {
             /** Format: uuid */
             id: string;
@@ -1466,6 +1580,15 @@ export interface components {
             currency: null | string;
             /** Format: date-time */
             updatedAt: string;
+            /** Format: time */
+            startTime?: null | string;
+            /** Format: time */
+            endTime?: null | string;
+            area?: null | string;
+            guests?: null | string[];
+            placeNames?: null | string[];
+            /** Format: uuid */
+            coverIdeaId?: null | string;
         };
         PreferenceOption: {
             code: string;
@@ -1628,6 +1751,51 @@ export interface components {
         };
         /** @enum {unknown} */
         SavedItemType: "title" | "experience";
+        SetPlanItemPlaceRequest: {
+            placeId: null | string;
+            name: null | string;
+            kind?: null | string;
+        };
+        SharedPlan: {
+            title: string;
+            occasion: null | string;
+            timeZone: string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            endDate: null | string;
+            items: components["schemas"]["SharedPlanItem"][];
+            /** Format: int32 */
+            totalMinutes?: null | number;
+            routeUrl?: null | string;
+            /** Format: time */
+            startTime?: null | string;
+            /** Format: time */
+            endTime?: null | string;
+            area?: null | string;
+            guests?: null | string[];
+            /** Format: uuid */
+            coverIdeaId?: null | string;
+        };
+        SharedPlanItem: {
+            itemType: components["schemas"]["PlanItemType"];
+            /** Format: uuid */
+            referenceId: null | string;
+            title: string;
+            subtitle: null | string;
+            posterPath: null | string;
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: date-time */
+            endsAt: null | string;
+            /** Format: date-time */
+            startsAtUtc: null | string;
+            /** Format: date-time */
+            endsAtUtc: null | string;
+            placeName: null | string;
+            placeUrl: null | string;
+            place?: null | components["schemas"]["PlanStepPlace"];
+        };
         TagValue: {
             code: string;
             name: string;
@@ -1724,12 +1892,23 @@ export interface components {
             clearBudget: null | boolean;
             currency: null | string;
             status: null | string;
+            /** Format: time */
+            startTime?: null | string;
+            /** Format: time */
+            endTime?: null | string;
+            clearTimes?: null | boolean;
+            area?: null | string;
+            guests?: null | string[];
         };
         UpdatePreferencesRequest: {
             interests: null | string[];
             cuisines: null | string[];
             movieGenres: null | string[];
             movieLanguages: null | string[];
+        };
+        UseAsPlaceRequest: {
+            /** Format: uuid */
+            targetItemId: null | string;
         };
         VerifyEmailRequest: {
             /** Format: uuid */
@@ -1789,6 +1968,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PreferenceOptionsResponse"];
                 };
+            };
+        };
+    };
+    Plans_GetShared: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedPlan"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3558,6 +3766,196 @@ export interface operations {
             path: {
                 id: string;
                 itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_SetItemPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPlanItemPlaceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItemView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_ClearItemPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanItemView"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_UseAsPlace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UseAsPlaceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_Share: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanShareLink"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_Unshare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
             };
             cookie?: never;
         };

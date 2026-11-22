@@ -113,13 +113,13 @@ export type SaveEveningResult = { ok: true; planId: string } | { ok: false; erro
 
 /**
  * Saves one combination as a new plan on the chosen date: one timed step per stop, named after the venue, with the
- * address and the Google Maps link in its notes.
+ * place (id, name and kind), so the plan shows Directions and live details.
  */
 export async function saveCombinationAsPlan(input: {
   title: string;
   occasion: string | null;
   date: string;
-  stops: { label: string; name: string; startsAt: string; endsAt: string; address: string | null; mapsUrl: string }[];
+  stops: { label: string; name: string; startsAt: string; endsAt: string; placeId: string; placeName: string; kind: "restaurant" | "activity" }[];
 }): Promise<SaveEveningResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date) || input.stops.length === 0 || input.stops.length > 5) {
     return { ok: false, error: "Couldn't save this plan." };
@@ -144,12 +144,16 @@ export async function saveCombinationAsPlan(input: {
       body: {
         itemType: "custom",
         referenceId: null,
-        title: `${stop.label}: ${stop.name}`.slice(0, 120),
+        title: stop.name.slice(0, 120),
         startsAt: valid ? `${input.date}T${stop.startsAt}:00` : null,
         // A late show ending after midnight keeps only its start time (plans don't cross dates yet).
         endsAt: valid && !endsNextDay ? `${input.date}T${stop.endsAt}:00` : null,
         estimatedCost: null,
-        notes: [stop.address, stop.mapsUrl].filter(Boolean).join(" · ").slice(0, 1000),
+        notes: null,
+        // The place itself (id + name + our kind), so the plan shows what it is, Directions and live details.
+        placeId: /^[A-Za-z0-9_-]{1,300}$/.test(stop.placeId) ? stop.placeId : null,
+        placeName: stop.placeName.slice(0, 120),
+        placeKind: stop.kind,
       },
     });
     if (!added.ok) return { ok: false, error: problemMessage(added, "Couldn't add a stop to the plan.") };
