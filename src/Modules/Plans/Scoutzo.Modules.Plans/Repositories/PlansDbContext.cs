@@ -17,6 +17,10 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
 
     public DbSet<PlanShare> Shares => Set<PlanShare>();
 
+    public DbSet<PlanInvitation> Invitations => Set<PlanInvitation>();
+
+    public DbSet<PlanRsvpSettings> RsvpSettings => Set<PlanRsvpSettings>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -58,6 +62,36 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.HasIndex(s => s.TokenHash).IsUnique();
             e.HasIndex(s => s.PlanId);
             e.HasOne<Plan>().WithMany().HasForeignKey(s => s.PlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlanInvitation>(e =>
+        {
+            e.ToTable("PlanInvitations", t =>
+            {
+                t.HasCheckConstraint("CK_PlanInvitations_Extras", "[ExtrasRequested] >= 0 AND [ExtrasApproved] >= 0 AND [ExtrasApproved] <= [ExtrasRequested]");
+            });
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Id).ValueGeneratedNever();
+            e.Property(i => i.Name).HasMaxLength(PlanRecord.MaxGuestNameLength);
+            e.Property(i => i.TokenHash).HasMaxLength(32).IsFixedLength();
+            e.HasIndex(i => i.TokenHash).IsUnique().HasFilter("[TokenHash] IS NOT NULL");
+            e.HasIndex(i => i.PlanId);
+            e.Property(i => i.Status).HasMaxLength(16).IsUnicode(false);
+            e.Property(i => i.ResponseName).HasMaxLength(80);
+            e.Property(i => i.Note).HasMaxLength(500);
+            e.HasOne<Plan>().WithMany().HasForeignKey(i => i.PlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlanRsvpSettings>(e =>
+        {
+            e.ToTable("PlanRsvpSettings", t =>
+            {
+                t.HasCheckConstraint("CK_PlanRsvpSettings_Limits", "[MaxExtras] BETWEEN 0 AND 5 AND ([Capacity] IS NULL OR [Capacity] >= 1)");
+            });
+            e.HasKey(s => s.PlanId);
+            e.Property(s => s.DeadlineLocal).HasColumnType("datetime2(0)");
+            e.Property(s => s.Version).IsRowVersion();
+            e.HasOne<Plan>().WithOne().HasForeignKey<PlanRsvpSettings>(s => s.PlanId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PlanItem>(e =>

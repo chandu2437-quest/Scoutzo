@@ -22,11 +22,13 @@ public sealed class PlansModule : IModule
 
         // Repositories
         services.AddScoped<IPlansRepository, PlansRepository>();
+        services.AddScoped<IRsvpRepository, RsvpRepository>();
 
         // Managers
         services.AddOptions<Limits>().Bind(configuration.GetSection("Plans:Limits"));
         services.AddMemoryCache();
         services.AddScoped<PlansManager>();
+        services.AddScoped<RsvpManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

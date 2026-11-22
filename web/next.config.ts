@@ -13,12 +13,20 @@ const nextConfig: NextConfig = {
     loader: "custom",
     loaderFile: "./src/lib/tmdb-image-loader.ts",
   },
-  // Shared plans (/p/<token>): the token is the permission, so it must not leak through Referer headers, caches or search
+  // Shared plans (/p/<token>) and personal invites (/i/<token>): the token is the permission, so it must not leak through Referer headers, caches or search
   // engines; a revoked link must stop working on the next request.
   async headers() {
     return [
       {
         source: "/p/:token*",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      },
+      {
+        source: "/i/:token*",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "Cache-Control", value: "private, no-store" },

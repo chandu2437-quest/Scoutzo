@@ -283,7 +283,9 @@ internal static class PlansDtoMappings
         x.UpdatedAt,
         x.ExpiresAt,
         x.BudgetAmount,
-        x.Currency);
+        x.Currency,
+        x.Going,
+        x.Maybe);
 
     public static SharedPlanItemDto ToDto(this SharedPlanItem x) => new(
         x.ItemType,

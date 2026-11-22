@@ -4,7 +4,6 @@ import { useCallback, useRef, useState, useTransition } from "react";
 import {
   deletePlan,
   renamePlan,
-  setGuests,
   setPlanStatus,
   sharePlan,
   unsharePlan,
@@ -81,95 +80,6 @@ export function EventTitle({
       </button>
       {error && <p className="w-full text-sm text-danger">{error}</p>}
     </form>
-  );
-}
-
-/** Who's coming: "You + Ravi, Priya" with + Invite to add a name and × to remove one (names only). */
-export function GuestList({
-  planId,
-  guests,
-}: {
-  planId: string;
-  guests: string[];
-}) {
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const save = (next: string[]) =>
-    start(async () => {
-      const result = await setGuests(planId, next);
-      setError(result.error ?? null);
-      if (!result.error) {
-        setName("");
-        setAdding(false);
-      }
-    });
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 text-sm">
-      <span aria-hidden>👥</span>
-      <span className="font-medium">You</span>
-      {guests.map((g) => (
-        <span
-          key={g}
-          className="inline-flex h-7 items-center gap-1 rounded-full bg-bg/80 pl-2.5 pr-1 text-[13px] ring-1 ring-border"
-        >
-          {g}
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => save(guests.filter((x) => x !== g))}
-            aria-label={`Remove ${g}`}
-            className="grid size-5 place-items-center rounded-full text-xs text-muted hover:bg-surface hover:text-danger"
-          >
-            ×
-          </button>
-        </span>
-      ))}
-      {adding ? (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (name.trim()) save([...guests, name.trim()]);
-          }}
-          className="flex items-center gap-1"
-        >
-          <input
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={50}
-            placeholder="Friend's name"
-            aria-label="Friend's name"
-            className="h-7 w-36 rounded-full border border-accent bg-bg px-3 text-[13px] outline-none"
-          />
-          <button
-            type="submit"
-            disabled={pending}
-            className="h-7 rounded-full bg-accent px-3 text-xs font-semibold text-accent-fg"
-          >
-            Add
-          </button>
-          <button
-            type="button"
-            onClick={() => setAdding(false)}
-            className="h-7 px-1 text-xs text-muted"
-          >
-            Cancel
-          </button>
-        </form>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="h-7 rounded-full px-2.5 text-[13px] font-semibold text-accent hover:bg-accent/10"
-        >
-          + Invite
-        </button>
-      )}
-      {error && <span className="w-full text-xs text-danger">{error}</span>}
-    </div>
   );
 }
 

@@ -18,8 +18,11 @@ function duration(minutes: number) {
  */
 export function PlanSummaryPanel({
   plan,
+  confirmed = null,
 }: {
   plan: SavedPlanForBuilder & { plan: { currency?: string | null } };
+  /** People confirmed through RSVP (the organizer included), when the plan has guests. */
+  confirmed?: number | null;
 }) {
   const draft = fromSaved(plan);
   const s = summarize(draft);
@@ -33,8 +36,10 @@ export function PlanSummaryPanel({
         <div className={row}>
           <dt className="text-muted">Who & what</dt>
           <dd>
-            {draft.people} {draft.people === 1 ? "person" : "people"} ·{" "}
-            {draft.items.length}{" "}
+            {confirmed !== null
+              ? `${confirmed} going`
+              : `${draft.people} ${draft.people === 1 ? "person" : "people"}`}{" "}
+            · {draft.items.length}{" "}
             {draft.items.length === 1 ? "activity" : "activities"}
           </dd>
         </div>

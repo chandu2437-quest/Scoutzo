@@ -296,7 +296,8 @@ public class PlansTests(SqlServerFixture db)
 
         var token = (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString();
         var shared = await (await db.Factory.CreateClient().GetAsync($"/api/shared/plans/{token}")).Json();
-        Assert.Equal(["Ravi", "Priya"], shared.GetProperty("guests").EnumerateArray().Select(g => g.GetString()));
+        Assert.Equal(JsonValueKind.Null, shared.GetProperty("guests").ValueKind); // a public link never names the guests
+        Assert.Equal(0, shared.GetProperty("going").GetInt32());
         Assert.Equal("11:00:00", shared.GetProperty("startTime").GetString());
 
         var cleared = await (await owner.PatchAsJsonAsync($"/api/plans/{id}", new { clearTimes = true, area = "" })).Json();

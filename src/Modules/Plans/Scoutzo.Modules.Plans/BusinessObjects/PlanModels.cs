@@ -171,7 +171,9 @@ public sealed record SharedPlan(
     DateTimeOffset? UpdatedAt = null,
     DateTimeOffset? ExpiresAt = null,
     decimal? BudgetAmount = null,
-    string? Currency = null);
+    string? Currency = null,
+    int Going = 0,
+    int Maybe = 0);
 
 public sealed record SharedPlanItem(
     PlanItemType ItemType,

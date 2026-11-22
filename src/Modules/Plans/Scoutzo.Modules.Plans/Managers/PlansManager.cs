@@ -20,7 +20,7 @@ internal sealed class PlansManager(
     IOptions<Limits> limits,
     TimeProvider time,
     IPlacesProvider places,
-    IMemoryCache cache)
+    IMemoryCache cache, IRsvpRepository rsvp)
 {
     /// <summary>How long a place's live facts are reused across plan views (provider calls cost money).</summary>
     private static readonly TimeSpan PlaceFactsLifetime = TimeSpan.FromMinutes(10);
@@ -317,7 +317,15 @@ internal sealed class PlansManager(
             plan.Status = status;
         }
 
-        return await SaveAsync(plan, async () => await DetailsAsync(plan, ct), ct);
+        return await SaveAsync(plan, async () =>
+        {
+            if (request.Guests is not null)
+            {
+                await rsvp.SyncNamesAsync(plan.Id, plan.Guests, time.GetUtcNow(), ct); // invitations follow the guest list
+            }
+
+            return await DetailsAsync(plan, ct);
+        }, ct);
     }
 
     public Task<bool> DeleteAsync(Guid userId, Guid id, CancellationToken ct) => plans.DeleteAsync(userId, id, ct);
@@ -835,16 +843,26 @@ internal sealed class PlansManager(
             return null;
         }
 
+        return await PublicViewAsync(plan, share.ShowCosts, share.ExpiresAt, ct);
+    }
+
+    /// <summary>
+    /// The plan as anyone with a link sees it. Guests appear only as counts (going / maybe), never by name; costs and the
+    /// budget only when <paramref name="showCosts"/>.
+    /// </summary>
+    internal async Task<SharedPlan> PublicViewAsync(PlanRecord plan, bool showCosts, DateTimeOffset? expiresAt, CancellationToken ct)
+    {
         var details = await DetailsAsync(plan, ct);
-        var costs = share.ShowCosts;
         var records = plan.Items.ToDictionary(i => i.Id);
+        var invitations = await rsvp.ListAsync(plan.Id, ct);
         return new SharedPlan(plan.Title, plan.Occasion, plan.TimeZoneId, plan.StartDate, plan.EndDate,
             [.. details.Items.Select(i => new SharedPlanItem(i.ItemType, i.Available ? i.ReferenceId : null, i.Title, i.Subtitle, i.PosterPath,
                 i.StartsAt, i.EndsAt, i.StartsAtUtc, i.EndsAtUtc, i.PlaceName, i.PlaceUrl, i.Place,
-                i.StepKind, costs ? records[i.Id].EstimatedCost : null))],
+                i.StepKind, showCosts ? records[i.Id].EstimatedCost : null))],
             details.TotalMinutes, details.RouteUrl,
-            plan.StartTime, plan.EndTime, plan.Area, plan.Guests, details.Plan.CoverIdeaId, plan.PartySize,
-            plan.UpdatedAt, share.ExpiresAt, costs ? plan.BudgetAmount : null, costs ? plan.Currency : null);
+            plan.StartTime, plan.EndTime, plan.Area, Guests: null, details.Plan.CoverIdeaId, plan.PartySize,
+            plan.UpdatedAt, expiresAt, showCosts ? plan.BudgetAmount : null, showCosts ? plan.Currency : null,
+            Going: invitations.Count(i => i.Status == RsvpStatus.Going), Maybe: invitations.Count(i => i.Status == RsvpStatus.Maybe));
     }
 
     /// <summary>SHA-256 of a share token (ASCII), as stored.</summary>

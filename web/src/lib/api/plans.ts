@@ -33,3 +33,20 @@ export async function getSharedPlan(token: string): Promise<SharedPlan | null> {
   if (!/^[A-Za-z0-9_-]{22}$|^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   return apiGet<SharedPlan>(`/api/shared/plans/${token}`);
 }
+
+export type InviteView = Schemas["InviteView"];
+export type PlanPeople = Schemas["PlanPeople"];
+
+/** What a guest sees through their personal invite link (no account), or null for an unknown or revoked link. */
+export async function getInvite(token: string): Promise<InviteView | null> {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  return apiGet<InviteView>(`/api/invites/${token}`);
+}
+
+/** The organizer's guest list with answers and the headcount. */
+export async function getPeople(planId: string): Promise<PlanPeople | null> {
+  const result = await sessionFetch<PlanPeople>(
+    `/api/plans/${encodeURIComponent(planId)}/people`,
+  );
+  return result.ok ? result.data : null;
+}

@@ -950,12 +950,151 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans/{id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Guests with their answers, the headcount and the RSVP settings (organizer only). */
+        get: operations["Plans_People"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Invites a guest by name and returns their personal link token (shown once; only its hash is kept). */
+        post: operations["Plans_AddInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/invitations/{invitationId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A new personal link for a guest; their old link stops working. */
+        post: operations["Plans_NewInvitationLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a guest; their link stops working. */
+        delete: operations["Plans_RemoveInvitation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/invitations/{invitationId}/extras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approves a guest's extra guests (409 if they don't fit the capacity) or turns the request down. */
+        post: operations["Plans_DecideExtras"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plans/{id}/rsvp-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Extras on/off, max extras per invite (0-5), capacity (409 below the confirmed count), approval, deadline (local time). */
+        put: operations["Plans_UpdateRsvpSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The plan as the guest sees it, with their own answer. 404 for unknown or revoked links. */
+        get: operations["Invites_Get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{token}/rsvp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** The guest's answer: going | maybe | declined, name, extra guests, a note for the organizer. 409 when closed or full. */
+        put: operations["Invites_Respond"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {unknown} */
         AccessType: "subscription" | "free" | "ads" | "rent" | "buy";
+        AddInvitationRequest: {
+            name: null | string;
+        };
         AddItemRequest: {
             itemType: null | components["schemas"]["SavedItemType"];
             /** Format: uuid */
@@ -1203,8 +1342,29 @@ export interface components {
         };
         /** @enum {unknown} */
         ExperienceType: "idea" | "place" | "event";
+        ExtrasDecisionRequest: {
+            approve: null | boolean;
+        };
         ForgotPasswordRequest: {
             email: null | string;
+        };
+        Headcount: {
+            /** Format: int32 */
+            confirmed: number;
+            /** Format: int32 */
+            going: number;
+            /** Format: int32 */
+            maybe: number;
+            /** Format: int32 */
+            declined: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            extrasAwaitingApproval: number;
+            /** Format: int32 */
+            capacity: null | number;
+            /** Format: int32 */
+            spotsLeft: null | number;
         };
         /** @enum {unknown} */
         HomePlacesKind: "food" | "activity" | null;
@@ -1246,6 +1406,49 @@ export interface components {
             placeSearch: string;
             /** Format: int32 */
             minutes: number;
+        };
+        InvitationLink: {
+            invitation: components["schemas"]["InvitationView"];
+            token: string;
+        };
+        InvitationView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            status: string;
+            responseName: null | string;
+            /** Format: int32 */
+            extrasRequested: number;
+            /** Format: int32 */
+            extrasApproved: number;
+            note: null | string;
+            /** Format: date-time */
+            respondedAt: null | string;
+            hasLink: boolean;
+        };
+        InviteView: {
+            plan: components["schemas"]["SharedPlan"];
+            invitedAs: string;
+            status: string;
+            responseName: null | string;
+            /** Format: int32 */
+            extrasRequested: number;
+            /** Format: int32 */
+            extrasApproved: number;
+            note: null | string;
+            allowExtras: boolean;
+            /** Format: int32 */
+            maxExtras: number;
+            requireApproval: boolean;
+            /** Format: date-time */
+            deadline: null | string;
+            closed: boolean;
+            /** Format: int32 */
+            spotsLeft: null | number;
+            /** Format: int32 */
+            going: number;
+            /** Format: int32 */
+            maybe: number;
         };
         ItemAvailability: {
             /** Format: uuid */
@@ -1544,6 +1747,11 @@ export interface components {
             /** @default custom */
             stepKind: string;
         };
+        PlanPeople: {
+            settings: components["schemas"]["RsvpSettingsView"];
+            headcount: components["schemas"]["Headcount"];
+            invitations: components["schemas"]["InvitationView"][];
+        };
         PlanPlaceFacts: {
             category: null | string;
             /** Format: double */
@@ -1763,6 +1971,23 @@ export interface components {
             maxMinutes: null | number;
             interests: string[];
         };
+        RespondRequest: {
+            status: null | string;
+            name: null | string;
+            /** Format: int32 */
+            extras: null | number;
+            note: null | string;
+        };
+        RsvpSettingsView: {
+            allowExtras: boolean;
+            /** Format: int32 */
+            maxExtras: number;
+            /** Format: int32 */
+            capacity: null | number;
+            requireApproval: boolean;
+            /** Format: date-time */
+            deadline: null | string;
+        };
         SavedItem: {
             itemType: components["schemas"]["SavedItemType"];
             /** Format: uuid */
@@ -1857,6 +2082,16 @@ export interface components {
             /** Format: double */
             budgetAmount?: null | number;
             currency?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            going: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            maybe: number;
         };
         SharedPlanItem: {
             itemType: components["schemas"]["PlanItemType"];
@@ -1996,6 +2231,18 @@ export interface components {
             cuisines: null | string[];
             movieGenres: null | string[];
             movieLanguages: null | string[];
+        };
+        UpdateRsvpSettingsRequest: {
+            allowExtras: null | boolean;
+            /** Format: int32 */
+            maxExtras: null | number;
+            /** Format: int32 */
+            capacity: null | number;
+            clearCapacity: null | boolean;
+            requireApproval: null | boolean;
+            /** Format: date-time */
+            deadline: null | string;
+            clearDeadline: null | boolean;
         };
         UseAsPlaceRequest: {
             /** Format: uuid */
@@ -4145,6 +4392,300 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_People: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPeople"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_AddInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLink"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_NewInvitationLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationLink"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_RemoveInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_DecideExtras: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                invitationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExtrasDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPeople"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_UpdateRsvpSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRsvpSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanPeople"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Invites_Get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteView"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Invites_Respond: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespondRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteView"];
                 };
             };
             /** @description Bad Request */

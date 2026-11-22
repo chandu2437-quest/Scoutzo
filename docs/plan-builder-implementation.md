@@ -140,6 +140,29 @@ on Save. There is no web unit-test runner yet, so the reducer is covered by the 
 sanitized); no feature flag (the old New plan form was removed in P0-B, so there is nothing to fall back to; rollback is
 redeploying the previous version, and the migrations only add).
 
+## RSVP (spec §23–24, P0 part): done (2026-11-22)
+
+- **Data:** `plans.PlanInvitations` (one per guest name: label, personal link hash, status pending/going/maybe/declined,
+  the name they answered with, extras requested/approved, a note for the organizer) and `plans.PlanRsvpSettings` (extras
+  on/off, max 0–5, capacity incl. the organizer, approval, deadline as local time + UTC, a version). Migration
+  `PlanInvitationsAndRsvp`. The plan's guest list stays the organizer's list; invitations follow it (created on demand,
+  so existing names need no data migration).
+- **Rules:** confirmed = organizer + going + approved extras; maybe and requested extras never count. Every answer or
+  approval saves against the settings' version and retries, so two guests can't take the last spot (tested with six at
+  once). Capacity can't be set below the confirmed count (no silent evictions). Declining clears extras. After the
+  deadline answers are locked.
+- **API:** `GET /api/plans/{id}/people`, `POST …/invitations` (returns the link token once), `POST …/invitations/{id}/link`
+  (new link, old one stops), `DELETE …/invitations/{id}`, `POST …/invitations/{id}/extras {approve}`,
+  `PUT …/rsvp-settings`; guests: `GET /api/invites/{token}`, `PUT /api/invites/{token}/rsvp` (no account; no-store,
+  noindex; rate limited). Public share links now show counts (going / maybe), never guest names.
+- **Web:** plan page "Guests & RSVP" (headcount, invite by name, Copy link / WhatsApp per guest, approve extras, remove,
+  settings) and a header line "3 going · 1 maybe · 1 waiting"; the summary uses the confirmed count. `/i/{token}`: the
+  guest's page (Going / Maybe / Can't make it, name, Just me / +1…, private note, Edit response, closed/full states).
+
+**Deviations:** invites are links the organizer sends (no email / contacts stored, no notifications yet: Sprint 4); the
+personal link is read on each visit rather than exchanged for a guest session; proposals, polls and expenses (§25–27)
+are not built.
+
 ## Delivery slices (each a small reviewable commit, screenshots at 1440×900 and 390×844)
 
 - **P0-B** Builder shell `/plans/new` (picker · timeline · summary; mobile editor + picker sheet + review), `usePlanBuilder`

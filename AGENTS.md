@@ -207,7 +207,7 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   `StartTime`, `EndTime`, `Area` and guest names (`GuestsJson`, up to 20, no accounts or contacts). Sharing (v2): `POST
   /api/plans/{id}/share` `{expiry: 7d|30d|never, showCosts}` returns a 256-bit token once (only its hash is stored in
   `plans.PlanShares`); friends open `/p/{token}` (no sign-in, no-store/noindex/no-referrer; notes never shared; costs and
-  budget only when shown) and can "Make this plan mine" (`/plans/new?from=`); `DELETE …/share` revokes. Each place step stores our kind label (`PlaceKind`: restaurant | activity | getaway; guessed from the provider's type for
+  budget only when shown) and can "Make this plan mine" (`/plans/new?from=`); `DELETE …/share` revokes. **RSVP:** each guest name is an invitation with a personal link (`/i/{token}`, hash stored, no account): Going / Maybe / Can't, name, extras (organizer's max, optional approval), private note, deadline; capacity is never overbooked (answers save against `PlanRsvpSettings`' version); the plan page has "Guests & RSVP"; public share links show only counts. Each place step stores our kind label (`PlaceKind`: restaurant | activity | getaway; guessed from the provider's type for
   older steps). Plan views (own and shared) add per place live provider facts (type such as "South Indian restaurant", rating,
   price level, location, open now) via `IPlacesProvider.GetPlaceAsync` (search-tier fields; cached 10 min in memory; never
   stored), the distance from the previous place, Directions (turn-by-turn `maps/dir` to the place id), the plan's total time

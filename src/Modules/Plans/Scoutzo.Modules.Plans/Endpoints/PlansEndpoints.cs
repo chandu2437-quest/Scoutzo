@@ -84,6 +84,7 @@ internal static class PlansEndpoints
             .WithName("Plans_ReorderItems")
             .WithSummary("Puts the plan's items in a new order (all items, each once), in one transaction.");
 
+        endpoints.MapRsvpEndpoints();
         return endpoints;
     }
 
@@ -241,7 +242,7 @@ internal static class PlansEndpoints
         Guid id, ReorderPlanItemsRequestDto request, ICurrentUser user, PlansManager plans, CancellationToken ct) =>
         Map(await plans.ReorderAsync(user.RequiredUserId, id, request.ToModel(), ct), v => TypedResults.Ok(v.ToDto()));
 
-    private static Results<Ok<TDto>, NotFound, ValidationProblem, ProblemHttpResult> Map<T, TDto>(Result<T> result, Func<T, Ok<TDto>> ok) =>
+    internal static Results<Ok<TDto>, NotFound, ValidationProblem, ProblemHttpResult> Map<T, TDto>(Result<T> result, Func<T, Ok<TDto>> ok) =>
         result.Outcome switch
         {
             Outcome.Ok => ok(result.Value!),
@@ -250,11 +251,11 @@ internal static class PlansEndpoints
             _ => Problem(result),
         };
 
-    private static ValidationProblem Invalid<T>(Result<T> result) =>
+    internal static ValidationProblem Invalid<T>(Result<T> result) =>
         TypedResults.ValidationProblem(new Dictionary<string, string[]> { [result.Field!] = [result.Error!] });
 
     /// <summary>Limit reached → 403 with <c>code: limit_reached</c>; concurrent edit → 409.</summary>
-    private static ProblemHttpResult Problem<T>(Result<T> result) => result.Outcome == Outcome.LimitReached
+    internal static ProblemHttpResult Problem<T>(Result<T> result) => result.Outcome == Outcome.LimitReached
         ? TypedResults.Problem(
             title: "Limit reached", detail: result.Error, statusCode: StatusCodes.Status403Forbidden,
             extensions: new Dictionary<string, object?> { ["code"] = "limit_reached" })

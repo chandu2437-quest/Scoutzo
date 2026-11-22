@@ -18,6 +18,11 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
             ? ToRecord(plan)
             : null;
 
+    public async Task<PlanRecord?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
+        await db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.Id == id, cancellationToken) is { } plan
+            ? ToRecord(plan)
+            : null;
+
     public async Task<PlanRecord?> FindByClientDraftIdAsync(Guid ownerId, Guid clientDraftId, CancellationToken cancellationToken) =>
         await db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.OwnerId == ownerId && p.ClientDraftId == clientDraftId, cancellationToken) is { } plan
             ? ToRecord(plan)

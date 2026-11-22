@@ -128,6 +128,64 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("ExtrasApproved")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExtrasRequested")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ResponseName")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<byte[]>("TokenHash")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasFilter("[TokenHash] IS NOT NULL");
+
+                    b.ToTable("PlanInvitations", "plans", t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanInvitations_Extras", "[ExtrasRequested] >= 0 AND [ExtrasApproved] >= 0 AND [ExtrasApproved] <= [ExtrasRequested]");
+                        });
+                });
+
             modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanItem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -205,6 +263,46 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanRsvpSettings", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AllowExtras")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("Capacity")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DeadlineLocal")
+                        .HasColumnType("datetime2(0)");
+
+                    b.Property<DateTimeOffset?>("DeadlineUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("MaxExtras")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequireApproval")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("PlanId");
+
+                    b.ToTable("PlanRsvpSettings", "plans", t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanRsvpSettings_Limits", "[MaxExtras] BETWEEN 0 AND 5 AND ([Capacity] IS NULL OR [Capacity] >= 1)");
+                        });
+                });
+
             modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanShare", b =>
                 {
                     b.Property<Guid>("Id")
@@ -241,11 +339,29 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                     b.ToTable("PlanShares", "plans");
                 });
 
+            modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanInvitation", b =>
+                {
+                    b.HasOne("Scoutzo.Modules.Plans.DataObjects.Plan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanItem", b =>
                 {
                     b.HasOne("Scoutzo.Modules.Plans.DataObjects.Plan", null)
                         .WithMany("Items")
                         .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanRsvpSettings", b =>
+                {
+                    b.HasOne("Scoutzo.Modules.Plans.DataObjects.Plan", null)
+                        .WithOne()
+                        .HasForeignKey("Scoutzo.Modules.Plans.DataObjects.PlanRsvpSettings", "PlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

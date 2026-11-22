@@ -55,7 +55,6 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
   const cover = plan.coverIdeaId
     ? experiencePhoto({ id: plan.coverIdeaId })
     : null;
-  const guests = plan.guests ?? [];
 
   return (
     <article className="mx-auto flex max-w-3xl flex-col gap-4 sm:gap-6">
@@ -117,8 +116,12 @@ async function Shared({ params }: Pick<PageProps<"/p/[token]">, "params">) {
                 ` · budget ${formatMoney(plan.budgetAmount, plan.currency)}`}
             </p>
           )}
-          {guests.length > 0 && (
-            <p className="text-sm">👥 {["Host", ...guests].join(", ")}</p>
+          {/* Guests are never named on a public link; only counts. */}
+          {(plan.going > 0 || plan.maybe > 0) && (
+            <p className="text-sm">
+              👥 {plan.going + 1} going
+              {plan.maybe ? ` · ${plan.maybe} maybe` : ""}
+            </p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {plan.routeUrl && (

@@ -17,6 +17,9 @@ internal interface IPlansRepository
     /// <returns>False when a plan with the same owner and client draft id already exists.</returns>
     Task<bool> AddAsync(PlanRecord plan, CancellationToken cancellationToken);
 
+    /// <summary>A plan by id without an owner check, for links that carry their own permission (invites).</summary>
+    Task<PlanRecord?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>The owner's plan created from that client draft id, if any.</summary>
     Task<PlanRecord?> FindByClientDraftIdAsync(Guid ownerId, Guid clientDraftId, CancellationToken cancellationToken);
 
