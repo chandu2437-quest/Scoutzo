@@ -127,7 +127,8 @@ export function PeoplePanel({
       </form>
       <p className="text-xs text-muted">
         Each guest gets a personal link to answer (no account needed). Send it
-        yourself by WhatsApp or message.
+        yourself: Send, WhatsApp or Copy link (Scoutzo never sees your
+        contacts).
       </p>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -214,6 +215,31 @@ function Guest({
         <span className="ml-auto flex flex-wrap gap-1.5">
           {token ? (
             <>
+              {/* The phone's own share sheet (Messages, Telegram, …): no contacts access; falls back to copying. */}
+              <button
+                type="button"
+                onClick={async () => {
+                  const url = urlFor(token);
+                  try {
+                    if (navigator.share) {
+                      await navigator.share({
+                        title,
+                        text: `You're invited: ${title}. Tell me if you can come:`,
+                        url,
+                      });
+                    } else {
+                      await navigator.clipboard.writeText(url);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    }
+                  } catch {
+                    // Share sheet closed.
+                  }
+                }}
+                className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-fg"
+              >
+                Send
+              </button>
               <button
                 type="button"
                 onClick={async () => {

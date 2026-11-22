@@ -134,11 +134,12 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
                 {plan.area}
               </span>
             )}
-            <details className="group relative">
+            <details className="group open:basis-full lg:relative lg:open:basis-auto">
               <summary className="cursor-pointer list-none text-[13px] font-semibold text-accent hover:underline [&::-webkit-details-marker]:hidden">
                 {when ? "Edit date, time & place" : "Set date, time & place"}
               </summary>
-              <div className="absolute top-full left-0 z-30 mt-2 w-[min(36rem,calc(100vw-2rem))] rounded-xl border border-border bg-bg p-4 shadow-xl">
+              {/* Phones and tablets: full width under the header (anchored to the link it ran off-screen); hidden while closed so it never widens the page. */}
+              <div className="z-30 mt-2 hidden rounded-xl border border-border bg-bg p-4 shadow-xl group-open:block lg:absolute lg:top-full lg:left-0 lg:w-[min(36rem,calc(100vw-2rem))]">
                 <PlanDetailsForm
                   plan={{
                     id: plan.id,

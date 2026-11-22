@@ -173,9 +173,9 @@ export function StopPlaceDetails({
     stepTitle === place.name ? (area(f?.address) ?? null) : place.name;
 
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+    <div className="flex max-w-full min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-2">
       {/* Where it is (plain text) and its facts; Directions is the one way to the map. */}
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1 basis-48 space-y-0.5">
         {where && (
           <p className="flex min-w-0 items-center gap-1 text-sm font-medium">
             <span aria-hidden>📍</span>
