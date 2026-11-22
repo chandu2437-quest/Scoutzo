@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import { signOut } from "@/app/actions/auth";
 import { BookmarkIcon, CalendarIcon, CompassIcon, GridIcon, HelpIcon, InfoIcon, LogOutIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon, UtensilsIcon } from "./icons";
+import { ThemePicker } from "./theme-picker";
 import { useDismiss } from "./use-dismiss";
 
 type MenuItem = { href: string; label: string; Icon: (p: { className?: string }) => React.ReactNode };
@@ -85,6 +86,7 @@ export function UserMenu({ user }: { user: { displayName: string } | null }) {
               </div>
             </div>
           )}
+          <ThemePicker />
           <Group items={help} onPick={close} separated />
         </nav>
       )}

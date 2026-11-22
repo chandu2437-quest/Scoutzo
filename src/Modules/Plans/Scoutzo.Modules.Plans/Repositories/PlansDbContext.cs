@@ -15,6 +15,8 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
 
     public DbSet<PlanItem> Items => Set<PlanItem>();
 
+    public DbSet<PlanShare> Shares => Set<PlanShare>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -37,12 +39,25 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.Property(p => p.Notes).HasMaxLength(PlanRecord.MaxNotesLength);
             e.Property(p => p.ShareToken).HasMaxLength(PlanRecord.ShareTokenLength).IsUnicode(false);
             e.Property(p => p.Area).HasMaxLength(PlanRecord.MaxAreaLength);
+            e.Property(p => p.PartySize).HasDefaultValue(1);
             e.Property(p => p.GuestsJson).HasMaxLength(2000);
             e.HasIndex(p => p.ShareToken).IsUnique().HasFilter("[ShareToken] IS NOT NULL");
+            e.HasIndex(p => new { p.OwnerId, p.ClientDraftId }).IsUnique().HasFilter("[ClientDraftId] IS NOT NULL");
             e.Property(p => p.RowVersion).IsRowVersion();
             e.HasIndex(p => new { p.OwnerId, p.Status, p.StartDate });
             e.HasMany(p => p.Items).WithOne().HasForeignKey(i => i.PlanId).OnDelete(DeleteBehavior.Cascade);
             e.Navigation(p => p.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        modelBuilder.Entity<PlanShare>(e =>
+        {
+            e.ToTable("PlanShares");
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).ValueGeneratedNever();
+            e.Property(s => s.TokenHash).HasMaxLength(32).IsFixedLength();
+            e.HasIndex(s => s.TokenHash).IsUnique();
+            e.HasIndex(s => s.PlanId);
+            e.HasOne<Plan>().WithMany().HasForeignKey(s => s.PlanId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PlanItem>(e =>
@@ -63,6 +78,7 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.Property(i => i.PlaceId).HasMaxLength(PlanRecord.MaxPlaceIdLength).IsUnicode(false);
             e.Property(i => i.PlaceName).HasMaxLength(PlanRecord.MaxTitleLength);
             e.Property(i => i.PlaceKind).HasMaxLength(16).IsUnicode(false);
+            e.Property(i => i.StepKind).HasMaxLength(16).IsUnicode(false);
             // Not unique: reorders rewrite every sequence in one transaction.
             e.HasIndex(i => new { i.PlanId, i.Sequence });
             // For reminders (Sprint 4): upcoming items by instant.

@@ -23,6 +23,7 @@ import {
   type StepView,
 } from "@/components/plan-places";
 import { KindBadge, PlaceLink } from "@/components/plan-stop";
+import { PlanSummaryPanel } from "@/components/plan-builder/summary-panel";
 import { Poster } from "@/components/poster";
 import { getPlan, type PlanItemView } from "@/lib/api/plans";
 import { getCurrentUser } from "@/lib/api/session";
@@ -164,10 +165,16 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
             <p className="max-w-3xl text-sm text-muted">{details.notes}</p>
           )}
           <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Link
+              href={`/plans/${plan.id}/edit`}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-fg hover:opacity-90"
+            >
+              ✎ Edit plan
+            </Link>
             <ShareEvent
               planId={plan.id}
               title={plan.title}
-              token={details.shareToken ?? null}
+              sharing={details.sharing ?? null}
             />
             {details.routeUrl && (
               <a
@@ -206,73 +213,81 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
       </header>
 
       {/* The itinerary. */}
-      <section aria-labelledby="itinerary" className="space-y-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 id="itinerary" className="text-lg font-semibold tracking-tight">
-            Itinerary
-          </h2>
-          <span className="text-xs text-muted">
-            Times in {plan.timeZone.replace(/_/g, " ")}
-          </span>
-        </div>
+      {/* Itinerary, with the summary beside it on wide screens (below it on phones). */}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+        <section aria-labelledby="itinerary" className="min-w-0 space-y-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="itinerary" className="text-lg font-semibold tracking-tight">
+              Itinerary
+            </h2>
+            <span className="text-xs text-muted">
+              Times in {plan.timeZone.replace(/_/g, " ")}
+            </span>
+          </div>
 
-        {items.length === 0 ? (
-          <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
-            Nothing planned yet. Add a restaurant, an activity, a movie or your
-            own step below.
-          </p>
-        ) : (
-          <ol className="space-y-2">
-            {timed.map((item, i) => (
-              <li key={item.id} className="space-y-2">
-                {i > 0 && <Gap before={timed[i - 1]} after={item} />}
-                <StepRow
-                  viewerCountry={viewerCountry}
-                  planId={plan.id}
-                  item={item}
-                  steps={steps}
-                  area={plan.area ?? null}
-                  dates={dates}
-                  currency={plan.currency}
-                  index={items.indexOf(item)}
-                  count={items.length}
-                />
-              </li>
-            ))}
-            {untimed.length > 0 && (
-              <li
-                className="pt-2 text-xs font-semibold tracking-wide text-muted uppercase"
-                aria-hidden
-              >
-                No time yet
-              </li>
-            )}
-            {untimed.map((item) => (
-              <li key={item.id}>
-                <StepRow
-                  viewerCountry={viewerCountry}
-                  planId={plan.id}
-                  item={item}
-                  steps={steps}
-                  area={plan.area ?? null}
-                  dates={dates}
-                  currency={plan.currency}
-                  index={items.indexOf(item)}
-                  count={items.length}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
+          {items.length === 0 ? (
+            <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
+              Nothing planned yet. Add a restaurant, an activity, a movie or
+              your own step below.
+            </p>
+          ) : (
+            <ol className="space-y-2">
+              {timed.map((item, i) => (
+                <li key={item.id} className="space-y-2">
+                  {i > 0 && <Gap before={timed[i - 1]} after={item} />}
+                  <StepRow
+                    viewerCountry={viewerCountry}
+                    planId={plan.id}
+                    item={item}
+                    steps={steps}
+                    area={plan.area ?? null}
+                    dates={dates}
+                    currency={plan.currency}
+                    index={items.indexOf(item)}
+                    count={items.length}
+                  />
+                </li>
+              ))}
+              {untimed.length > 0 && (
+                <li
+                  className="pt-2 text-xs font-semibold tracking-wide text-muted uppercase"
+                  aria-hidden
+                >
+                  No time yet
+                </li>
+              )}
+              {untimed.map((item) => (
+                <li key={item.id}>
+                  <StepRow
+                    viewerCountry={viewerCountry}
+                    planId={plan.id}
+                    item={item}
+                    steps={steps}
+                    area={plan.area ?? null}
+                    dates={dates}
+                    currency={plan.currency}
+                    index={items.indexOf(item)}
+                    count={items.length}
+                  />
+                </li>
+              ))}
+            </ol>
+          )}
 
-        <AddToItinerary
-          planId={plan.id}
-          occasion={plan.occasion}
-          area={plan.area ?? null}
-        >
-          <AddCustomItem planId={plan.id} dates={dates} />
-        </AddToItinerary>
-      </section>
+          <AddToItinerary
+            planId={plan.id}
+            occasion={plan.occasion}
+            area={plan.area ?? null}
+          >
+            <AddCustomItem planId={plan.id} dates={dates} />
+          </AddToItinerary>
+        </section>
+        <aside>
+          <div className="lg:sticky lg:top-[88px]">
+            <PlanSummaryPanel plan={details} />
+          </div>
+        </aside>
+      </div>
     </article>
   );
 }

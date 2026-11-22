@@ -15,7 +15,8 @@ public sealed record AddPlanItemRequestDto(
     string? Notes,
     string? PlaceId = null,
     string? PlaceName = null,
-    string? PlaceKind = null);
+    string? PlaceKind = null,
+    string? StepKind = null);
 
 public sealed record CreatePlanRequestDto(
     string? Title,
@@ -25,16 +26,51 @@ public sealed record CreatePlanRequestDto(
     DateOnly? EndDate,
     string? Country,
     TimeOnly? StartTime = null,
-    string? Area = null);
+    string? Area = null,
+    int? PartySize = null,
+    Guid? ClientDraftId = null,
+    IReadOnlyList<SavePlanItemDto>? Items = null,
+    decimal? BudgetAmount = null,
+    TimeOnly? EndTime = null,
+    string? Notes = null,
+    string? Status = null);
+
+public sealed record SavePlanRequestDto(
+    string? Title,
+    DateOnly? StartDate,
+    DateOnly? EndDate,
+    TimeOnly? StartTime,
+    TimeOnly? EndTime,
+    string? Area,
+    int? PartySize,
+    decimal? BudgetAmount,
+    string? Notes,
+    string? Status,
+    IReadOnlyList<SavePlanItemDto>? Items);
+
+public sealed record SavePlanItemDto(
+    Guid? Id,
+    string? StepKind,
+    string? ItemType,
+    Guid? ReferenceId,
+    string? Title,
+    DateTime? StartsAt,
+    DateTime? EndsAt,
+    decimal? EstimatedCost,
+    string? Notes,
+    string? PlaceId,
+    string? PlaceName,
+    string? PlaceKind);
 
 public sealed record PlanDetailsDto(
     PlanSummaryDto Plan,
     string? Notes,
     decimal? BudgetAmount,
     IReadOnlyList<PlanItemViewDto> Items,
-    string? ShareToken = null,
+    PlanSharingDto? Sharing = null,
     int? TotalMinutes = null,
-    string? RouteUrl = null);
+    string? RouteUrl = null,
+    string? Version = null);
 
 public sealed record PlanItemPreviewDto(
     Guid Id,
@@ -59,7 +95,8 @@ public sealed record PlanItemViewDto(
     string? PlaceId = null,
     string? PlaceName = null,
     string? PlaceUrl = null,
-    PlanStepPlaceDto? Place = null);
+    PlanStepPlaceDto? Place = null,
+    string StepKind = "custom");
 
 public sealed record PlanSummaryDto(
     Guid Id,
@@ -80,7 +117,8 @@ public sealed record PlanSummaryDto(
     string? Area = null,
     IReadOnlyList<string>? Guests = null,
     IReadOnlyList<string>? PlaceNames = null,
-    Guid? CoverIdeaId = null);
+    Guid? CoverIdeaId = null,
+    int PartySize = 1);
 
 public sealed record ReorderPlanItemsRequestDto(
     IReadOnlyList<Guid>? ItemIds);
@@ -107,13 +145,18 @@ public sealed record UpdatePlanRequestDto(
     TimeOnly? EndTime = null,
     bool? ClearTimes = null,
     string? Area = null,
-    IReadOnlyList<string>? Guests = null);
+    IReadOnlyList<string>? Guests = null,
+    int? PartySize = null);
 
 public sealed record SetPlanItemPlaceRequestDto(string? PlaceId, string? Name, string? Kind = null);
 
 public sealed record UseAsPlaceRequestDto(Guid? TargetItemId);
 
-public sealed record PlanShareLinkDto(string Token);
+public sealed record PlanShareLinkDto(string Token, DateTimeOffset? ExpiresAt, bool ShowCosts);
+
+public sealed record SharePlanRequestDto(string? Expiry, bool? ShowCosts);
+
+public sealed record PlanSharingDto(DateTimeOffset CreatedAt, DateTimeOffset? ExpiresAt, bool ShowCosts);
 
 public sealed record SharedPlanDto(
     string Title,
@@ -128,7 +171,12 @@ public sealed record SharedPlanDto(
     TimeOnly? EndTime = null,
     string? Area = null,
     IReadOnlyList<string>? Guests = null,
-    Guid? CoverIdeaId = null);
+    Guid? CoverIdeaId = null,
+    int PartySize = 1,
+    DateTimeOffset? UpdatedAt = null,
+    DateTimeOffset? ExpiresAt = null,
+    decimal? BudgetAmount = null,
+    string? Currency = null);
 
 public sealed record SharedPlanItemDto(
     PlanItemType ItemType,
@@ -142,7 +190,9 @@ public sealed record SharedPlanItemDto(
     DateTimeOffset? EndsAtUtc,
     string? PlaceName,
     string? PlaceUrl,
-    PlanStepPlaceDto? Place = null);
+    PlanStepPlaceDto? Place = null,
+    string StepKind = "custom",
+    decimal? EstimatedCost = null);
 
 public sealed record PlanPlaceFactsDto(
     string? Category,

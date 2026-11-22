@@ -45,7 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A shared plan, read-only: title, dates and steps with places. No notes, costs, budget or owner. */
+        /** A shared plan, read-only: title, dates and steps with places. No notes or owner; costs only if the owner chose. 404 for unknown, revoked or expired links. */
         get: operations["Plans_GetShared"];
         put?: never;
         post?: never;
@@ -834,7 +834,8 @@ export interface paths {
         };
         /** One plan with its items in order. */
         get: operations["Plans_Get"];
-        put?: never;
+        /** Saves the whole plan (fields and the full itinerary in order) in one transaction. Needs If-Match with the plan's version (ETag): 412 when it changed since, 428 without it. */
+        put: operations["Plans_SaveAll"];
         post?: never;
         /** Deletes a plan and its items. */
         delete: operations["Plans_Delete"];
@@ -923,9 +924,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Creates (or returns) a read-only share link token for the plan. */
+        /** Creates a new read-only share link (earlier links stop working). The token is returned once; expiry 7d, 30d (default) or never. */
         post: operations["Plans_Share"];
-        /** Turns the plan's share link off; old links stop working. */
+        /** Turns sharing off: every link of the plan stops working. */
         delete: operations["Plans_Unshare"];
         options?: never;
         head?: never;
@@ -975,6 +976,7 @@ export interface components {
             placeId?: null | string;
             placeName?: null | string;
             placeKind?: null | string;
+            stepKind?: null | string;
         };
         AvailabilityChange: {
             /** Format: uuid */
@@ -1148,6 +1150,17 @@ export interface components {
             /** Format: time */
             startTime?: null | string;
             area?: null | string;
+            /** Format: int32 */
+            partySize?: null | number;
+            /** Format: uuid */
+            clientDraftId?: null | string;
+            items?: null | components["schemas"]["SavePlanItem"][];
+            /** Format: double */
+            budgetAmount?: null | number;
+            /** Format: time */
+            endTime?: null | string;
+            notes?: null | string;
+            status?: null | string;
         };
         ExperienceDetails: {
             experience: components["schemas"]["ExperienceSummary"];
@@ -1486,10 +1499,11 @@ export interface components {
             /** Format: double */
             budgetAmount: null | number;
             items: components["schemas"]["PlanItemView"][];
-            shareToken?: null | string;
+            sharing?: null | components["schemas"]["PlanSharing"];
             /** Format: int32 */
             totalMinutes?: null | number;
             routeUrl?: null | string;
+            version?: null | string;
         };
         PlanItemPreview: {
             /** Format: uuid */
@@ -1527,6 +1541,8 @@ export interface components {
             placeName?: null | string;
             placeUrl?: null | string;
             place?: null | components["schemas"]["PlanStepPlace"];
+            /** @default custom */
+            stepKind: string;
         };
         PlanPlaceFacts: {
             category: null | string;
@@ -1547,6 +1563,16 @@ export interface components {
         };
         PlanShareLink: {
             token: string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            showCosts: boolean;
+        };
+        PlanSharing: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: null | string;
+            showCosts: boolean;
         };
         /** @enum {unknown} */
         PlanStatus: "draft" | "scheduled" | "completed" | "cancelled";
@@ -1589,6 +1615,11 @@ export interface components {
             placeNames?: null | string[];
             /** Format: uuid */
             coverIdeaId?: null | string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            partySize: number;
         };
         PreferenceOption: {
             code: string;
@@ -1751,6 +1782,44 @@ export interface components {
         };
         /** @enum {unknown} */
         SavedItemType: "title" | "experience";
+        SavePlanItem: {
+            /** Format: uuid */
+            id: null | string;
+            stepKind: null | string;
+            itemType: null | string;
+            /** Format: uuid */
+            referenceId: null | string;
+            title: null | string;
+            /** Format: date-time */
+            startsAt: null | string;
+            /** Format: date-time */
+            endsAt: null | string;
+            /** Format: double */
+            estimatedCost: null | number;
+            notes: null | string;
+            placeId: null | string;
+            placeName: null | string;
+            placeKind: null | string;
+        };
+        SavePlanRequest: {
+            title: null | string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            endDate: null | string;
+            /** Format: time */
+            startTime: null | string;
+            /** Format: time */
+            endTime: null | string;
+            area: null | string;
+            /** Format: int32 */
+            partySize: null | number;
+            /** Format: double */
+            budgetAmount: null | number;
+            notes: null | string;
+            status: null | string;
+            items: null | components["schemas"]["SavePlanItem"][];
+        };
         SetPlanItemPlaceRequest: {
             placeId: null | string;
             name: null | string;
@@ -1776,6 +1845,18 @@ export interface components {
             guests?: null | string[];
             /** Format: uuid */
             coverIdeaId?: null | string;
+            /**
+             * Format: int32
+             * @default 1
+             */
+            partySize: number;
+            /** Format: date-time */
+            updatedAt?: null | string;
+            /** Format: date-time */
+            expiresAt?: null | string;
+            /** Format: double */
+            budgetAmount?: null | number;
+            currency?: null | string;
         };
         SharedPlanItem: {
             itemType: components["schemas"]["PlanItemType"];
@@ -1795,6 +1876,14 @@ export interface components {
             placeName: null | string;
             placeUrl: null | string;
             place?: null | components["schemas"]["PlanStepPlace"];
+            /** @default custom */
+            stepKind: string;
+            /** Format: double */
+            estimatedCost?: null | number;
+        };
+        SharePlanRequest: {
+            expiry: null | string;
+            showCosts: null | boolean;
         };
         TagValue: {
             code: string;
@@ -1899,6 +1988,8 @@ export interface components {
             clearTimes?: null | boolean;
             area?: null | string;
             guests?: null | string[];
+            /** Format: int32 */
+            partySize?: null | number;
         };
         UpdatePreferencesRequest: {
             interests: null | string[];
@@ -3556,6 +3647,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
             /** @description Created */
             201: {
                 headers: {
@@ -3594,6 +3694,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_SaveAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanDetails"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -3921,7 +4063,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SharePlanRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {

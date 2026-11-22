@@ -18,7 +18,12 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
             ? ToRecord(plan)
             : null;
 
-    public async Task AddAsync(PlanRecord plan, CancellationToken cancellationToken)
+    public async Task<PlanRecord?> FindByClientDraftIdAsync(Guid ownerId, Guid clientDraftId, CancellationToken cancellationToken) =>
+        await db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.OwnerId == ownerId && p.ClientDraftId == clientDraftId, cancellationToken) is { } plan
+            ? ToRecord(plan)
+            : null;
+
+    public async Task<bool> AddAsync(PlanRecord plan, CancellationToken cancellationToken)
     {
         var row = new Plan(plan.Id, plan.OwnerId, plan.Occasion, plan.CreatedAt);
         CopyTo(row, plan);
@@ -30,8 +35,19 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
             db.Items.Add(itemRow);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException) when (plan.ClientDraftId is not null)
+        {
+            // The same draft was created by another request a moment ago (unique owner + draft id).
+            db.ChangeTracker.Clear();
+            return false;
+        }
+
         plan.RowVersion = row.RowVersion;
+        return true;
     }
 
     public async Task<bool> SaveAsync(PlanRecord plan, CancellationToken cancellationToken)
@@ -106,10 +122,11 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         row.BudgetAmount = plan.BudgetAmount;
         row.Currency = plan.Currency;
         row.Notes = plan.Notes;
-        row.ShareToken = plan.ShareToken;
         row.StartTime = plan.StartTime;
         row.EndTime = plan.EndTime;
         row.Area = plan.Area;
+        row.PartySize = plan.PartySize;
+        row.ClientDraftId = plan.ClientDraftId;
         row.GuestsJson = plan.Guests.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(plan.Guests);
         row.UpdatedAt = plan.UpdatedAt;
     }
@@ -127,6 +144,7 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         row.PlaceId = item.PlaceId;
         row.PlaceName = item.PlaceName;
         row.PlaceKind = item.PlaceKind;
+        row.StepKind = item.StepKind;
     }
 
     private static PlanRecord ToRecord(Plan p) => new(
@@ -134,21 +152,73 @@ internal sealed class PlansRepository(PlansDbContext db) : IPlansRepository
         p.CreatedAt, p.UpdatedAt, p.RowVersion,
         p.Items.Select(i =>
         {
-            var item = new PlanItemRecord(i.Id, i.Sequence, i.ItemType, i.ReferenceId, i.Title) { EstimatedCost = i.EstimatedCost, Notes = i.Notes };
+            var item = new PlanItemRecord(i.Id, i.Sequence, i.ItemType, i.ReferenceId, i.Title) { EstimatedCost = i.EstimatedCost, Notes = i.Notes, StepKind = i.StepKind };
             item.Schedule(i.StartsAtLocal, i.StartsAtUtc, i.EndsAtLocal, i.EndsAtUtc);
             item.SetPlace(i.PlaceId, i.PlaceName, i.PlaceKind);
             return item;
         }))
     {
-        ShareToken = p.ShareToken,
         StartTime = p.StartTime,
         EndTime = p.EndTime,
         Area = p.Area,
+        PartySize = p.PartySize,
+        ClientDraftId = p.ClientDraftId,
         Guests = p.GuestsJson is null ? [] : System.Text.Json.JsonSerializer.Deserialize<List<string>>(p.GuestsJson) ?? [],
     };
 
-    public async Task<PlanRecord?> GetSharedAsync(string token, CancellationToken cancellationToken) =>
-        await db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.ShareToken == token, cancellationToken) is { } plan
-            ? ToRecord(plan)
+    public async Task<PlanShareRecord?> GetActiveShareAsync(Guid planId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await db.Shares.AsNoTracking()
+            .Where(s => s.PlanId == planId && s.RevokedAt == null && (s.ExpiresAt == null || s.ExpiresAt > now))
+            .OrderByDescending(s => s.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken) is { } share
+            ? ToRecord(share)
             : null;
+
+    public async Task ReplaceShareAsync(PlanShareRecord share, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        await RevokeAllAsync(share.PlanId, now, cancellationToken);
+        db.Shares.Add(new PlanShare
+        {
+            Id = share.Id,
+            PlanId = share.PlanId,
+            TokenHash = share.TokenHash,
+            CreatedAt = share.CreatedAt,
+            ExpiresAt = share.ExpiresAt,
+            ShowCosts = share.ShowCosts,
+        });
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<bool> RevokeSharesAsync(Guid planId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var any = await RevokeAllAsync(planId, now, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return any;
+    }
+
+    public async Task<(PlanRecord Plan, PlanShareRecord Share)?> GetSharedAsync(byte[] tokenHash, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var share = await db.Shares.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.TokenHash == tokenHash && s.RevokedAt == null && (s.ExpiresAt == null || s.ExpiresAt > now), cancellationToken);
+        if (share is null)
+        {
+            return null;
+        }
+
+        var plan = await db.Plans.AsNoTracking().Include(p => p.Items).FirstOrDefaultAsync(p => p.Id == share.PlanId, cancellationToken);
+        return plan is null ? null : (ToRecord(plan), ToRecord(share));
+    }
+
+    private async Task<bool> RevokeAllAsync(Guid planId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var active = await db.Shares.Where(s => s.PlanId == planId && s.RevokedAt == null).ToListAsync(cancellationToken);
+        foreach (var share in active)
+        {
+            share.RevokedAt = now;
+        }
+
+        return active.Count > 0;
+    }
+
+    private static PlanShareRecord ToRecord(PlanShare s) => new(s.Id, s.PlanId, s.TokenHash, s.CreatedAt, s.ExpiresAt, s.RevokedAt, s.ShowCosts);
 }

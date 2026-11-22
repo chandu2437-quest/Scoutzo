@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { PlanDetails, PlanItemView, PlanSummary } from "@/lib/api/plans";
-import { getCurrentUser, problemMessage, sessionFetch } from "@/lib/api/session";
+import { problemMessage, sessionFetch } from "@/lib/api/session";
 import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 
@@ -28,72 +28,6 @@ async function newPlanBody(fields: { title?: string; occasion?: string | null; s
   };
 }
 
-/** "New plan" form on My Plans: creates the plan and opens it. */
-export async function createPlanForm(_: PlanFormResult, form: FormData): Promise<PlanFormResult> {
-  // Signed out (e.g. a friend from a shared plan): sign in or sign up first, then come back to the same form, filled in.
-  if (!(await getCurrentUser())) {
-    const back = new URLSearchParams({ new: "1" });
-    for (const field of ["title", "startDate", "startTime", "picks"]) {
-      const value = String(form.get(field) ?? "").trim().slice(0, field === "picks" ? 1500 : 120);
-      if (value) back.set(field, value);
-    }
-    redirect(`/login?next=${encodeURIComponent(`/plans?${back}`)}&plan=1`);
-  }
-  const created = await sessionFetch<PlanDetails>("/api/plans", {
-    method: "POST",
-    body: await newPlanBody({
-      title: String(form.get("title") ?? ""),
-      startDate: String(form.get("startDate") ?? ""),
-      startTime: String(form.get("startTime") ?? ""),
-    }),
-  });
-  if (!created.ok) return { error: problemMessage(created, "Couldn't create the plan.") };
-
-  // What they picked from the suggestions becomes the itinerary (the first one at the plan's start time).
-  const planId = created.data.plan.id;
-  const date = String(form.get("startDate") ?? "");
-  const time = String(form.get("startTime") ?? "");
-  for (const [index, pick] of (await parsePicks(String(form.get("picks") ?? ""))).entries()) {
-    const startsAt = index === 0 && date && time ? `${date}T${time}:00` : null;
-    await sessionFetch(`/api/plans/${planId}/items`, {
-      method: "POST",
-      body:
-        pick.type === "title"
-          ? { itemType: "title", referenceId: pick.id, title: null, startsAt, endsAt: null, estimatedCost: null, notes: null, placeId: null, placeName: null, placeKind: null }
-          : { itemType: "custom", referenceId: null, title: pick.name, startsAt, endsAt: null, estimatedCost: null, notes: null, placeId: pick.placeId, placeName: pick.name, placeKind: pick.kind },
-    });
-  }
-  redirect(`/plans/${planId}`);
-}
-
-export type PlanPick = { type: "title"; id: string; name: string } | { type: "place"; placeId: string; name: string; kind: PlaceKind };
-
-/** The suggestions someone picked, from the form (JSON); anything malformed is dropped. At most 5. */
-export async function parsePicks(raw: string): Promise<PlanPick[]> {
-  try {
-    const list = JSON.parse(raw || "[]");
-    if (!Array.isArray(list)) return [];
-    return list
-      .filter(
-        (p): p is PlanPick =>
-          (p?.type === "title" && uuid.test(p.id) && typeof p.name === "string") ||
-          (p?.type === "place" &&
-            typeof p.placeId === "string" &&
-            placeIdPattern.test(p.placeId) &&
-            typeof p.name === "string" &&
-            ["restaurant", "activity", "getaway"].includes(p.kind)),
-      )
-      .slice(0, 5)
-      .map((p) => ({ ...p, name: p.name.slice(0, 120) }));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * What "Add to plan" can add: an idea, a title, or a real place. A place keeps only the provider's place id and its name
- * (Google's terms); the map link and live details are built from the id.
- */
 export type PlaceKind = "restaurant" | "activity" | "getaway";
 export type PlanAddable = { type: "experience" | "title"; id: string } | { type: "place"; name: string; placeId: string | null; kind?: PlaceKind | null };
 
@@ -317,12 +251,22 @@ export async function mergeIntoStep(planId: string, itemId: string, targetItemId
 }
 
 /** Turns on the plan's read-only link and returns its token. */
-export async function sharePlan(planId: string): Promise<{ token: string } | { error: string }> {
+/**
+ * Creates a new share link (any earlier one stops working). The token comes back once; the API keeps only its hash.
+ * expiry: 7d | 30d | never. showCosts: friends see estimated costs and the budget.
+ */
+export async function sharePlan(
+  planId: string,
+  options: { expiry?: "7d" | "30d" | "never"; showCosts?: boolean } = {},
+): Promise<{ token: string; expiresAt: string | null } | { error: string }> {
   if (!uuid.test(planId)) return { error: "Couldn't share the plan." };
-  const result = await sessionFetch<{ token: string }>(`/api/plans/${planId}/share`, { method: "POST" });
+  const result = await sessionFetch<{ token: string; expiresAt: string | null }>(`/api/plans/${planId}/share`, {
+    method: "POST",
+    body: { expiry: options.expiry ?? "30d", showCosts: options.showCosts ?? false },
+  });
   if (!result.ok) return { error: problemMessage(result, "Couldn't share the plan.") };
   refresh();
-  return { token: result.data.token };
+  return { token: result.data.token, expiresAt: result.data.expiresAt };
 }
 
 export async function unsharePlan(planId: string): Promise<PlanFormResult> {

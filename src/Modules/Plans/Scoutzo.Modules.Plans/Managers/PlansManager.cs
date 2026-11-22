@@ -51,19 +51,26 @@ internal sealed class PlansManager(
         return [.. ordered.Select(x => Summary(x.Plan, now))];
     }
 
-    public async Task<Result<PlanDetails>> CreateAsync(Guid userId, CreatePlanRequest request, CancellationToken ct)
+    public async Task<Result<CreatedPlan>> CreateAsync(Guid userId, CreatePlanRequest request, CancellationToken ct)
     {
+        // Creating the same client draft again (a retry, or a second tab) returns the plan made the first time.
+        var draftId = request.ClientDraftId is { } d && d != Guid.Empty ? d : (Guid?)null;
+        if (draftId is { } existingDraft && await plans.FindByClientDraftIdAsync(userId, existingDraft, ct) is { } earlier)
+        {
+            return Result<CreatedPlan>.Ok(new CreatedPlan(await DetailsAsync(earlier, ct), AlreadyExisted: true));
+        }
+
         var zone = PlanTime.FindZone(request.TimeZone);
         if (zone is null)
         {
-            return Fail<PlanDetails>("timeZone", "timeZone must be an IANA time zone, e.g. Asia/Kolkata.");
+            return Fail<CreatedPlan>("timeZone", "timeZone must be an IANA time zone, e.g. Asia/Kolkata.");
         }
 
         var occasion = string.IsNullOrWhiteSpace(request.Occasion) ? null : request.Occasion.Trim().ToLowerInvariant();
         var occasions = (await experiences.GetVocabularyAsync(ct)).Occasions.Where(o => o.Code != OccasionCodes.SurpriseMe).ToList();
         if (occasion is not null && occasions.All(o => o.Code != occasion))
         {
-            return Fail<PlanDetails>("occasion", $"Unknown occasion. Use one of: {string.Join(", ", occasions.Select(o => o.Code))}.");
+            return Fail<CreatedPlan>("occasion", $"Unknown occasion. Use one of: {string.Join(", ", occasions.Select(o => o.Code))}.");
         }
 
         var title = string.IsNullOrWhiteSpace(request.Title)
@@ -71,17 +78,17 @@ internal sealed class PlansManager(
             : request.Title.Trim();
         if (title.Length > Limits.MaxTitleLength)
         {
-            return Fail<PlanDetails>("title", $"Titles can be at most {Limits.MaxTitleLength} characters.");
+            return Fail<CreatedPlan>("title", $"Titles can be at most {Limits.MaxTitleLength} characters.");
         }
 
         if (DatesError(request.StartDate, request.EndDate) is { } dateError)
         {
-            return Fail<PlanDetails>("endDate", dateError);
+            return Fail<CreatedPlan>("endDate", dateError);
         }
 
         if (await plans.CountAsync(userId, ct) >= limits.Value.MaxPlans)
         {
-            return Result<PlanDetails>.Fail(Outcome.LimitReached, "plans", $"You can have up to {limits.Value.MaxPlans} plans.");
+            return Result<CreatedPlan>.Fail(Outcome.LimitReached, "plans", $"You can have up to {limits.Value.MaxPlans} plans.");
         }
 
         var now = time.GetUtcNow();
@@ -90,13 +97,43 @@ internal sealed class PlansManager(
         plan.EndDate = request.StartDate is null ? null : request.EndDate ?? request.StartDate;
         if (AreaError(request.Area) is { } areaError)
         {
-            return Fail<PlanDetails>("area", areaError);
+            return Fail<CreatedPlan>("area", areaError);
         }
 
         plan.StartTime = request.StartDate is null ? null : request.StartTime;
         plan.Area = string.IsNullOrWhiteSpace(request.Area) ? null : request.Area.Trim();
-        await plans.AddAsync(plan, ct);
-        return Result<PlanDetails>.Ok(await DetailsAsync(plan, ct));
+        if (PartySizeError(request.PartySize) is { } partyError)
+        {
+            return Fail<CreatedPlan>("partySize", partyError);
+        }
+
+        plan.PartySize = request.PartySize ?? 1;
+        if (ApplyExtras(plan, request.BudgetAmount, request.EndTime, request.Notes) is { } extraError)
+        {
+            return Fail<CreatedPlan>(extraError.Field, extraError.Error);
+        }
+
+        if (request.Items is { Count: > 0 } items && await ApplyItineraryAsync(plan, items, ct) is { } itemError)
+        {
+            return Fail<CreatedPlan>(itemError.Field, itemError.Error);
+        }
+
+        if (StatusError(plan, request.Status) is { } statusError)
+        {
+            return Fail<CreatedPlan>("status", statusError);
+        }
+
+        plan.ClientDraftId = draftId;
+        if (!await plans.AddAsync(plan, ct))
+        {
+            // Another request created this draft a moment ago.
+            var other = await plans.FindByClientDraftIdAsync(userId, draftId!.Value, ct);
+            return other is null
+                ? Result<CreatedPlan>.Fail(Outcome.Conflict, "clientDraftId", "Couldn't save the plan. Try again.")
+                : Result<CreatedPlan>.Ok(new CreatedPlan(await DetailsAsync(other, ct), AlreadyExisted: true));
+        }
+
+        return Result<CreatedPlan>.Ok(new CreatedPlan(await DetailsAsync(plan, ct), AlreadyExisted: false));
     }
 
     public async Task<PlanDetails?> GetAsync(Guid userId, Guid id, CancellationToken ct) =>
@@ -239,6 +276,16 @@ internal sealed class PlansManager(
             plan.Area = string.IsNullOrWhiteSpace(area) ? null : area.Trim();
         }
 
+        if (request.PartySize is { } partySize)
+        {
+            if (PartySizeError(partySize) is { } partyError)
+            {
+                return Fail<PlanDetails>("partySize", partyError);
+            }
+
+            plan.PartySize = partySize;
+        }
+
         if (request.Guests is { } guests)
         {
             var names = guests.Select(g => g?.Trim() ?? "").Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -274,6 +321,287 @@ internal sealed class PlansManager(
     }
 
     public Task<bool> DeleteAsync(Guid userId, Guid id, CancellationToken ct) => plans.DeleteAsync(userId, id, ct);
+
+    /// <summary>
+    /// Saves the whole editable plan at once (Plan Builder), only if it is still at <paramref name="expectedVersion"/>:
+    /// otherwise <see cref="Outcome.Conflict"/> and nothing changes. One transaction for the fields and the itinerary.
+    /// </summary>
+    public async Task<Result<PlanDetails>> SaveAllAsync(Guid userId, Guid id, byte[] expectedVersion, SavePlanRequest request, CancellationToken ct)
+    {
+        var plan = await LoadAsync(userId, id, ct);
+        if (plan is null)
+        {
+            return Result<PlanDetails>.Fail(Outcome.NotFound, "id", "Plan not found.");
+        }
+
+        if (!plan.RowVersion.SequenceEqual(expectedVersion))
+        {
+            return Result<PlanDetails>.Fail(Outcome.Conflict, "plan", "This plan was changed somewhere else since you opened it.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Title))
+        {
+            if (request.Title.Trim().Length > Limits.MaxTitleLength)
+            {
+                return Fail<PlanDetails>("title", $"Titles can be at most {Limits.MaxTitleLength} characters.");
+            }
+
+            plan.Title = request.Title.Trim();
+        }
+
+        var end = request.StartDate is null ? null : request.EndDate ?? request.StartDate;
+        if (request.StartDate is null && request.EndDate is not null)
+        {
+            return Fail<PlanDetails>("startDate", "Set a start date first.");
+        }
+
+        if (DatesError(request.StartDate, end) is { } dateError)
+        {
+            return Fail<PlanDetails>("endDate", dateError);
+        }
+
+        plan.StartDate = request.StartDate;
+        plan.EndDate = end;
+        if (AreaError(request.Area) is { } areaError)
+        {
+            return Fail<PlanDetails>("area", areaError);
+        }
+
+        plan.Area = string.IsNullOrWhiteSpace(request.Area) ? null : request.Area.Trim();
+        if (PartySizeError(request.PartySize) is { } partyError)
+        {
+            return Fail<PlanDetails>("partySize", partyError);
+        }
+
+        plan.PartySize = request.PartySize ?? plan.PartySize;
+        if (request.StartTime is not null && plan.StartDate is null)
+        {
+            return Fail<PlanDetails>("startTime", "Pick a date before a time.");
+        }
+
+        plan.StartTime = request.StartTime;
+        plan.EndTime = null;
+        plan.BudgetAmount = null;
+        plan.Notes = null;
+        if (ApplyExtras(plan, request.BudgetAmount, request.EndTime, request.Notes) is { } extraError)
+        {
+            return Fail<PlanDetails>(extraError.Field, extraError.Error);
+        }
+
+        if (await ApplyItineraryAsync(plan, request.Items ?? [], ct) is { } itemError)
+        {
+            return Fail<PlanDetails>(itemError.Field, itemError.Error);
+        }
+
+        if (StatusError(plan, request.Status) is { } statusError)
+        {
+            return Fail<PlanDetails>("status", statusError);
+        }
+
+        return await SaveAsync(plan, async () => await DetailsAsync(plan, ct), ct);
+    }
+
+    /// <summary>Budget, end time and notes, shared by create and save-all (the caller has set the date and start time).</summary>
+    private static (string Field, string Error)? ApplyExtras(PlanRecord plan, decimal? budget, TimeOnly? endTime, string? notes)
+    {
+        if (budget is { } amount)
+        {
+            if (amount is < 0 or > MaxAmount)
+            {
+                return ("budgetAmount", "budgetAmount must be between 0 and 1,000,000.");
+            }
+
+            plan.BudgetAmount = decimal.Round(amount, 2);
+        }
+
+        if (endTime is { } until)
+        {
+            if (plan.StartTime is not { } from)
+            {
+                return ("endTime", "Set a start time first.");
+            }
+
+            if (until <= from && plan.EndDate == plan.StartDate)
+            {
+                return ("endTime", "The end time must be after the start time.");
+            }
+
+            plan.EndTime = until;
+        }
+
+        if (notes is not null)
+        {
+            if (notes.Length > Limits.MaxNotesLength)
+            {
+                return ("notes", $"Notes can be at most {Limits.MaxNotesLength} characters.");
+            }
+
+            plan.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        }
+
+        return null;
+    }
+
+    /// <summary>draft | scheduled (needs a date and at least one step) | null to keep the status.</summary>
+    private static string? StatusError(PlanRecord plan, string? status)
+    {
+        switch (status?.Trim().ToLowerInvariant())
+        {
+            case null or "":
+                return null;
+            case "draft":
+                plan.Status = PlanStatus.Draft;
+                return null;
+            case "scheduled":
+                if (plan.StartDate is null)
+                {
+                    return "Pick a date before scheduling the plan.";
+                }
+
+                if (plan.Items.Count == 0)
+                {
+                    return "Add at least one activity before scheduling the plan.";
+                }
+
+                plan.Status = PlanStatus.Scheduled;
+                return null;
+            default:
+                return "status must be draft or scheduled here.";
+        }
+    }
+
+    /// <summary>
+    /// Replaces the itinerary with <paramref name="items"/> in that order. A known id keeps its step (and its id) when it
+    /// still points at the same thing; a step whose idea/title changed becomes a new step. Same rules as adding one by one.
+    /// </summary>
+    private async Task<(string Field, string Error)?> ApplyItineraryAsync(PlanRecord plan, IReadOnlyList<SavePlanItem> items, CancellationToken ct)
+    {
+        if (items.Count > limits.Value.MaxItemsPerPlan)
+        {
+            return ("items", $"A plan can hold up to {limits.Value.MaxItemsPerPlan} items.");
+        }
+
+        var existing = plan.Items.ToDictionary(i => i.Id);
+        var ids = items.Where(i => i.Id is not null).Select(i => i.Id!.Value).ToList();
+        if (ids.Count != ids.Distinct().Count())
+        {
+            return ("items", "A step is listed twice.");
+        }
+
+        var parsed = new List<(SavePlanItem Item, PlanItemType Type)>();
+        for (var n = 0; n < items.Count; n++)
+        {
+            var i = items[n];
+            if (string.IsNullOrWhiteSpace(i.ItemType) || i.ItemType.Any(char.IsDigit)
+                || !Enum.TryParse<PlanItemType>(i.ItemType.Trim(), ignoreCase: true, out var type) || !Enum.IsDefined(type))
+            {
+                return ($"items[{n}].itemType", "itemType must be experience, title or custom.");
+            }
+
+            if (i.Id is { } id && !existing.ContainsKey(id))
+            {
+                return ($"items[{n}].id", "That step isn't part of this plan.");
+            }
+
+            if (StepKindError(i.StepKind) is { } kindError)
+            {
+                return ($"items[{n}].stepKind", kindError);
+            }
+
+            parsed.Add((i, type));
+        }
+
+        // Titles of the ideas and movies referenced, looked up once.
+        var experienceIds = parsed.Where(p => p.Type == PlanItemType.Experience && p.Item.ReferenceId is { } r && r != Guid.Empty).Select(p => p.Item.ReferenceId!.Value).Distinct().ToList();
+        var titleIds = parsed.Where(p => p.Type == PlanItemType.Title && p.Item.ReferenceId is { } r && r != Guid.Empty).Select(p => p.Item.ReferenceId!.Value).Distinct().ToList();
+        var experienceTitles = experienceIds.Count == 0 ? [] : (await experiences.GetSummariesAsync(experienceIds, ct)).ToDictionary(e => e.Id, e => e.Title);
+        var catalogTitles = titleIds.Count == 0 ? [] : (await catalog.GetSummariesAsync(titleIds, ct)).ToDictionary(c => c.Id, c => c.Title);
+
+        var now = time.GetUtcNow();
+        var result = new List<PlanItemRecord>();
+        for (var n = 0; n < parsed.Count; n++)
+        {
+            var (i, type) = parsed[n];
+            Guid? reference = null;
+            string title;
+            if (type == PlanItemType.Custom)
+            {
+                if (TitleError(i.Title) is { } error)
+                {
+                    return ($"items[{n}].title", error);
+                }
+
+                title = i.Title!.Trim();
+            }
+            else
+            {
+                if (i.ReferenceId is not { } refId || refId == Guid.Empty)
+                {
+                    return ($"items[{n}].referenceId", "referenceId is required for ideas and titles.");
+                }
+
+                var known = type == PlanItemType.Experience ? experienceTitles.GetValueOrDefault(refId) : catalogTitles.GetValueOrDefault(refId);
+                var kept = i.Id is { } keptId && existing[keptId].ItemType == type && existing[keptId].ReferenceId == refId ? existing[keptId] : null;
+                if (known is null && kept is null)
+                {
+                    return ($"items[{n}].referenceId", type == PlanItemType.Experience ? "That idea doesn't exist." : "That title doesn't exist.");
+                }
+
+                title = known ?? kept!.Title;
+                reference = refId;
+            }
+
+            var record = i.Id is { } itemId && existing[itemId].ItemType == type && existing[itemId].ReferenceId == reference
+                ? existing[itemId]
+                : new PlanItemRecord(Guid.CreateVersion7(now), n, type, reference, title);
+            record.Title = title;
+            if (i.PlaceName is not null || i.PlaceId is not null)
+            {
+                if (PlaceError(i.PlaceId, i.PlaceName) is { } placeError)
+                {
+                    return ($"items[{n}].{placeError.Field}", placeError.Error);
+                }
+
+                record.SetPlace(NullIfBlank(i.PlaceId), i.PlaceName!.Trim(), Kind(i.PlaceKind));
+            }
+            else
+            {
+                record.SetPlace(null, null);
+            }
+
+            record.StepKind = NormalizeStepKind(i.StepKind) ?? DefaultStepKind(type, record.PlaceKind);
+            if (ApplyEdits(plan, record, i.StartsAt, i.EndsAt, i.EstimatedCost, i.Notes) is { } failure)
+            {
+                return ($"items[{n}].{failure.Field}", failure.Error);
+            }
+
+            result.Add(record);
+        }
+
+        plan.ReplaceItems(result);
+        return null;
+    }
+
+    private static readonly HashSet<string> StepKinds = ["restaurant", "activity", "movie", "idea", "custom"];
+
+    private static string? NormalizeStepKind(string? kind) =>
+        kind?.Trim().ToLowerInvariant() is { Length: > 0 } k && StepKinds.Contains(k) ? k : null;
+
+    private static string? StepKindError(string? kind) =>
+        !string.IsNullOrWhiteSpace(kind) && NormalizeStepKind(kind) is null ? "stepKind must be restaurant, activity, movie, idea or custom." : null;
+
+    /// <summary>A step's kind when none was stored: from what it points at, or the kind of its place.</summary>
+    internal static string DefaultStepKind(PlanItemType type, string? placeKind) => type switch
+    {
+        PlanItemType.Title => "movie",
+        PlanItemType.Experience => "idea",
+        _ => placeKind switch
+        {
+            "restaurant" => "restaurant",
+            "activity" or "getaway" => "activity",
+            _ => "custom",
+        },
+    };
 
     public async Task<Result<PlanItemView>> AddItemAsync(Guid userId, Guid planId, AddPlanItemRequest request, CancellationToken ct)
     {
@@ -341,6 +669,14 @@ internal sealed class PlansManager(
         {
             item.SetPlace(NullIfBlank(request.PlaceId), request.PlaceName.Trim(), Kind(request.PlaceKind));
         }
+
+        if (StepKindError(request.StepKind) is { } kindError)
+        {
+            plan.RemoveItem(item);
+            return Fail<PlanItemView>("stepKind", kindError);
+        }
+
+        item.StepKind = NormalizeStepKind(request.StepKind);
 
         return await SaveAsync(plan, async () => (await DetailsAsync(plan, ct)).Items.Single(i => i.Id == item.Id), ct);
     }
@@ -434,59 +770,86 @@ internal sealed class PlansManager(
     }
 
     /// <summary>Creates (or returns) the plan's read-only share link token.</summary>
-    public async Task<Result<PlanShareLink>> ShareAsync(Guid userId, Guid planId, CancellationToken ct)
+    /// <summary>
+    /// Creates a new read-only share link (any earlier link stops working). The token is 256 random bits, returned once;
+    /// only its SHA-256 hash is stored. Default expiry 30 days; 7 days or no expiry on request.
+    /// </summary>
+    public async Task<Result<PlanShareLink>> ShareAsync(Guid userId, Guid planId, SharePlanRequest? request, CancellationToken ct)
     {
-        var plan = await LoadAsync(userId, planId, ct);
-        if (plan is null)
+        if (await LoadAsync(userId, planId, ct) is null)
         {
             return Result<PlanShareLink>.Fail(Outcome.NotFound, "id", "Plan not found.");
         }
 
-        if (plan.ShareToken is { } existing)
+        TimeSpan? lifetime;
+        switch (request?.Expiry?.Trim().ToLowerInvariant())
         {
-            return Result<PlanShareLink>.Ok(new PlanShareLink(existing));
+            case null or "" or "30d":
+                lifetime = TimeSpan.FromDays(30);
+                break;
+            case "7d":
+                lifetime = TimeSpan.FromDays(7);
+                break;
+            case "never":
+                lifetime = null;
+                break;
+            default:
+                return Fail<PlanShareLink>("expiry", "expiry must be 7d, 30d or never.");
         }
 
-        // 128 random bits, URL-safe: unguessable, so the link itself is the permission.
-        plan.ShareToken = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16))
+        var now = time.GetUtcNow();
+        var token = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        return await SaveAsync(plan, () => Task.FromResult(new PlanShareLink(plan.ShareToken)), ct);
+        var share = new PlanShareRecord(Guid.CreateVersion7(now), planId, HashToken(token), now, now + lifetime, null, request?.ShowCosts == true);
+        await plans.ReplaceShareAsync(share, now, ct);
+        return Result<PlanShareLink>.Ok(new PlanShareLink(token, share.ExpiresAt, share.ShowCosts));
     }
 
-    /// <summary>Turns the share link off: anyone with the old link gets "not found".</summary>
+    /// <summary>Turns sharing off: every link of the plan stops working at once.</summary>
     public async Task<Outcome> UnshareAsync(Guid userId, Guid planId, CancellationToken ct)
     {
-        var plan = await LoadAsync(userId, planId, ct);
-        if (plan is null)
+        if (await LoadAsync(userId, planId, ct) is null)
         {
             return Outcome.NotFound;
         }
 
-        plan.ShareToken = null;
-        return (await SaveAsync(plan, () => Task.FromResult(true), ct)).Outcome;
+        await plans.RevokeSharesAsync(planId, time.GetUtcNow(), ct);
+        return Outcome.Ok;
     }
 
-    /// <summary>A shared plan as friends see it (no notes, costs, budget or owner), or null for an unknown or revoked link.</summary>
+    /// <summary>
+    /// A shared plan as friends see it, or null for an unknown, revoked or expired link (the same answer for all three).
+    /// Never: notes, guests' contact details, the owner, internal ids of the plan. Costs and the budget only when the owner
+    /// chose to show them.
+    /// </summary>
     public async Task<SharedPlan?> GetSharedAsync(string token, CancellationToken ct)
     {
-        if (token.Length != PlanRecord.ShareTokenLength || token.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_'))
+        if (token.Length is not (PlanRecord.ShareTokenLength or PlanRecord.OldShareTokenLength)
+            || token.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not '-' and not '_'))
         {
             return null;
         }
 
-        var plan = await plans.GetSharedAsync(token, ct);
-        if (plan is null)
+        if (await plans.GetSharedAsync(HashToken(token), time.GetUtcNow(), ct) is not var (plan, share))
         {
             return null;
         }
 
         var details = await DetailsAsync(plan, ct);
+        var costs = share.ShowCosts;
+        var records = plan.Items.ToDictionary(i => i.Id);
         return new SharedPlan(plan.Title, plan.Occasion, plan.TimeZoneId, plan.StartDate, plan.EndDate,
             [.. details.Items.Select(i => new SharedPlanItem(i.ItemType, i.Available ? i.ReferenceId : null, i.Title, i.Subtitle, i.PosterPath,
-                i.StartsAt, i.EndsAt, i.StartsAtUtc, i.EndsAtUtc, i.PlaceName, i.PlaceUrl, i.Place))],
+                i.StartsAt, i.EndsAt, i.StartsAtUtc, i.EndsAtUtc, i.PlaceName, i.PlaceUrl, i.Place,
+                i.StepKind, costs ? records[i.Id].EstimatedCost : null))],
             details.TotalMinutes, details.RouteUrl,
-            plan.StartTime, plan.EndTime, plan.Area, plan.Guests, details.Plan.CoverIdeaId);
+            plan.StartTime, plan.EndTime, plan.Area, plan.Guests, details.Plan.CoverIdeaId, plan.PartySize,
+            plan.UpdatedAt, share.ExpiresAt, costs ? plan.BudgetAmount : null, costs ? plan.Currency : null);
     }
+
+    /// <summary>SHA-256 of a share token (ASCII), as stored.</summary>
+    private static byte[] HashToken(string token) =>
+        System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(token));
 
     public async Task<Outcome> RemoveItemAsync(Guid userId, Guid planId, Guid itemId, CancellationToken ct)
     {
@@ -631,7 +994,7 @@ internal sealed class PlansManager(
             };
             return new PlanItemView(i.Id, i.Sequence, i.ItemType, i.ReferenceId, title, subtitle, poster, available,
                 i.StartsAtLocal, i.EndsAtLocal, i.StartsAtUtc, i.EndsAtUtc, i.EstimatedCost, i.Notes,
-                i.PlaceId, i.PlaceName, PlaceUrl(i.PlaceId, i.PlaceName));
+                i.PlaceId, i.PlaceName, PlaceUrl(i.PlaceId, i.PlaceName), StepKind: i.StepKind ?? DefaultStepKind(i.ItemType, i.PlaceKind));
         }).ToList();
 
         // Live facts for the steps' places (cached briefly; never stored), then distances from one place to the next.
@@ -660,8 +1023,10 @@ internal sealed class PlansManager(
             }
         }
 
-        return new PlanDetails(Summary(plan, time.GetUtcNow()), plan.Notes, plan.BudgetAmount, items, plan.ShareToken,
-            TotalMinutes(plan, ordered), RouteUrl(ordered));
+        var share = await plans.GetActiveShareAsync(plan.Id, time.GetUtcNow(), ct);
+        return new PlanDetails(Summary(plan, time.GetUtcNow()), plan.Notes, plan.BudgetAmount, items,
+            share is null ? null : new PlanSharing(share.CreatedAt, share.ExpiresAt, share.ShowCosts),
+            TotalMinutes(plan, ordered), RouteUrl(ordered), Version: Convert.ToBase64String(plan.RowVersion));
     }
 
     private static PlanSummary Summary(PlanRecord plan, DateTimeOffset now)
@@ -681,7 +1046,8 @@ internal sealed class PlansManager(
             plan.Area,
             plan.Guests,
             [.. ordered.Where(i => i.PlaceName is not null).Select(i => i.PlaceName!).Distinct()],
-            ordered.FirstOrDefault(i => i.ItemType == PlanItemType.Experience)?.ReferenceId);
+            ordered.FirstOrDefault(i => i.ItemType == PlanItemType.Experience)?.ReferenceId,
+            plan.PartySize);
     }
 
     private static PlanItemRecord? NextItem(PlanRecord plan, DateTimeOffset now) =>
@@ -857,6 +1223,9 @@ internal sealed class PlansManager(
         var a = Math.Pow(Math.Sin(Rad(lat2 - lat1) / 2), 2) + (Math.Cos(Rad(lat1)) * Math.Cos(Rad(lat2)) * Math.Pow(Math.Sin(Rad(lng2 - lng1) / 2), 2));
         return 2 * 6_371_000 * Math.Asin(Math.Sqrt(a));
     }
+
+    private static string? PartySizeError(int? partySize) =>
+        partySize is < 1 or > PlanRecord.MaxPartySize ? $"People must be between 1 and {PlanRecord.MaxPartySize}." : null;
 
     private static string? AreaError(string? area) =>
         area is not null && (area.Trim().Length > PlanRecord.MaxAreaLength || area.Any(char.IsControl))

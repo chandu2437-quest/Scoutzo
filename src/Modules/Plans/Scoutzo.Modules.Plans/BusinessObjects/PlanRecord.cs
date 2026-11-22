@@ -13,8 +13,11 @@ internal sealed class PlanRecord
     public const int MaxTitleLength = 120;
     public const int MaxNotesLength = 1000;
     public const int MaxPlaceIdLength = 300;
-    public const int ShareTokenLength = 22;
+    /// <summary>Share link tokens: 43 characters (256 bits) now; 22 (128 bits) for links made before.</summary>
+    public const int ShareTokenLength = 43;
+    public const int OldShareTokenLength = 22;
     public const int MaxAreaLength = 100;
+    public const int MaxPartySize = 100;
     public const int MaxGuests = 20;
     public const int MaxGuestNameLength = 50;
 
@@ -91,11 +94,14 @@ internal sealed class PlanRecord
 
     public string? Area { get; set; }
 
+    /// <summary>How many people the plan is for (1–<see cref="MaxPartySize"/>).</summary>
+    public int PartySize { get; set; } = 1;
+
+    /// <summary>The client's draft id it was created from (idempotent create), if any.</summary>
+    public Guid? ClientDraftId { get; set; }
+
     /// <summary>Who's coming (names only).</summary>
     public List<string> Guests { get; set; } = [];
-
-    /// <summary>Secret for the read-only share link; null when not shared.</summary>
-    public string? ShareToken { get; set; }
 
     public DateTimeOffset CreatedAt { get; }
 
@@ -125,6 +131,17 @@ internal sealed class PlanRecord
         foreach (var remaining in OrderedItems.ToList())
         {
             remaining.Sequence = sequence++;
+        }
+    }
+
+    /// <summary>Replaces every item with the given ones, in this order (the whole itinerary is saved at once).</summary>
+    public void ReplaceItems(IReadOnlyList<PlanItemRecord> items)
+    {
+        _items.Clear();
+        for (var i = 0; i < items.Count; i++)
+        {
+            items[i].Sequence = i;
+            _items.Add(items[i]);
         }
     }
 
@@ -173,6 +190,9 @@ internal sealed class PlanItemRecord(Guid id, int sequence, PlanItemType itemTyp
 
     /// <summary>Our label for the place: restaurant | activity | getaway (null when not known).</summary>
     public string? PlaceKind { get; private set; }
+
+    /// <summary>What the step is: restaurant | activity | movie | idea | custom; null for steps saved before kinds existed.</summary>
+    public string? StepKind { get; set; }
 
     public void SetPlace(string? placeId, string? placeName, string? placeKind = null)
     {

@@ -204,14 +204,15 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   streaming), Ideas (the occasion's) and Your own. A step's place is stored as the provider's place id + its name only
   (`PlaceId`, `PlaceName`); the map link is built from them. "Add to plan" on a place asks where it goes: as the place of an
   existing step, or as a new step; a place-only step can be folded into another step (`use-as-place`). Plans carry
-  `StartTime`, `EndTime`, `Area` and guest names (`GuestsJson`, up to 20, no accounts or contacts). Sharing: `POST
-  /api/plans/{id}/share` makes a 128-bit token; friends open `/p/{token}` (no sign-in; notes, costs and budget never
-  shared); `DELETE …/share` turns it off. Each place step stores our kind label (`PlaceKind`: restaurant | activity | getaway; guessed from the provider's type for
+  `StartTime`, `EndTime`, `Area` and guest names (`GuestsJson`, up to 20, no accounts or contacts). Sharing (v2): `POST
+  /api/plans/{id}/share` `{expiry: 7d|30d|never, showCosts}` returns a 256-bit token once (only its hash is stored in
+  `plans.PlanShares`); friends open `/p/{token}` (no sign-in, no-store/noindex/no-referrer; notes never shared; costs and
+  budget only when shown) and can "Make this plan mine" (`/plans/new?from=`); `DELETE …/share` revokes. Each place step stores our kind label (`PlaceKind`: restaurant | activity | getaway; guessed from the provider's type for
   older steps). Plan views (own and shared) add per place live provider facts (type such as "South Indian restaurant", rating,
   price level, location, open now) via `IPlacesProvider.GetPlaceAsync` (search-tier fields; cached 10 min in memory; never
   stored), the distance from the previous place, Directions (turn-by-turn `maps/dir` to the place id), the plan's total time
   (event start–end, else first to last timed step) and a whole-route link through every place. The web shows kind badges,
-  "N km from you" when the viewer's browser already allows location (never sent), otherwise from the previous stop. My plans: a "+ New plan" form (name, compact date + time; as you type, `planSuggestions` offers real options to tap: restaurants nearby for food words (a typed cuisine, else the saved favourite), cinema/streaming movies for movie words, that activity nearby; picks become steps, max 5; nothing is searched for other words). Signed out (`/plans?new=1`, linked from shared plans), the form works and Create plan sends them to sign in, then back with their answers and picks filled in and
+  "N km from you" when the viewer's browser already allows location (never sent), otherwise from the previous stop. My plans: "+ New plan" opens the **Plan Builder** `/plans/new` (spec v4, notes in `docs/plan-builder-implementation.md`: preferences, Add to plan categories, itinerary with placeholders and Choose →, sticky summary; the draft lives on this device until saved; signed out, saving asks to sign in and keeps the draft; `/plans?new=1` redirects there; `/plans/{id}/edit` edits a saved plan the same way, saved with `PUT /api/plans/{id}` + `If-Match` (412 when changed elsewhere); creating with `clientDraftId` is idempotent, which makes the import after sign-in safe; steps keep a `StepKind`) and
   event cards (date badge, time · place, You + N, steps, status). **Section states:** each places section shows "couldn't be loaded"
   with Retry (`LoadError`; Retry is a fresh request, never the cached failure); "no location" asks for one instead. Sections carry no description line: a short highlighted tag beside the title (`SectionTag`: "For you",
   "Top rated", "Telugu first"; Home places get `tag` from the API, "Top rated" sorting the best rated nearby first) with the longer

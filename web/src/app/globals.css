@@ -1,7 +1,9 @@
 @import "tailwindcss";
 
-/* Design tokens. Dark is the default (a cinema-style UI); light follows the OS preference. */
-:root {
+/* Design tokens. Dark by default (a cinema-style UI); "System" follows the OS; the ☰ menu's Theme choice (data-theme on
+   <html>, set before first paint by the script in layout.tsx) overrides both. */
+:root,
+:root[data-theme="dark"] {
   --bg: #0b0d12;
   --surface: #141821;
   --surface-2: #1c2130;
@@ -15,7 +17,7 @@
 }
 
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --bg: #f7f7f9;
     --surface: #ffffff;
     --surface-2: #eceef3;
@@ -27,6 +29,19 @@
     --danger: #b91c1c;
     color-scheme: light;
   }
+}
+
+:root[data-theme="light"] {
+  --bg: #f7f7f9;
+  --surface: #ffffff;
+  --surface-2: #eceef3;
+  --border: #dfe2ea;
+  --fg: #141821;
+  --muted: #5b6477;
+  --accent: #b97800;
+  --accent-fg: #ffffff;
+  --danger: #b91c1c;
+  color-scheme: light;
 }
 
 @theme inline {
