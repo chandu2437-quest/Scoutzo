@@ -24,7 +24,9 @@ import {
   type BuilderDraft,
   type BuilderItem,
 } from "@/lib/plan-builder";
+import { instantiate, startFor, type PlanTemplate } from "@/lib/plan-templates";
 import { isTmdbPath, tmdbSrc } from "../poster";
+import { TemplateDialog, TemplateStarter } from "./templates";
 import {
   categories,
   PickerSheet,
@@ -139,6 +141,9 @@ export function PlanBuilder({
     target: PickerTarget;
   } | null>(null);
   const [review, setReview] = useState(false);
+  // The whole draft before a template replaced the steps, for Undo.
+  const [replaced, setReplaced] = useState<BuilderDraft | null>(null);
+  const [templates, setTemplates] = useState(false);
   const [undo, setUndo] = useState<{ item: BuilderItem; index: number } | null>(
     null,
   );
@@ -191,6 +196,11 @@ export function PlanBuilder({
     const t = setTimeout(() => setUndo(null), 8000);
     return () => clearTimeout(t);
   }, [undo]);
+  useEffect(() => {
+    if (!replaced) return;
+    const t = setTimeout(() => setReplaced(null), 8000);
+    return () => clearTimeout(t);
+  }, [replaced]);
 
   const summary = summarize(draft);
   const openPicker = useCallback(
@@ -204,6 +214,24 @@ export function PlanBuilder({
     setUndo({ item, index: draft.items.findIndex((i) => i.key === item.key) });
     dispatch({ type: "remove", key: item.key });
     setAnnounce(`Removed ${item.title}`);
+  };
+  /** Adds a template's placeholders (after the steps, or in place of them with Undo for 8 seconds). */
+  const applyTemplate = (t: PlanTemplate, mode: "append" | "replace") => {
+    setTemplates(false);
+    if (mode === "replace" && draft.items.length > 0) setReplaced(draft);
+    dispatch({
+      type: "template",
+      items: instantiate(
+        t,
+        startFor(draft.items, draft.date ? draft.time : "", mode),
+      ),
+      mode,
+      people: t.people,
+      name: t.id.startsWith("idea:") ? null : t.title,
+    });
+    setAnnounce(
+      `${mode === "replace" ? "Replaced the steps with" : "Added"} ${t.title}: ${t.steps.length} steps`,
+    );
   };
   const move = (item: BuilderItem, by: -1 | 1) => {
     dispatch({ type: "move", key: item.key, by });
@@ -451,9 +479,20 @@ export function PlanBuilder({
             <h2 id="itinerary-heading" className="text-lg font-semibold">
               Your itinerary
             </h2>
-            <span className="text-xs text-muted">
-              {draft.items.length}{" "}
-              {draft.items.length === 1 ? "activity" : "activities"}
+            <span className="flex items-center gap-3 text-xs text-muted">
+              {draft.items.length > 0 && draft.items.length < MaxItems && (
+                <button
+                  type="button"
+                  onClick={() => setTemplates(true)}
+                  className="h-9 text-[13px] font-semibold text-accent hover:underline"
+                >
+                  Templates
+                </button>
+              )}
+              <span>
+                {draft.items.length}{" "}
+                {draft.items.length === 1 ? "activity" : "activities"}
+              </span>
             </span>
           </div>
           {draft.items.length === 0 && (
@@ -478,6 +517,7 @@ export function PlanBuilder({
                     </button>
                   ))}
               </div>
+              <TemplateStarter onPick={(t) => applyTemplate(t, "append")} />
             </div>
           )}
           <ol className="space-y-3">
@@ -575,6 +615,32 @@ export function PlanBuilder({
         </div>
       )}
 
+      {templates && (
+        <TemplateDialog
+          stepCount={draft.items.length}
+          onApply={applyTemplate}
+          onClose={() => setTemplates(false)}
+        />
+      )}
+      {replaced && !undo && (
+        <div
+          role="status"
+          className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl bg-fg px-4 py-3 text-sm text-bg shadow-xl lg:bottom-6"
+        >
+          <span className="truncate">Replaced your steps</span>
+          <button
+            type="button"
+            onClick={() => {
+              dispatch({ type: "load", draft: replaced });
+              setAnnounce("Restored your steps");
+              setReplaced(null);
+            }}
+            className="h-9 shrink-0 rounded-lg px-3 font-semibold text-accent hover:bg-white/10"
+          >
+            Undo
+          </button>
+        </div>
+      )}
       {undo && (
         <div
           role="status"

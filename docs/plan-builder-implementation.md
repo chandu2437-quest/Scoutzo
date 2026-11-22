@@ -7,7 +7,7 @@ mapped to the spec), the gaps, the delivery slices and every deviation from the 
 
 | Spec part | Phase | Status |
 |---|---|---|
-| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | Planned |
+| §1–13 Builder, My Plans, drafts, scheduling, API | P0 (builder, drafts, guest claim), P1 (templates, picker, estimates, schedule) | P0 done; P1 templates done |
 | §14–16 Sharing without an account | P0 (view-only share, copy / start new as guest, privacy, revoke) | Partly built |
 | §17–22 AI planning | P2+ (not a release dependency) | Not started |
 | §23–27 Collaboration: invitations, RSVP, proposals, polls, expenses | Later (needs its own review) | Not started |
@@ -162,6 +162,23 @@ redeploying the previous version, and the migrations only add).
 **Deviations:** invites are links the organizer sends (no email / contacts stored, no notifications yet: Sprint 4); the
 personal link is read on each visit rather than exchanged for a guest session; proposals, polls and expenses (§25–27)
 are not built.
+
+## P1-A: templates (2026-11-22, branch `plan-builder-p1`)
+
+- `lib/plan-templates.ts`: three editorial templates from the spec (Date night: Dinner → Movie → Dessert, for 2; Friends'
+  day out: Activity → Meal; Stay in: Food → Something to stream → Games) plus every idea with two or more `Steps` from the
+  Experiences module ("Dinner and a movie", "Activity, then food", …; step kind from its place search). Choosing one adds
+  editable placeholders, never venues, showtimes or prices. With a date and start time, steps get suggested start times
+  one after another from the editorial minutes (stopping at midnight); otherwise no times.
+- Builder: an empty itinerary offers the three templates and "More templates"; with steps, "Templates" opens a dialog that
+  asks **Add after your steps** (default, focused) / **Replace your N steps** / Cancel (AT-03: Cancel and Escape change
+  nothing). Replace has an 8-second Undo that restores the whole earlier draft. A template names an unnamed plan and sets
+  2 people for Date night only while the plan is for 1.
+- Checked: empty state at 1440 and 390 (no sideways scroll), append / replace / undo / cancel, suggested times
+  (18:30 → 20:00 → 22:30).
+
+**Deviation:** "complementary recommendations" (suggest a venue near the anchor) are not in this slice; the place pickers
+already search near the plan's area.
 
 ## Delivery slices (each a small reviewable commit, screenshots at 1440×900 and 390×844)
 

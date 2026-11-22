@@ -98,6 +98,16 @@ export type BuilderAction =
   | { type: "restore"; item: BuilderItem; index: number }
   | { type: "move"; key: string; by: -1 | 1 }
   | { type: "load"; draft: BuilderDraft }
+  | {
+      /** A template's placeholders: added after the steps (the default) or in place of them. */
+      type: "template";
+      items: BuilderItem[];
+      mode: "append" | "replace";
+      /** The template's party size, used only while the plan is still for 1. */
+      people: number | null;
+      /** The template's name, used only when the plan has none. */
+      name: string | null;
+    }
   | { type: "reset" };
 
 export function builderReducer(
@@ -149,6 +159,15 @@ export function builderReducer(
     }
     case "load":
       return action.draft;
+    case "template": {
+      const kept = action.mode === "replace" ? [] : state.items;
+      return next({
+        items: [...kept, ...action.items].slice(0, MaxItems),
+        people:
+          action.people && state.people === 1 ? action.people : state.people,
+        name: state.name.trim() || !action.name ? state.name : action.name,
+      });
+    }
     case "reset":
       // Edit mode stays on the same plan; a new draft gets a new idempotency key.
       return state.planId

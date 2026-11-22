@@ -19,6 +19,7 @@ import {
   type BuilderDraft,
 } from "@/lib/plan-builder";
 import { experiencePhoto } from "@/lib/photos";
+import { ideaTemplate, type PlanTemplate } from "@/lib/plan-templates";
 
 /** Something the builder's picker can add: a title or an idea, with a thumbnail. */
 export type PickerOption = {
@@ -42,6 +43,14 @@ export async function builderIdeas(): Promise<PickerOption[]> {
       image: photo ? { type: "url", value: photo.src } : null,
     };
   });
+}
+
+/** Ideas with two or more steps ("Dinner and a movie") as builder templates, in the editorial order. */
+export async function builderTemplates(): Promise<PlanTemplate[]> {
+  const ideas = await listExperiences({ pageSize: 100 });
+  return ideas.items
+    .map((e) => ideaTemplate(e))
+    .filter((t): t is PlanTemplate => t !== null);
 }
 
 /** Everything the viewer saved (all collections), newest first. Null when signed out. */
