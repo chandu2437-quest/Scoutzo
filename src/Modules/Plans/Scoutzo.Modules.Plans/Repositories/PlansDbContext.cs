@@ -21,6 +21,8 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
 
     public DbSet<PlanRsvpSettings> RsvpSettings => Set<PlanRsvpSettings>();
 
+    public DbSet<PlanReminder> Reminders => Set<PlanReminder>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -49,6 +51,8 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.HasIndex(p => new { p.OwnerId, p.ClientDraftId }).IsUnique().HasFilter("[ClientDraftId] IS NOT NULL");
             e.Property(p => p.RowVersion).IsRowVersion();
             e.HasIndex(p => new { p.OwnerId, p.Status, p.StartDate });
+            // The reminder Worker: scheduled plans by date.
+            e.HasIndex(p => new { p.Status, p.StartDate });
             e.HasMany(p => p.Items).WithOne().HasForeignKey(i => i.PlanId).OnDelete(DeleteBehavior.Cascade);
             e.Navigation(p => p.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
         });
@@ -62,6 +66,22 @@ internal sealed class PlansDbContext(DbContextOptions<PlansDbContext> options) :
             e.HasIndex(s => s.TokenHash).IsUnique();
             e.HasIndex(s => s.PlanId);
             e.HasOne<Plan>().WithMany().HasForeignKey(s => s.PlanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PlanReminder>(e =>
+        {
+            e.ToTable("PlanReminders", t =>
+            {
+                t.HasCheckConstraint("CK_PlanReminders_Lead", "[LeadMinutes] IN (120, 1440)");
+                t.HasCheckConstraint("CK_PlanReminders_Channel", "[Channel] = 'email'");
+                t.HasCheckConstraint("CK_PlanReminders_Attempts", "[Attempts] >= 0");
+            });
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedNever();
+            e.Property(r => r.Channel).HasMaxLength(16).IsUnicode(false);
+            e.Property(r => r.LastError).HasMaxLength(200);
+            e.HasIndex(r => new { r.PlanId, r.LeadMinutes, r.Channel }).IsUnique();
+            e.HasOne<Plan>().WithMany().HasForeignKey(r => r.PlanId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PlanInvitation>(e =>

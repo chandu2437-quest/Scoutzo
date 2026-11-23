@@ -51,6 +51,23 @@
     <Project Path="src/Modules/Users/Scoutzo.Modules.Users.Contracts/Scoutzo.Modules.Users.Contracts.csproj" />
     <Project Path="src/Modules/Users/Scoutzo.Modules.Users/Scoutzo.Modules.Users.csproj" />
   </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/" />
+  <Folder Name="/src/Host/">
+    <Project Path="src/Host/Scoutzo.Worker/Scoutzo.Worker.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/" />
+  <Folder Name="/src/Modules/Availability/" />
+  <Folder Name="/src/Modules/Catalog/" />
+  <Folder Name="/src/Modules/Collections/" />
+  <Folder Name="/src/Modules/Discovery/" />
+  <Folder Name="/src/Modules/Enrichment/" />
+  <Folder Name="/src/Modules/Experiences/" />
+  <Folder Name="/src/Modules/Ingestion/" />
+  <Folder Name="/src/Modules/Notifications/" />
+  <Folder Name="/src/Modules/Plans/" />
+  <Folder Name="/src/Modules/Releases/" />
+  <Folder Name="/src/Modules/Users/" />
   <Folder Name="/Tests/">
     <Project Path="tests/Scoutzo.Api.Tests/Scoutzo.Api.Tests.csproj" />
     <Project Path="tests/Scoutzo.ArchitectureTests/Scoutzo.ArchitectureTests.csproj" />

@@ -913,6 +913,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plans/{id}/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The owner's reminder choices for the plan (the day before, 2 hours before), when each would go out, and why they can't be turned on yet (blocked: notScheduled | noDate | emailUnconfirmed). */
+        get: operations["Plans_GetReminders"];
+        /** Turns reminders on or off (leadMinutes: 1440 and/or 120; empty = off). Turning one on needs a scheduled, dated plan and a confirmed email. Emailed by the Worker. */
+        put: operations["Plans_SetReminders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/{id}/items": {
         parameters: {
             query?: never;
@@ -1867,6 +1885,24 @@ export interface components {
             photoName: null | string;
             websiteUrl?: null | string;
         };
+        PlanReminderOption: {
+            /** Format: int32 */
+            leadMinutes: number;
+            label: string;
+            /** Format: date-time */
+            sendsAtLocal: null | string;
+            /** Format: date-time */
+            sendsAtUtc: null | string;
+            on: boolean;
+            /** Format: date-time */
+            sentAt: null | string;
+        };
+        PlanReminders: {
+            email: null | string;
+            emailConfirmed: boolean;
+            blocked: null | string;
+            options: components["schemas"]["PlanReminderOption"][];
+        };
         PlanShareLink: {
             token: string;
             /** Format: date-time */
@@ -2172,6 +2208,9 @@ export interface components {
             placeId: null | string;
             name: null | string;
             kind?: null | string;
+        };
+        SetPlanRemindersRequest: {
+            leadMinutes: null | number[];
         };
         SharedPlan: {
             title: string;
@@ -4317,6 +4356,77 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_GetReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanReminders"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Plans_SetReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPlanRemindersRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanReminders"];
+                };
+            };
             /** @description Bad Request */
             400: {
                 headers: {

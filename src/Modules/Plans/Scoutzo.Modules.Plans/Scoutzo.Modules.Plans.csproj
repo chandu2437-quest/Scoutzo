@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Azure.Identity" />
+    <PackageReference Include="Azure.Storage.Blobs" />
     <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
     <ProjectReference Include="..\Scoutzo.Modules.Plans.Contracts\Scoutzo.Modules.Plans.Contracts.csproj" />
     <!-- Plan items reference ideas and titles only through those modules' public contracts. -->
@@ -7,6 +9,8 @@
     <ProjectReference Include="..\..\Catalog\Scoutzo.Modules.Catalog.Contracts\Scoutzo.Modules.Catalog.Contracts.csproj" />
     <!-- Live facts for a step's place (we keep only its id): the places provider's public contract. -->
     <ProjectReference Include="..\..\Ingestion\Scoutzo.Modules.Ingestion.Contracts\Scoutzo.Modules.Ingestion.Contracts.csproj" />
+    <ProjectReference Include="..\..\Users\Scoutzo.Modules.Users.Contracts\Scoutzo.Modules.Users.Contracts.csproj" />
+    <ProjectReference Include="..\..\Notifications\Scoutzo.Modules.Notifications.Contracts\Scoutzo.Modules.Notifications.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Scoutzo.Api.Tests" />

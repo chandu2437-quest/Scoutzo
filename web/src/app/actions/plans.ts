@@ -6,6 +6,7 @@ import type {
   PlanDetails,
   PlanItemView,
   PlanSummary,
+  PlanReminders,
   PlanValidation,
 } from "@/lib/api/plans";
 import { problemMessage, sessionFetch } from "@/lib/api/session";
@@ -570,4 +571,35 @@ export async function schedulePlan(
     ok: false,
     error: problemMessage(result, "Couldn't schedule the plan."),
   };
+}
+
+/** The owner's reminder choices for a plan; null when it can't be read. */
+export async function getPlanReminders(
+  planId: string,
+): Promise<PlanReminders | null> {
+  if (!uuid.test(planId)) return null;
+  const result = await sessionFetch<PlanReminders>(
+    `/api/plans/${planId}/reminders`,
+  );
+  return result.ok ? result.data : null;
+}
+
+/** Turns reminders on or off (lead minutes: 1440 the day before, 120 two hours before). */
+export async function setPlanReminders(
+  planId: string,
+  leadMinutes: number[],
+): Promise<
+  { ok: true; reminders: PlanReminders } | { ok: false; error: string }
+> {
+  if (!uuid.test(planId)) return { ok: false, error: "Plan not found." };
+  const result = await sessionFetch<PlanReminders>(
+    `/api/plans/${planId}/reminders`,
+    { method: "PUT", body: { leadMinutes } },
+  );
+  return result.ok
+    ? { ok: true, reminders: result.data }
+    : {
+        ok: false,
+        error: problemMessage(result, "Couldn't change reminders."),
+      };
 }

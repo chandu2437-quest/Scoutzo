@@ -118,6 +118,8 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                         .IsUnique()
                         .HasFilter("[ClientDraftId] IS NOT NULL");
 
+                    b.HasIndex("Status", "StartDate");
+
                     b.HasIndex("OwnerId", "Status", "StartDate");
 
                     b.ToTable("Plans", "plans", t =>
@@ -280,6 +282,69 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanReminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("AttemptStartUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("GaveUpForStartUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("LeadMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("LeaseUntil")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("SentForStartUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanId", "LeadMinutes", "Channel")
+                        .IsUnique();
+
+                    b.ToTable("PlanReminders", "plans", t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanReminders_Attempts", "[Attempts] >= 0");
+
+                            t.HasCheckConstraint("CK_PlanReminders_Channel", "[Channel] = 'email'");
+
+                            t.HasCheckConstraint("CK_PlanReminders_Lead", "[LeadMinutes] IN (120, 1440)");
+                        });
+                });
+
             modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanRsvpSettings", b =>
                 {
                     b.Property<Guid>("PlanId")
@@ -369,6 +434,15 @@ namespace Scoutzo.Modules.Plans.Repositories.Migrations
                 {
                     b.HasOne("Scoutzo.Modules.Plans.DataObjects.Plan", null)
                         .WithMany("Items")
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Scoutzo.Modules.Plans.DataObjects.PlanReminder", b =>
+                {
+                    b.HasOne("Scoutzo.Modules.Plans.DataObjects.Plan", null)
+                        .WithMany()
                         .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();

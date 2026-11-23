@@ -64,7 +64,7 @@ and no microservices. That is what this repo already is, so **we keep the existi
 | Discovery + Recommendations | `Discovery` (occasion → criteria → ranked candidates) | ✅ `POST /api/discovery/recommend` (Sprint 2) |
 | Planning | `Plans` module (schema `plans`) | ✅ Sprint 3 |
 | Collaboration | inside `Plans` first (participants, invite tokens), split out later if it grows | ⬜ Sprint 4 |
-| Notifications | `Notifications` (reminders, email) | 🟡 transactional email via ZeptoMail (`IEmailSender`): sign-up confirmation, password reset; reminders in Sprint 4 |
+| Notifications | `Notifications` (reminders, email) | 🟡 transactional email via ZeptoMail (`IEmailSender`): sign-up confirmation, password reset, plan reminders (sent by the Worker; reminders live in `plans.PlanReminders`) |
 | Provider Integrations | `Ingestion` (one folder per provider, typed adapters) | ✅ TMDB |
 | Saved experiences | `Collections` | ✅ titles and experiences |
 | Analytics | new `Analytics` module (funnel events, outbound clicks) | ⬜ later |
@@ -126,7 +126,7 @@ Currency, Region, AvailabilityStatus, RawProviderReference`. Mock adapters first
 | Plan | Id, OwnerId, Occasion, Title, Start/End, TimeZoneId, Budget + Currency, Status, Visibility, RowVersion | `plans` ✅ (Visibility arrives with sharing in Sprint 4) |
 | PlanItem | Id, PlanId, ExperienceId?, ItemType (experience/title/custom), CustomTitle, Start/End, Sequence, OfferSnapshot (JSON), EstimatedCost, Notes | `plans` ✅ local + UTC times, title snapshot (OfferSnapshot waits for offers) |
 | PlanParticipant / Invite | PlanId, Invitee, Role (read/comment/edit), InviteTokenHash, ExpiresAt, RevokedAt, ResponseStatus | `plans` ⬜ |
-| Reminder | PlanId, ItemId, RecipientId, TriggerAtUtc, Channel, Status, Attempts, IdempotencyKey | `notifications` ⬜ |
+| Reminder | PlanId, ItemId, RecipientId, TriggerAtUtc, Channel, Status, Attempts, IdempotencyKey | `plans.PlanReminders` ✅ (owner only; due time derived from the plan each run; delivery recorded per plan start) |
 | ExperienceFeedback | UserId, ExperienceId, Rating, CompletedAt, OptionalReview | `plans` or `discovery` ⬜ |
 | ProviderSync / OutboundClick | ProviderId, LastSync, Status; privacy-safe attribution | `ingestion` / `analytics` ⬜ |
 
@@ -188,7 +188,7 @@ provider contract tests, one end-to-end happy path.
 | 1 Foundation | Solution, Next.js shell, migrations, module contracts, seed catalog, Identity, CI, local SQL Server. *Accept: app starts locally, homepage shows occasion cards without login.* | ✅ Done (2026-11-20): occasion cards first on `/`, `/discover/[occasion]` (with chips), `/experiences/[id]`, saving ideas, `.github/workflows/ci.yml` |
 | 2 Discovery | Occasion → criteria → ranked sample experiences; chips for budget/time/distance; location fallback; Places adapter interface. *Accept: Tonight shows meaningful results in one click, no typing.* | ✅ Done (2026-11-20): recommend API with reasons and assumptions, Budget/Time/With/Where/Into chips, browser time zone, `IPlacesProvider`. Distance waits for a places provider |
 | 3 Planning | Save, Plan, PlanItem, My Plans, schedule/reorder, time zones. *Accept: Weekend → add two experiences → save Saturday date/time → reopen.* | ✅ Done (2026-11-20): verified by API tests and a browser run of exactly that flow |
-| 4 Share + reminders | Private sharing, roles, worker reminder jobs, email, retries. *Accept: invitee sees the plan with the right permissions; opted-in user gets a reminder.* | ⬜ |
+| 4 Share + reminders | Private sharing, roles, worker reminder jobs, email, retries. *Accept: invitee sees the plan with the right permissions; opted-in user gets a reminder.* | 🟡 sharing, RSVP, reminders, Worker built; Azure hosting of the Worker to decide |
 | 5+ Real content | Movie metadata ✅, streaming availability, theatres, routes, vacation providers. *Accept: movie night separates streaming vs cinema, verified links only, missing data shown honestly.* | 🟡 TMDB + release dates done early |
 
 ### Changes v3 makes to the earlier (v1) plan

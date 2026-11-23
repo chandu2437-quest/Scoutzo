@@ -73,9 +73,10 @@ CS
 cd "$ROOT"
 dotnet sln Scoutzo.slnx add --solution-folder "Modules/$NAME" "$DIR/$CON/$CON.csproj" "$DIR/$MOD/$MOD.csproj" >/dev/null
 dotnet add src/Host/Scoutzo.Api/Scoutzo.Api.csproj reference "$DIR/$MOD/$MOD.csproj" >/dev/null
+dotnet add src/Host/Scoutzo.Worker/Scoutzo.Worker.csproj reference "$DIR/$MOD/$MOD.csproj" >/dev/null
 
-# Register in Program.cs (between the module markers) and add the using.
-PROGRAM="src/Host/Scoutzo.Api/Program.cs"
+# Register in both hosts' Program.cs (between the module markers) and add the using.
+for PROGRAM in src/Host/Scoutzo.Api/Program.cs src/Host/Scoutzo.Worker/Program.cs; do
 # Python instead of sed -i: GNU sed (Git Bash) and BSD sed (macOS) disagree on -i and \n.
 python3 - "$PROGRAM" "$NAME" "$MOD" <<'PY'
 import sys
@@ -91,5 +92,6 @@ for i, l in zip(idx, block):
     lines[i] = l
 open(p, "w").write("\n".join(lines))
 PY
+done
 
-echo "Created module $NAME ($LOWER) and registered it in $PROGRAM"
+echo "Created module $NAME ($LOWER) and registered it in the API and Worker hosts"

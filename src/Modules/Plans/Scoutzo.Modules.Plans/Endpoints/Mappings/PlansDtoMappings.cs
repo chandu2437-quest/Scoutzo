@@ -363,4 +363,16 @@ internal static class PlansDtoMappings
         x.DirectionsUrl,
         x.Facts is { } f ? new PlanPlaceFacts(f.Category, f.Rating, f.RatingCount, f.PriceLevel, f.Latitude, f.Longitude, f.Address, f.OpenNow, f.PhotoName, f.WebsiteUrl) : null,
         x.DistanceFromPreviousMeters);
+
+    public static PlanReminderOptionDto ToDto(this PlanReminderOption x) => new(x.LeadMinutes, x.Label, x.SendsAtLocal, x.SendsAtUtc, x.On, x.SentAt);
+
+    public static PlanReminderOption ToModel(this PlanReminderOptionDto x) => new(x.LeadMinutes, x.Label, x.SendsAtLocal, x.SendsAtUtc, x.On, x.SentAt);
+
+    public static PlanRemindersDto ToDto(this PlanReminders x) => new(x.Email, x.EmailConfirmed, x.Blocked, [.. x.Options.Select(o => o.ToDto())]);
+
+    public static PlanReminders ToModel(this PlanRemindersDto x) => new(x.Email, x.EmailConfirmed, x.Blocked, [.. x.Options.Select(o => o.ToModel())]);
+
+    public static SetPlanRemindersRequest ToModel(this SetPlanRemindersRequestDto x) => new(x.LeadMinutes);
+
+    public static SetPlanRemindersRequestDto ToDto(this SetPlanRemindersRequest x) => new(x.LeadMinutes);
 }
