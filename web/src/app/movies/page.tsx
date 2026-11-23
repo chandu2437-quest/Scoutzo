@@ -20,7 +20,8 @@ import {
   withPreferredLanguages,
 } from "@/lib/api/preferences";
 import { getViewerLocation, type ViewerLocation } from "@/lib/location";
-import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
+import { combineInCinemas, isoDate, nativeFirst, releaseToItem, showingToItem } from "@/lib/release-items";
+import { getNowShowing } from "@/lib/api/discovery";
 import { browseHref } from "../browse/filters";
 
 /** Genres shown as rows, in this order (only those with titles appear). */
@@ -281,18 +282,22 @@ async function RowContent({ kind }: { kind: RowKind }) {
       ) : null;
     }
     case "cinema": {
-      const items = await releases(
-        "theatrical",
-        isoDate(-nowPlayingDays),
-        today,
-        "desc",
-        formatShortDate,
-      );
+      // Combined by availability: showing near the viewer (showtimes provider) first, then TMDB's recent release dates.
+      const [released, showing] = await Promise.all([
+        releases("theatrical", isoDate(-nowPlayingDays), today, "desc", formatShortDate),
+        getNowShowing(country, location.city),
+      ]);
+      const nearby = (showing?.titles ?? []).map((t) => showingToItem(t, "Near you"));
+      const items = combineInCinemas(language, nearby, released).slice(0, rowSize);
       return items.length > 0 ? (
         <TitleRow
-          title="Recent cinema releases"
-          tag={`${lang} first`}
-          hint={`Released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`}
+          title={nearby.length > 0 ? "In cinemas" : "Recent cinema releases"}
+          tag={nearby.length > 0 ? `Showing ${showing?.near ?? "near you"}` : `${lang} first`}
+          hint={
+            nearby.length > 0
+              ? `"Near you": showing at cinemas ${showing?.near ?? "near you"} (${showing?.provider}). Then films released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`
+              : `Released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`
+          }
           href={`/releases?country=${country}&when=now`}
           items={items}
         />

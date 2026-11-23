@@ -36,6 +36,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 ["Database:MigrateOnStartup"] = "true",
                 ["Tmdb:ReadAccessToken"] = "",
                 ["GooglePlaces:ApiKey"] = "",
+            ["MovieGlu:Client"] = "",
+            ["FeatureManagement:LiveData.movieglu"] = "false",
                 ["Admin:ApiKey"] = "test-admin-key",
                 ["RateLimits:AuthPerMinute"] = "1000",
                 ["Collections:Limits:MaxCollections"] = "4",

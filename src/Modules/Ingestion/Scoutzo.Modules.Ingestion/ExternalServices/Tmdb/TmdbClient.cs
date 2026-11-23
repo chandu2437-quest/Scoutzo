@@ -51,6 +51,11 @@ internal sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options)
     public Task<TmdbMovie?> GetMovieAsync(int id, CancellationToken cancellationToken) =>
         GetOrNullAsync<TmdbMovie>($"movie/{id}?append_to_response=external_ids,release_dates,credits&language={Language}", cancellationToken);
 
+    /// <returns>TMDB movie ids for an IMDb id ("tt…"); empty when TMDB doesn't know it.</returns>
+    public async Task<IReadOnlyList<int>> FindMovieByImdbAsync(string imdbId, CancellationToken cancellationToken) =>
+        [.. ((await GetOrNullAsync<TmdbFindResult>($"find/{Uri.EscapeDataString(imdbId)}?external_source=imdb_id", cancellationToken))
+            ?.MovieResults ?? []).Select(r => r.Id)];
+
     /// <returns>The series, or null when TMDB has no TV show with that id.</returns>
     public Task<TmdbTv?> GetTvAsync(int id, CancellationToken cancellationToken) =>
         GetOrNullAsync<TmdbTv>($"tv/{id}?append_to_response=external_ids,credits,content_ratings&language={Language}", cancellationToken);

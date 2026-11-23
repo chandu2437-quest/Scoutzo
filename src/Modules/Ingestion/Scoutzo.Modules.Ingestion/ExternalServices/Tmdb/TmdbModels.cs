@@ -81,6 +81,9 @@ internal sealed record TmdbTv(
 
 internal sealed record TmdbDiscoverItem(int Id);
 
+/// <summary><c>find/{external_id}?external_source=imdb_id</c>: TMDB ids for an IMDb id.</summary>
+internal sealed record TmdbFindResult(IReadOnlyList<TmdbDiscoverItem>? MovieResults);
+
 internal sealed record TmdbDiscoverPage(int Page, IReadOnlyList<TmdbDiscoverItem> Results, int TotalPages, int TotalResults);
 
 /// <summary><c>movie/{id}/watch/providers</c> and <c>tv/{id}/watch/providers</c>: per-country lists (powered by JustWatch).</summary>

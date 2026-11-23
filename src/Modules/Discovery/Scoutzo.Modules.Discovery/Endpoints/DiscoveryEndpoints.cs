@@ -35,6 +35,34 @@ internal static class DiscoveryEndpoints
             .WithName("Discovery_PlaceKinds")
             .WithSummary("The cuisines and kinds of activity the Restaurants and Activities pages offer.");
 
+        group.MapGet("/live-data", LiveData)
+            .WithName("Discovery_LiveData")
+            .WithSummary("Which live data (events, showtimes, booking links, ticket prices) a licensed provider supplies in a country.")
+            .WithDescription("Unsupported capabilities are listed with supported = false and no provider; pages then show their " +
+                             "fallback (e.g. cinemas without showtimes) instead of anything invented.");
+
+        group.MapPost("/now-showing", NowShowing)
+            .WithName("Discovery_NowShowing")
+            .WithSummary("Movies showing at cinemas near the viewer (or in their city), from the licensed showtimes provider, as catalog titles.")
+            .WithDescription("Most popular first, as the provider lists them; matched by IMDb id, missing ones imported from TMDB " +
+                             "(a few per request). supported = false without a provider. The web puts these ahead of TMDB's " +
+                             "release-date list. Rate limited (paid provider).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/showtimes", Showtimes)
+            .WithName("Discovery_Showtimes")
+            .WithSummary("Cinemas showing a movie near the viewer (or in their city) on a date, grouped by format, nearest first.")
+            .WithDescription("POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. " +
+                             "From the licensed showtimes provider for the country; supported = false when there is none. " +
+                             "No ticket prices (the provider's showtimes have none). Rate limited (paid provider).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/showtimes/booking-link", BookingLink)
+            .WithName("Discovery_ShowtimeBookingLink")
+            .WithSummary("The provider's booking page for one screening, checked now: an https link, or a note when there is none.")
+            .WithDescription("Opening the link never records a purchase. Rate limited (paid provider).")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         group.MapPost("/places/browse", BrowsePlaces)
             .WithName("Discovery_BrowsePlaces")
             .WithSummary("Restaurants (optionally one cuisine) or a kind of activity near the viewer or in an area.")
@@ -150,5 +178,44 @@ internal static class DiscoveryEndpoints
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok((await browse.BrowseAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<LiveDataCoverageDto>, ValidationProblem>> LiveData(
+        string? country, LiveDataManager liveData, CancellationToken cancellationToken)
+    {
+        var errors = liveData.Validate(country);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await liveData.GetCoverageAsync(country!, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<ShowtimesResponseDto>, ValidationProblem>> Showtimes(
+        ShowtimesRequestDto body, ShowtimesManager showtimes, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = showtimes.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await showtimes.SearchAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<BookingLinkResponseDto>, ValidationProblem>> BookingLink(
+        BookingLinkRequestDto body, ShowtimesManager showtimes, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = showtimes.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await showtimes.BookingLinkAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<NowShowingResponseDto>, ValidationProblem>> NowShowing(
+        NowShowingRequestDto body, NowShowingManager nowShowing, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = nowShowing.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await nowShowing.GetAsync(request, cancellationToken)).ToDto());
     }
 }

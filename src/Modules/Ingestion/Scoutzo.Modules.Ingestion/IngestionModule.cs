@@ -4,6 +4,8 @@ using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Ingestion.Endpoints;
 using Scoutzo.Modules.Ingestion.ExternalServices;
 using Scoutzo.Modules.Ingestion.ExternalServices.GooglePlaces;
+using Scoutzo.Modules.Ingestion.ExternalServices.LiveData;
+using Scoutzo.Modules.Ingestion.ExternalServices.MovieGlu;
 using Scoutzo.Modules.Ingestion.ExternalServices.Tmdb;
 using Scoutzo.Modules.Ingestion.Managers;
 using Microsoft.AspNetCore.Routing;
@@ -11,6 +13,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using Microsoft.FeatureManagement;
 
 namespace Scoutzo.Modules.Ingestion;
 
@@ -34,6 +37,7 @@ public sealed class IngestionModule : IModule
             })
             .AddStandardResilienceHandler();
         services.AddScoped<TmdbImportManager>();
+        services.AddScoped<ITitleImporter>(sp => sp.GetRequiredService<TmdbImportManager>());
 
         // Places (plan v3 §6): Google Places when GooglePlaces:ApiKey is set (user-secrets), otherwise an adapter that
         // returns nothing, so the UI says places aren't available instead of inventing any. Read at resolve time.
@@ -53,6 +57,27 @@ public sealed class IngestionModule : IModule
         // Managers (the places contract is answered by the manager)
         services.AddScoped<IPlacesProvider, PlacesManager>();
         services.AddScoped<IWatchProviderFeed, WatchProvidersManager>();
+
+        // Live data (events, showtimes, booking links, prices; provider integration spec v1.1): adapters register as
+        // ILiveDataSource (none yet). Each needs credentials, LiveData:Providers:{id}:Countries and the flag
+        // FeatureManagement:LiveData.{id} before the registry will use it.
+        services.AddFeatureManagement();
+        services.AddOptions<LiveDataOptions>().Bind(configuration.GetSection(LiveDataOptions.Section));
+        services.AddScoped<LiveDataRegistry>();
+        services.AddScoped<ILiveDataCoverage>(sp => sp.GetRequiredService<LiveDataRegistry>());
+        services.AddScoped<IShowtimeProvider, ShowtimesManager>();
+
+        // MovieGlu showtimes and booking links (MovieGlu:Client + MovieGlu:Territories:{country}; Sandbox in development).
+        // One retry at most: every request counts against MovieGlu's quota.
+        services.AddMemoryCache();
+        services.AddOptions<MovieGluOptions>().Bind(configuration.GetSection(MovieGluOptions.Section));
+        services.AddHttpClient<MovieGluClient>((sp, http) =>
+            {
+                http.BaseAddress = sp.GetRequiredService<IOptions<MovieGluOptions>>().Value.BaseUrl;
+                http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            })
+            .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<MovieGluClient>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

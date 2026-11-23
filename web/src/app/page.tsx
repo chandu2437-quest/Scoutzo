@@ -11,7 +11,7 @@ import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRowSkeleton } from "@/components/title-row";
 import { PosterPanel } from "@/components/poster-panel";
-import { recommend } from "@/lib/api/discovery";
+import { getNowShowing, recommend } from "@/lib/api/discovery";
 import { getOccasions, listExperiences, type ExperienceSummary } from "@/lib/api/experiences";
 import { listPlans } from "@/lib/api/plans";
 import { withPreferredLanguages } from "@/lib/api/preferences";
@@ -23,7 +23,7 @@ import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 import { formatDateRange, formatTime } from "@/lib/plan-format";
 import { experiencePhoto } from "@/lib/photos";
-import { isoDate, nativeFirst, releaseToItem } from "@/lib/release-items";
+import { combineInCinemas, isoDate, nativeFirst, releaseToItem, showingToItem } from "@/lib/release-items";
 
 /** "In theatres": cinema releases in the viewer's country within this many days. */
 const nowPlayingDays = 42;
@@ -194,11 +194,18 @@ async function Watch() {
   const location = await withPreferredLanguages(await getViewerLocation());
   const { country, countryName, language } = location;
   const today = isoDate();
-  const [theatres, ott] = await Promise.all([
+  const [theatres, ott, showing] = await Promise.all([
     getReleaseCalendar({ country, channel: "theatrical", from: isoDate(-nowPlayingDays), to: today, order: "desc", pageSize: 40 }),
     getReleaseCalendar({ country, channel: "ott", from: isoDate(-newOnOttDays), to: today, order: "desc", pageSize: 40 }),
+    getNowShowing(country, location.city),
   ]);
-  const inTheatres = nativeFirst(language, theatres.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 10);
+  // Combined by availability: showing near the viewer (showtimes provider) first, then TMDB's recent release dates.
+  const nearby = (showing?.titles ?? []).map((t) => showingToItem(t, "Near you"));
+  const inTheatres = combineInCinemas(
+    language,
+    nearby,
+    theatres.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate))),
+  ).slice(0, 10);
   const newOnOtt = nativeFirst(language, ott.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 10);
   if (inTheatres.length + newOnOtt.length === 0) return null;
   return (
@@ -216,9 +223,13 @@ async function Watch() {
       {inTheatres.length > 0 && (
         <PosterPanel
           id="home-cinema"
-          title="Recent cinema releases"
-          tag={`Last ${nowPlayingDays} days`}
-          hint={`Released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`}
+          title={nearby.length > 0 ? "In cinemas" : "Recent cinema releases"}
+          tag={nearby.length > 0 ? `Showing ${showing?.near ?? "near you"}` : `Last ${nowPlayingDays} days`}
+          hint={
+            nearby.length > 0
+              ? `"Near you": showing at cinemas ${showing?.near ?? "near you"} (${showing?.provider}). Then films released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`
+              : `Released in ${countryName} cinemas in the last ${nowPlayingDays} days; check the cinema for showtimes`
+          }
           href={`/releases?country=${country}`}
           items={inTheatres}
         />

@@ -6,6 +6,10 @@ import { Suspense } from "react";
 import Image from "next/image";
 import { Backdrop, isTmdbPath, Poster, tmdbSrc } from "@/components/poster";
 import { AddToPlanSlot } from "@/components/add-to-plan-slot";
+import { CinemasNearby } from "@/components/cinemas-nearby";
+import { ShowtimesPanel } from "@/components/showtimes-panel";
+import { getNowShowing, liveDataProvider } from "@/lib/api/discovery";
+import { listPlans } from "@/lib/api/plans";
 import { SaveButton } from "@/components/save-button";
 import { OccasionIcon } from "@/components/occasion-icon";
 import { InfoDialog } from "@/components/info-dialog";
@@ -239,6 +243,10 @@ async function TitleContent({
               searchParams={searchParams}
               className="md:hidden"
             />
+          </Suspense>
+          {/* Movies in cinemas now: real cinemas nearby (no showtimes feed yet; the panel says so). */}
+          <Suspense fallback={null}>
+            <CinemasSection item={item} searchParams={searchParams} />
           </Suspense>
         </div>
       </div>
@@ -487,13 +495,14 @@ const cinemaWindowDays = 42;
  * no showtimes feed, so it opens a web search rather than implying live listings), "Expected …" for an upcoming release,
  * otherwise a jump to Where to watch. Release dates come from the Releases module (TMDB).
  */
-async function StatusAction({
-  item,
-  searchParams,
-}: { item: CatalogItemDetails } & Pick<
-  PageProps<"/title/[id]">,
-  "searchParams"
->) {
+/**
+ * The title's release status in the viewer's market: in cinemas now (a theatrical release in the last six weeks), or the next
+ * upcoming release. Shared by the status action and Cinemas near you; Releases data is cached, so asking twice is free.
+ */
+async function cinemaStatus(
+  item: CatalogItemDetails,
+  searchParams: PageProps<"/title/[id]">["searchParams"],
+) {
   const { country } = await searchParams;
   const location = await getViewerLocation();
   const market = resolveMarket(location.markets, country ?? location.country);
@@ -517,14 +526,54 @@ async function StatusAction({
     next && !releases.some((r) => r.releaseDate.slice(0, 10) <= today)
       ? next
       : null;
+  const where = location.city ?? market?.name ?? "";
+  const showtimesSearch = `https://www.google.com/search?q=${encodeURIComponent(`${item.title} showtimes ${where}`.trim())}`;
+  return { inCinemas, upcoming, showtimesSearch, country: location.country, city: location.city, today, since, markets: location.markets };
+}
+
+/**
+ * In cinemas in any of our markets (a theatrical release in the last six weeks). Indian films often open in US cinemas the
+ * same day without a US date in TMDB, so a showtimes provider is asked whenever the movie is out somewhere; it then says
+ * whether any cinema near the viewer actually shows it.
+ */
+async function inCinemasAnywhere(
+  item: CatalogItemDetails,
+  markets: { country: string }[],
+  today: string,
+  since: string,
+): Promise<boolean> {
+  if (item.kind !== "movie") return false;
+  const all = await Promise.all(
+    markets.map((m) => getItemReleases(item.id, m.country)),
+  );
+  return all.some((r) =>
+    (r?.releases ?? []).some(
+      (x) =>
+        x.channel === "theatrical" &&
+        x.releaseDate.slice(0, 10) <= today &&
+        x.releaseDate.slice(0, 10) >= since,
+    ),
+  );
+}
+
+async function StatusAction({
+  item,
+  searchParams,
+}: { item: CatalogItemDetails } & Pick<
+  PageProps<"/title/[id]">,
+  "searchParams"
+>) {
+  const { inCinemas, upcoming, showtimesSearch } = await cinemaStatus(
+    item,
+    searchParams,
+  );
 
   const primary =
     "inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-semibold text-accent-fg hover:opacity-90";
   if (inCinemas) {
-    const where = location.city ?? market?.name ?? "";
     return (
       <a
-        href={`https://www.google.com/search?q=${encodeURIComponent(`${item.title} showtimes ${where}`.trim())}`}
+        href={showtimesSearch}
         target="_blank"
         rel="noopener noreferrer"
         title="Opens a web search: Scoutzo doesn't have live showtimes"
@@ -545,6 +594,62 @@ async function StatusAction({
   }
   // Otherwise nothing extra: Where to watch is right below.
   return null;
+}
+
+/**
+ * Showtimes near the viewer when a licensed provider covers their country (MovieGlu) and the movie is in cinemas in any
+ * of our markets; otherwise, while it's in cinemas in their own market, nearby cinemas without times. `?showtimes=1` shows the panel for any movie (to try it with the
+ * provider's sandbox, whose films are older releases).
+ */
+async function CinemasSection({
+  item,
+  searchParams,
+}: { item: CatalogItemDetails } & Pick<
+  PageProps<"/title/[id]">,
+  "searchParams"
+>) {
+  const [status, { showtimes }] = await Promise.all([
+    cinemaStatus(item, searchParams),
+    searchParams,
+  ]);
+  const { inCinemas, showtimesSearch, country } = status;
+  if (item.kind !== "movie") return null;
+  const provider = await liveDataProvider(country, "showtimes");
+  const forced = showtimes === "1";
+  if (!provider) {
+    if (!inCinemas && !forced) return null;
+    return (
+      <CinemasNearby
+        movieTitle={item.title}
+        country={country}
+        showtimesSearch={showtimesSearch}
+      />
+    );
+  }
+  if (
+    !inCinemas &&
+    !forced &&
+    !(await inCinemasAnywhere(item, status.markets, status.today, status.since)) &&
+    !(await getNowShowing(country, status.city))?.titles.some(
+      (t) => t.id === item.id,
+    )
+  )
+    return null;
+  const user = await getCurrentUser();
+  const plans = user
+    ? (await listPlans("all")).filter(
+        (p) => p.status === "draft" || p.status === "scheduled",
+      )
+    : null;
+  return (
+    <ShowtimesPanel
+      titleId={item.id}
+      movieTitle={item.title}
+      country={country}
+      plans={plans}
+      showtimesSearch={showtimesSearch}
+    />
+  );
 }
 
 /**

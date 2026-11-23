@@ -259,6 +259,23 @@ A second host, `src/Host/Scoutzo.Worker`, will run reminders and slow syncs.
   saves it as a timed plan. Below the pairings, combination idea pages list every stop's places at once, side by side on wide screens (stacked on phones)
   ("1. Market · Farmers markets", "2. Brunch · Brunch restaurants", 6 shown, "Show all" for the rest): `step` (0-based) on
   `POST /api/discovery/places` searches that step's phrase; one search per stop (browser-cached).
+- **Live data** (events, showtimes, booking links, ticket prices; spec *Live data, showtimes & ticket booking* v1.1, notes and
+  provider findings in `docs/provider-integration-implementation.md`): Ingestion's regional registry (`ILiveDataCoverage`,
+  `Managers/LiveDataRegistry`) uses an `ILiveDataSource` adapter only when it is configured, licensed for the country
+  (`LiveData:Providers:{id}:Countries`, `Priority`) and flagged on (`FeatureManagement:LiveData.{id}`, Microsoft.FeatureManagement);
+  `GET /api/discovery/live-data?country=` reports each capability. **MovieGlu** (`ExternalServices/MovieGlu`; showtimes +
+  booking links; keys `MovieGlu:Client`, `MovieGlu:Territories:{US|IN|XX}:ApiKey|Authorization` in user-secrets; the
+  sandbox (`MovieGlu:Sandbox`, on in development) answers with labelled test data; production flag off) answers
+  `IShowtimeProvider`: films matched by IMDb id first, cached 1 h / 30 min in memory (quota), no ticket prices (the feed
+  has none), booking links resolved per click as https. Discovery's `POST /api/discovery/showtimes` and
+  `…/showtimes/booking-link` serve title pages of movies in cinemas in any market (theatrical release in the last 42 days;
+  Indian films often lack a US date; `?showtimes=1` for any movie; films missing from MovieGlu's top-25 "now showing" are
+  found with its title search): `ShowtimesPanel` (date strip, cinemas by format, Book on … / Add to plan as a timed step at the cinema)
+  where a provider covers the country, otherwise **Cinemas near you** (`CinemasNearby`: Google cinemas, no times).
+  **"In cinemas" is combined by availability** (Home's cinema panel, /movies' cinema row): `POST /api/discovery/now-showing`
+  (MovieGlu's now-showing list for the viewer's city, matched by IMDb id, missing films imported from TMDB, 3 per request;
+  web `getNowShowing`, cached an hour per country + city) comes first as "Near you", then TMDB's recent release dates
+  (`combineInCinemas`); city search points are cached a day (`CityPoints`).
 - **Idea and occasion photos** come from Unsplash via its official API (`scripts/photos/fetch-photos.mjs`: `search` builds a
   contact sheet, a human/agent picks in `scripts/photos/choices.json`, `apply` records credits in `web/src/lib/photo-credits.json`
   and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
