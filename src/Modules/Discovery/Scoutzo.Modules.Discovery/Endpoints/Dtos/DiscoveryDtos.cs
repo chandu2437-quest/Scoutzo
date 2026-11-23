@@ -174,3 +174,93 @@ public sealed record PlaceKindOptionDto(
 public sealed record PlaceKindsResponseDto(
     IReadOnlyList<PlaceKindOptionDto> Cuisines,
     IReadOnlyList<PlaceKindOptionDto> Activities);
+
+public sealed record LiveDataSupportDto(
+    LiveDataCapability Capability,
+    bool Supported,
+    string? ProviderName,
+    string? Attribution);
+
+public sealed record LiveDataCoverageDto(
+    string Country,
+    IReadOnlyList<LiveDataSupportDto> Capabilities);
+
+public sealed record ShowtimesRequestDto(
+    Guid? ItemId,
+    string? Country,
+    string? City,
+    double? Latitude,
+    double? Longitude,
+    string? Date,
+    string? TimeZone);
+
+public sealed record ShowtimeSlotDto(
+    string Start,
+    string? End);
+
+public sealed record ShowtimeFormatDto(
+    string Name,
+    IReadOnlyList<ShowtimeSlotDto> Times);
+
+public sealed record ShowtimeCinemaDto(
+    string Id,
+    string Name,
+    string? Address,
+    int? DistanceMeters,
+    IReadOnlyList<ShowtimeFormatDto> Formats);
+
+public sealed record ShowtimesResponseDto(
+    bool Supported,
+    string? Provider,
+    string? Attribution,
+    bool IsTestData,
+    string Date,
+    string? Near,
+    string? FilmId,
+    IReadOnlyList<ShowtimeCinemaDto> Cinemas,
+    string? Note,
+    DateTimeOffset? CheckedAt,
+    double? SearchLatitude,
+    double? SearchLongitude);
+
+public sealed record BookingLinkRequestDto(
+    string? Country,
+    string? FilmId,
+    string? CinemaId,
+    string? Date,
+    string? Start,
+    double? Latitude,
+    double? Longitude);
+
+public sealed record BookingLinkResponseDto(
+    string? Url,
+    string? Provider,
+    DateTimeOffset CheckedAt,
+    string? Note);
+
+public sealed record NowShowingRequestDto(
+    string? Country,
+    string? City,
+    double? Latitude,
+    double? Longitude);
+
+public sealed record NowShowingTitleDto(
+    Guid Id,
+    string Kind,
+    string Title,
+    string OriginalTitle,
+    string OriginalLanguage,
+    int? ReleaseYear,
+    string? PosterPath,
+    double VoteAverage,
+    IReadOnlyList<string> Genres);
+
+public sealed record NowShowingResponseDto(
+    bool Supported,
+    string? Provider,
+    string? Attribution,
+    bool IsTestData,
+    string? Near,
+    IReadOnlyList<NowShowingTitleDto> Titles,
+    DateTimeOffset? CheckedAt,
+    string? Note);

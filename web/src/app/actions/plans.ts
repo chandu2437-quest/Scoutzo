@@ -51,6 +51,18 @@ export type PlanAddable =
       name: string;
       placeId: string | null;
       kind?: PlaceKind | null;
+    }
+  | {
+      /** A screening from the showtimes provider: a timed step at the cinema (booking stays separate). */
+      type: "showtime";
+      titleId: string;
+      movieTitle: string;
+      cinemaName: string;
+      /** Local "yyyy-MM-dd", start and end "HH:mm" (end may be past midnight). */
+      date: string;
+      start: string;
+      end: string | null;
+      provider: string;
     };
 
 const placeIdPattern = /^[A-Za-z0-9_-]{1,300}$/;
@@ -69,7 +81,13 @@ export async function addToPlan(
     item.type === "place"
       ? item.name.trim().length > 0 &&
         (item.placeId === null || placeIdPattern.test(item.placeId))
-      : uuid.test(item.id);
+      : item.type === "showtime"
+        ? uuid.test(item.titleId) &&
+          /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+          /^\d{2}:\d{2}$/.test(item.start) &&
+          (item.end === null || /^\d{2}:\d{2}$/.test(item.end)) &&
+          item.cinemaName.trim().length > 0
+        : uuid.test(item.id);
   if (
     !valid ||
     (planId !== "new" && !uuid.test(planId)) ||
@@ -109,7 +127,16 @@ export async function addToPlan(
   if (planId === "new") {
     const created = await sessionFetch<PlanDetails>("/api/plans", {
       method: "POST",
-      body: await newPlanBody({ occasion }),
+      body: await newPlanBody(
+        item.type === "showtime"
+          ? {
+              title: item.movieTitle,
+              occasion: occasion ?? "movie-night",
+              startDate: item.date,
+              startTime: item.start,
+            }
+          : { occasion },
+      ),
     });
     if (!created.ok) {
       return {
@@ -126,7 +153,9 @@ export async function addToPlan(
     {
       method: "POST",
       body:
-        item.type === "place"
+        item.type === "showtime"
+          ? showtimeStep(item)
+          : item.type === "place"
           ? {
               itemType: "custom",
               referenceId: null,
@@ -337,6 +366,32 @@ function missingDay(form: FormData): boolean {
  * "<prefix>Date" + "<prefix>Time" form fields → "yyyy-MM-ddTHH:mm:00" (local, no offset), or null.
  * An end time without its own date is on the start's day.
  */
+/**
+ * A screening as a fixed-time step: the movie (named from the catalog), its start and end (next day when it ends after midnight), the
+ * cinema's name as the place (no map id: the showtimes provider isn't the places provider). Nothing says it's booked.
+ */
+function showtimeStep(item: Extract<PlanAddable, { type: "showtime" }>) {
+  const nextDay = (date: string) => {
+    const d = new Date(`${date}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+  const endDate = item.end && item.end < item.start ? nextDay(item.date) : item.date;
+  const cinema = item.cinemaName.trim().slice(0, 80);
+  return {
+    itemType: "title",
+    referenceId: item.titleId,
+    title: null,
+    startsAt: `${item.date}T${item.start}:00`,
+    endsAt: item.end ? `${endDate}T${item.end}:00` : null,
+    estimatedCost: null,
+    notes: `Showtime from ${item.provider.slice(0, 40)}. Check the time and buy tickets on the cinema's booking site.`,
+    placeId: null,
+    placeName: cinema,
+    placeKind: "activity",
+  };
+}
+
 function localDateTime(form: FormData, prefix: string): string | null {
   const date = String(form.get(`${prefix}Date`) ?? form.get("startDate") ?? "");
   const time = String(form.get(`${prefix}Time`) ?? "");

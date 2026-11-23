@@ -288,4 +288,44 @@ internal static class DiscoveryDtoMappings
     public static PlaceKindsResponseDto ToDto(this PlaceKindsResponse x) => new(
         [.. x.Cuisines.Select(c => new PlaceKindOptionDto(c.Code, c.Name))],
         [.. x.Activities.Select(a => new PlaceKindOptionDto(a.Code, a.Name))]);
+
+    public static LiveDataCoverageDto ToDto(this LiveDataCoverage x) => new(
+        x.Country,
+        [.. x.Capabilities.Select(c => new LiveDataSupportDto(c.Capability, c.Supported, c.ProviderName, c.Attribution))]);
+
+    public static ShowtimesRequest ToModel(this ShowtimesRequestDto x) => new(
+        x.ItemId, x.Country, x.City, x.Latitude, x.Longitude, x.Date, x.TimeZone);
+
+    public static ShowtimesResponseDto ToDto(this ShowtimesResponse x) => new(
+        x.Supported,
+        x.Provider,
+        x.Attribution,
+        x.IsTestData,
+        x.Date,
+        x.Near,
+        x.FilmId,
+        [.. x.Cinemas.Select(c => new ShowtimeCinemaDto(c.Id, c.Name, c.Address, c.DistanceMeters,
+            [.. c.Formats.Select(f => new ShowtimeFormatDto(f.Name, [.. f.Times.Select(t => new ShowtimeSlotDto(t.Start, t.End))]))]))],
+        x.Note,
+        x.CheckedAt,
+        x.SearchLatitude,
+        x.SearchLongitude);
+
+    public static BookingLinkRequest ToModel(this BookingLinkRequestDto x) => new(
+        x.Country, x.FilmId, x.CinemaId, x.Date, x.Start, x.Latitude, x.Longitude);
+
+    public static BookingLinkResponseDto ToDto(this BookingLinkResponse x) => new(x.Url, x.Provider, x.CheckedAt, x.Note);
+
+    public static NowShowingRequest ToModel(this NowShowingRequestDto x) => new(x.Country, x.City, x.Latitude, x.Longitude);
+
+    public static NowShowingResponseDto ToDto(this NowShowingResponse x) => new(
+        x.Supported,
+        x.Provider,
+        x.Attribution,
+        x.IsTestData,
+        x.Near,
+        [.. x.Titles.Select(t => new NowShowingTitleDto(t.Id, t.Kind, t.Title, t.OriginalTitle, t.OriginalLanguage, t.ReleaseYear,
+            t.PosterPath, t.VoteAverage, t.Genres))],
+        x.CheckedAt,
+        x.Note);
 }

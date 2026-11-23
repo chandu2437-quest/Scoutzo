@@ -127,7 +127,7 @@ function HomePlacesRow({ kind, fallbackTitle, seeAll, country }: { kind: Kind; f
 }
 
 /** The position, only when the browser already allows it (never prompts); rounded to ~100 m like everywhere else. */
-async function allowedPosition(): Promise<Position | null> {
+export async function allowedPosition(): Promise<Position | null> {
   if (!("geolocation" in navigator)) return null;
   const state = await navigator.permissions?.query({ name: "geolocation" }).then((s) => s.state).catch(() => "prompt");
   if (state !== "granted") return null;

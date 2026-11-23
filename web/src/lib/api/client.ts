@@ -46,3 +46,28 @@ export async function apiGet<T>(path: string, query?: Query): Promise<T | null> 
 
   return (await response.json()) as T;
 }
+
+/**
+ * POST JSON without the viewer's session (non-personal requests that can be cached, e.g. what's showing in a city). Sends
+ * the CSRF header every state-changing route requires. Returns `null` on 404.
+ */
+export async function apiPost<T>(path: string, body: unknown): Promise<T | null> {
+  const url = new URL(path, baseUrl);
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Scoutzo-Csrf": "1" },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    const problem = response.headers.get("content-type")?.includes("json")
+      ? ((await response.json()) as ValidationProblem)
+      : undefined;
+    throw new ApiError(response.status, problem, url.pathname);
+  }
+
+  return (await response.json()) as T;
+}

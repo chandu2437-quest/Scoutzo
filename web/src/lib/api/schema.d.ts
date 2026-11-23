@@ -365,6 +365,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/live-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which live data (events, showtimes, booking links, ticket prices) a licensed provider supplies in a country.
+         * @description Unsupported capabilities are listed with supported = false and no provider; pages then show their fallback (e.g. cinemas without showtimes) instead of anything invented.
+         */
+        get: operations["Discovery_LiveData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/now-showing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Movies showing at cinemas near the viewer (or in their city), from the licensed showtimes provider, as catalog titles.
+         * @description Most popular first, as the provider lists them; matched by IMDb id, missing ones imported from TMDB (a few per request). supported = false without a provider. The web puts these ahead of TMDB's release-date list. Rate limited (paid provider).
+         */
+        post: operations["Discovery_NowShowing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/showtimes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cinemas showing a movie near the viewer (or in their city) on a date, grouped by format, nearest first.
+         * @description POST so the position never appears in URLs or logs; it is rounded to about 100 m and not stored. From the licensed showtimes provider for the country; supported = false when there is none. No ticket prices (the provider's showtimes have none). Rate limited (paid provider).
+         */
+        post: operations["Discovery_Showtimes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/showtimes/booking-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The provider's booking page for one screening, checked now: an https link, or a note when there is none.
+         * @description Opening the link never records a purchase. Rate limited (paid provider).
+         */
+        post: operations["Discovery_ShowtimeBookingLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/places/browse": {
         parameters: {
             query?: never;
@@ -1235,6 +1315,24 @@ export interface components {
         AvailabilityStatus: "unknown" | "open" | "closed";
         /** @enum {unknown} */
         AvailableFromKind: "published" | "firstObserved";
+        BookingLinkRequest: {
+            country: null | string;
+            filmId: null | string;
+            cinemaId: null | string;
+            date: null | string;
+            start: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+        };
+        BookingLinkResponse: {
+            url: null | string;
+            provider: null | string;
+            /** Format: date-time */
+            checkedAt: string;
+            note: null | string;
+        };
         BrowsePlacesRequest: {
             category: null | components["schemas"]["PlacesCategory"];
             kind: null | string;
@@ -1574,6 +1672,18 @@ export interface components {
         JsonObject: Record<string, never>;
         /** @enum {unknown} */
         LeavingKind: "confirmed" | "predicted" | null;
+        /** @enum {unknown} */
+        LiveDataCapability: "eventSearch" | "showtimes" | "bookingLinks" | "priceRanges";
+        LiveDataCoverage: {
+            country: string;
+            capabilities: components["schemas"]["LiveDataSupport"][];
+        };
+        LiveDataSupport: {
+            capability: components["schemas"]["LiveDataCapability"];
+            supported: boolean;
+            providerName: null | string;
+            attribution: null | string;
+        };
         LoginRequest: {
             email: null | string;
             password: null | string;
@@ -1630,6 +1740,39 @@ export interface components {
             near: null | string;
             places: components["schemas"]["NearbyPlace"][];
             note: null | string;
+        };
+        NowShowingRequest: {
+            country: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+        };
+        NowShowingResponse: {
+            supported: boolean;
+            provider: null | string;
+            attribution: null | string;
+            isTestData: boolean;
+            near: null | string;
+            titles: components["schemas"]["NowShowingTitle"][];
+            /** Format: date-time */
+            checkedAt: null | string;
+            note: null | string;
+        };
+        NowShowingTitle: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            originalTitle: string;
+            originalLanguage: string;
+            /** Format: int32 */
+            releaseYear: null | number;
+            posterPath: null | string;
+            /** Format: double */
+            voteAverage: number;
+            genres: string[];
         };
         Occasion: {
             code: string;
@@ -2283,6 +2426,51 @@ export interface components {
         SharePlanRequest: {
             expiry: null | string;
             showCosts: null | boolean;
+        };
+        ShowtimeCinema: {
+            id: string;
+            name: string;
+            address: null | string;
+            /** Format: int32 */
+            distanceMeters: null | number;
+            formats: components["schemas"]["ShowtimeFormat"][];
+        };
+        ShowtimeFormat: {
+            name: string;
+            times: components["schemas"]["ShowtimeSlot"][];
+        };
+        ShowtimeSlot: {
+            start: string;
+            end: null | string;
+        };
+        ShowtimesRequest: {
+            /** Format: uuid */
+            itemId: null | string;
+            country: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            date: null | string;
+            timeZone: null | string;
+        };
+        ShowtimesResponse: {
+            supported: boolean;
+            provider: null | string;
+            attribution: null | string;
+            isTestData: boolean;
+            date: string;
+            near: null | string;
+            filmId: null | string;
+            cinemas: components["schemas"]["ShowtimeCinema"][];
+            note: null | string;
+            /** Format: date-time */
+            checkedAt: null | string;
+            /** Format: double */
+            searchLatitude: null | number;
+            /** Format: double */
+            searchLongitude: null | number;
         };
         TagValue: {
             code: string;
@@ -3075,6 +3263,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlaceKindsResponse"];
+                };
+            };
+        };
+    };
+    Discovery_LiveData: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveDataCoverage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_NowShowing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NowShowingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NowShowingResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_Showtimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShowtimesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShowtimesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_ShowtimeBookingLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookingLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingLinkResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };

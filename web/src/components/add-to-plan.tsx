@@ -13,7 +13,7 @@ import { formatDateRange, formatDay, formatTime } from "@/lib/plan-format";
 import { CalendarIcon, ChevronDown } from "./icons";
 import { useDismiss } from "./use-dismiss";
 
-type PlanOption = {
+export type PlanOption = {
   id: string;
   title: string;
   status: string;

@@ -2,6 +2,7 @@ using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Ingestion.BusinessObjects;
+using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Ingestion.ExternalServices.Tmdb;
 using Scoutzo.Modules.Releases.Contracts;
 using Microsoft.Extensions.Configuration;
@@ -21,7 +22,7 @@ internal sealed class TmdbImportManager(
     ICatalogImporter catalog,
     IReleaseImporter releases,
     IMarkets markets,
-    ILogger<TmdbImportManager> logger)
+    ILogger<TmdbImportManager> logger) : ITitleImporter
 {
     public const int MaxTheatricalPages = 10;
 
@@ -45,6 +46,35 @@ internal sealed class TmdbImportManager(
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// A movie another provider knows by IMDb id (e.g. MovieGlu's now showing) that the catalog lacks: TMDB's find, then the
+    /// usual import. Null when TMDB or the database isn't configured, TMDB doesn't know the id, or the import fails.
+    /// </summary>
+    public async Task<Guid?> ImportMovieByImdbAsync(string imdbId, CancellationToken cancellationToken)
+    {
+        if (CheckReady() is not null || !System.Text.RegularExpressions.Regex.IsMatch(imdbId, "^tt[0-9]{5,10}$"))
+        {
+            return null;
+        }
+
+        try
+        {
+            var ids = await tmdb.FindMovieByImdbAsync(imdbId, cancellationToken);
+            if (ids.Count == 0)
+            {
+                return null;
+            }
+
+            var result = await ImportAsync(TmdbMediaType.Movie, ids[0], cancellationToken);
+            return result.CatalogItemId;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Importing {ImdbId} from TMDB failed.", imdbId);
+            return null;
+        }
     }
 
     public async Task<TmdbImportResult> ImportAsync(TmdbMediaType mediaType, int tmdbId, CancellationToken cancellationToken)

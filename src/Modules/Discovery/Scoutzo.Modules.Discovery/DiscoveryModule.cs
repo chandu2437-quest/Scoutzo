@@ -21,6 +21,11 @@ public sealed class DiscoveryModule : IModule
         services.AddScoped<SearchMemory>();
         services.AddScoped<HomePlacesManager>();
         services.AddScoped<BrowsePlacesManager>();
+        services.AddScoped<LiveDataManager>();
+        services.AddScoped<ShowtimesManager>();
+        services.AddScoped<NowShowingManager>();
+        services.AddScoped<CityPoints>();
+        services.AddMemoryCache();
         services.AddScoped<RecommendationManager>();
         services.AddScoped<NearbyPlacesManager>();
         services.AddScoped<EveningPlanManager>();
