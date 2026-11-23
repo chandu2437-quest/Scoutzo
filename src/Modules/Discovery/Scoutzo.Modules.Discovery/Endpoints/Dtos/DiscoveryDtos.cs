@@ -264,3 +264,42 @@ public sealed record NowShowingResponseDto(
     IReadOnlyList<NowShowingTitleDto> Titles,
     DateTimeOffset? CheckedAt,
     string? Note);
+
+public sealed record ContextRequestDto(
+    string? Country,
+    string? Region,
+    string? City,
+    double? Latitude,
+    double? Longitude,
+    string? TimeZone);
+
+public enum LocationSourceDto
+{
+    Position,
+    City,
+    None,
+}
+
+public enum TimeZoneSourceDto
+{
+    Browser,
+    Region,
+    Country,
+}
+
+public sealed record ExperienceContextDto(
+    string Country,
+    string? Region,
+    string? City,
+    string? CityId,
+    double? Latitude,
+    double? Longitude,
+    LocationSourceDto LocationSource,
+    string TimeZone,
+    TimeZoneSourceDto TimeZoneSource,
+    string LocalDate,
+    string LocalTime,
+    int UtcOffsetMinutes,
+    string Currency,
+    string DistanceUnit,
+    string? Near);

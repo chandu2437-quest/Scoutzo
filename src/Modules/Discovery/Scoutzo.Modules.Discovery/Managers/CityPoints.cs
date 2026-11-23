@@ -5,16 +5,20 @@ using Microsoft.Extensions.Logging;
 namespace Scoutzo.Modules.Discovery.Managers;
 
 /// <summary>
-/// A point to search showtimes around when the viewer hasn't shared a position: the first cinema the places provider finds in
-/// their city. Kept in memory for a day per country and city (coordinates only; Google allows caching them up to 30 days),
-/// so a city costs one places search a day, not one per page view.
+/// The city the viewer chose, as the places provider knows it (id, name, centre), when they haven't shared a position. Kept
+/// in memory for a day per country, region and city (Google allows keeping place ids, and coordinates for up to 30 days),
+/// so a city costs one lookup a day, not one per page view. Unknown cities are remembered too, for an hour.
 /// </summary>
 internal sealed class CityPoints(IPlacesProvider places, IMemoryCache cache, ILogger<CityPoints> logger)
 {
-    public async Task<(double Latitude, double Longitude)?> FindAsync(string country, string city, CancellationToken ct)
+    /// <summary>The city's centre, rounded to ~100 m; null when unknown or no places provider is configured.</summary>
+    public async Task<(double Latitude, double Longitude)?> FindAsync(string country, string city, CancellationToken ct) =>
+        await FindCityAsync(country, null, city, ct) is { } found ? (found.Latitude, found.Longitude) : null;
+
+    public async Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken ct)
     {
-        var key = $"city-point:{country.ToUpperInvariant()}:{city.Trim().ToLowerInvariant()}";
-        if (cache.TryGetValue(key, out (double, double)? known))
+        var key = $"city:{country.Trim().ToUpperInvariant()}:{region?.Trim().ToLowerInvariant()}:{city.Trim().ToLowerInvariant()}";
+        if (cache.TryGetValue(key, out PlaceCity? known))
         {
             return known;
         }
@@ -26,15 +30,14 @@ internal sealed class CityPoints(IPlacesProvider places, IMemoryCache cache, ILo
 
         try
         {
-            var first = (await places.SearchAsync(new PlaceQuery("movie theater", country, city.Trim(), null, null, 15_000, "en", 1), ct))
-                .FirstOrDefault(p => p.Latitude is not null && p.Longitude is not null);
-            (double, double)? point = first is null ? null : (Math.Round(first.Latitude!.Value, 3), Math.Round(first.Longitude!.Value, 3));
-            cache.Set(key, point, TimeSpan.FromDays(1));
-            return point;
+            var found = await places.FindCityAsync(country, region, city, ct);
+            var rounded = found is null ? null : found with { Latitude = Math.Round(found.Latitude, 3), Longitude = Math.Round(found.Longitude, 3) };
+            cache.Set(key, rounded, rounded is null ? TimeSpan.FromHours(1) : TimeSpan.FromDays(1));
+            return rounded;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            logger.LogWarning(ex, "Couldn't find a search point for a city.");
+            logger.LogWarning(ex, "Couldn't look up a city.");
             return null;
         }
     }

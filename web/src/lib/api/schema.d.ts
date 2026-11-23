@@ -308,6 +308,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolves where and when to plan: the city's id and centre (or the viewer's rounded position), IANA zone, local date and time, currency and distance unit.
+         * @description POST so the position never appears in URLs or logs; it is rounded and not stored. Precedence: the browser's zone, else the state's main zone, else the country's. A city lookup is cached for a day. Rate limited.
+         */
+        post: operations["Discovery_Context"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/recommend": {
         parameters: {
             query?: never;
@@ -879,6 +899,26 @@ export interface paths {
          * @description occasion: an occasion code (surprise-me mixes all occasions in a daily order). setting: atHome | out (experiences that work either way are included). country: ISO 3166-1 alpha-2; experiences for that country plus those that work anywhere.
          */
         get: operations["Experiences_List"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/experiences/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active experience templates (recipes for composed plans), optionally for one occasion in its priority order.
+         * @description Each template lists its steps with durations and the live data each needs (places, screenings, streaming ...), the occasions it suits and the rules a composed plan must meet. Without the evidence a step needs, the experience is shown as an idea only.
+         */
+        get: operations["Experiences_Templates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1469,6 +1509,16 @@ export interface components {
             code: string;
             displayName: string;
         };
+        ContextRequest: {
+            country: null | string;
+            region: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            timeZone: null | string;
+        };
         /** @enum {unknown} */
         CostLevel: "free" | "low" | "medium" | "high" | null;
         CreateCollectionRequest: {
@@ -1497,6 +1547,28 @@ export interface components {
             endTime?: null | string;
             notes?: null | string;
             status?: null | string;
+        };
+        /** @enum {unknown} */
+        ExperienceCapability: "places" | "screenings" | "events" | "streaming" | "routes" | "weather" | null;
+        ExperienceContext: {
+            country: string;
+            region: null | string;
+            city: null | string;
+            cityId: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            locationSource: components["schemas"]["LocationSource"];
+            timeZone: string;
+            timeZoneSource: components["schemas"]["TimeZoneSource"];
+            localDate: string;
+            localTime: string;
+            /** Format: int32 */
+            utcOffsetMinutes: number;
+            currency: string;
+            distanceUnit: string;
+            near: null | string;
         };
         ExperienceDetails: {
             experience: components["schemas"]["ExperienceSummary"];
@@ -1536,6 +1608,18 @@ export interface components {
         ExperienceTags: {
             categories: components["schemas"]["TagValue"][];
             goodFor: components["schemas"]["TagValue"][];
+        };
+        ExperienceTemplate: {
+            slug: string;
+            /** Format: int32 */
+            version: number;
+            name: string;
+            description: string;
+            setting: components["schemas"]["ExperienceSetting"];
+            ideaSlug: null | string;
+            steps: components["schemas"]["TemplateStep"][];
+            occasions: components["schemas"]["TemplateOccasion"][];
+            rules: components["schemas"]["TemplateRule"][];
         };
         /** @enum {unknown} */
         ExperienceType: "idea" | "place" | "event";
@@ -1684,6 +1768,8 @@ export interface components {
             providerName: null | string;
             attribution: null | string;
         };
+        /** @enum {unknown} */
+        LocationSource: "position" | "city" | "none";
         LoginRequest: {
             email: null | string;
             password: null | string;
@@ -2480,8 +2566,39 @@ export interface components {
             code: string;
             displayName: string;
         };
+        TemplateOccasion: {
+            occasion: string;
+            /** Format: int32 */
+            priority: number;
+        };
+        TemplateRule: {
+            rule: string;
+            parameters: {
+                [key: string]: string;
+            };
+            blocking: boolean;
+        };
+        TemplateStep: {
+            key: string;
+            label: string;
+            kind: components["schemas"]["TemplateStepKind"];
+            capability: null | components["schemas"]["ExperienceCapability"];
+            required: boolean;
+            fixedStart: boolean;
+            /** Format: int32 */
+            minMinutes: number;
+            /** Format: int32 */
+            defaultMinutes: number;
+            /** Format: int32 */
+            maxMinutes: number;
+            placeSearch: null | string;
+        };
+        /** @enum {unknown} */
+        TemplateStepKind: "place" | "screening" | "event" | "streaming" | "atHome";
         /** @enum {unknown} */
         TermSource: "provider" | "ai" | "editor";
+        /** @enum {unknown} */
+        TimeZoneSource: "browser" | "region" | "country";
         TmdbDiscoverRequest: {
             mediaType: null | components["schemas"]["TmdbMediaType"];
             originalLanguage: null | string;
@@ -3178,6 +3295,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Discovery_Context: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceContext"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };
@@ -4315,6 +4465,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PagedResultOfExperienceSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Experiences_Templates: {
+        parameters: {
+            query?: {
+                occasion?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperienceTemplate"][];
                 };
             };
             /** @description Bad Request */

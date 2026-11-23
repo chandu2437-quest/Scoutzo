@@ -175,6 +175,40 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
         return [.. (result?.Places ?? []).Select(p => GooglePlacesMapper.ToCandidate(p, now)).OfType<PlaceCandidate>()];
     }
 
+    /// <summary>
+    /// Text Search for a city (type <c>locality</c>), asking only for id, name and location: the Text Search Pro tier, cheaper
+    /// than the place searches. Callers cache the answer (Google allows keeping place ids, and coordinates for 30 days).
+    /// </summary>
+    public async Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken)
+    {
+        if (!IsConfigured || string.IsNullOrWhiteSpace(city))
+        {
+            return null;
+        }
+
+        var text = string.Join(", ", new[] { city.Trim(), region?.Trim(), country.Trim().ToUpperInvariant() }.Where(x => !string.IsNullOrEmpty(x)));
+        var body = new Dictionary<string, object?>
+        {
+            ["textQuery"] = text,
+            ["includedType"] = "locality",
+            ["regionCode"] = country.Trim().ToUpperInvariant(),
+            ["languageCode"] = "en",
+            ["pageSize"] = 1,
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("./places:searchText", UriKind.Relative)) { Content = JsonContent.Create(body, options: Json) };
+        request.Headers.Add("X-Goog-Api-Key", options.Value.ApiKey!.Trim());
+        request.Headers.Add("X-Goog-FieldMask", CityFieldMask);
+        using var response = await http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var place = (await response.Content.ReadFromJsonAsync<GoogleSearchResponse>(Json, cancellationToken))?.Places?.FirstOrDefault();
+        return place is { Id: { } id, Location: { } at } && PlaceId.IsMatch(id)
+            ? new PlaceCity(id, place.DisplayName?.Text ?? city.Trim(), at.Latitude, at.Longitude)
+            : null;
+    }
+
+    /// <summary>Fields for a city lookup: id, name and location only (Text Search Pro).</summary>
+    internal const string CityFieldMask = "places.id,places.displayName,places.location";
+
     /// <summary>Place Details (New) with only the "More" fields, for one place the viewer opened.</summary>
     public async Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken)
     {

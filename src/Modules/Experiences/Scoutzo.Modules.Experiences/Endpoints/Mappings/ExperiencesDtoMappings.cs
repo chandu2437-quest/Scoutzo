@@ -70,4 +70,16 @@ internal static class ExperiencesDtoMappings
     public static TagValue ToModel(this TagValueDto x) => new(
         x.Code,
         x.Name);
+
+    public static ExperienceTemplateDto ToDto(this ExperienceTemplateInfo x) => new(
+        x.Slug,
+        x.Version,
+        x.Name,
+        x.Description,
+        x.Setting,
+        x.IdeaSlug,
+        [.. x.Steps.Select(s => new TemplateStepDto(s.Key, s.Label, s.Kind, s.Capability, s.Required, s.FixedStart,
+            s.MinMinutes, s.DefaultMinutes, s.MaxMinutes, s.PlaceSearch))],
+        [.. x.Occasions.Select(o => new TemplateOccasionDto(o.Occasion, o.Priority))],
+        [.. x.Rules.Select(r => new TemplateRuleDto(r.Rule, r.Parameters.ToDictionary(p => p.Name, p => p.Value), r.Blocking))]);
 }

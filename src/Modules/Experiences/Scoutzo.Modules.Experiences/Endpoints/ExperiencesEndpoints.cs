@@ -33,6 +33,13 @@ internal static class ExperiencesEndpoints
                              "setting: atHome | out (experiences that work either way are included). " +
                              "country: ISO 3166-1 alpha-2; experiences for that country plus those that work anywhere.");
 
+        group.MapGet("/templates", Templates)
+            .WithName("Experiences_Templates")
+            .WithSummary("Active experience templates (recipes for composed plans), optionally for one occasion in its priority order.")
+            .WithDescription("Each template lists its steps with durations and the live data each needs (places, screenings, " +
+                             "streaming ...), the occasions it suits and the rules a composed plan must meet. Without the evidence " +
+                             "a step needs, the experience is shown as an idea only.");
+
         group.MapGet("/{id:guid}", Get)
             .WithName("Experiences_Get")
             .WithSummary("Gets one experience with its description, verified price (if any) and source.");
@@ -100,4 +107,19 @@ internal static class ExperiencesEndpoints
         await experiences.GetAsync(id, cancellationToken) is { } details ? TypedResults.Ok(details.ToDto()) : TypedResults.NotFound();
 
     private static string? Code(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
+
+    private static async Task<Results<Ok<IReadOnlyList<ExperienceTemplateDto>>, ValidationProblem>> Templates(
+        TemplatesManager templates, CancellationToken cancellationToken, string? occasion = null)
+    {
+        var code = Code(occasion);
+        if (code is not null && !ReferenceData.IsOccasion(code))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["occasion"] = [$"Unknown occasion. Use one of: {string.Join(", ", ReferenceData.Occasions.Select(o => o.Code))}."],
+            });
+        }
+
+        return TypedResults.Ok<IReadOnlyList<ExperienceTemplateDto>>([.. (await templates.ListActiveAsync(code, cancellationToken)).Select(t => t.ToDto())]);
+    }
 }

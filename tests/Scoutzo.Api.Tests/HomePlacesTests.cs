@@ -158,6 +158,9 @@ public class HomePlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoA
         public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) =>
             Task.FromResult(Known.GetValueOrDefault(externalId));
 
+        public Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken) =>
+            Task.FromResult<PlaceCity?>(city.Equals("Nowhere", StringComparison.OrdinalIgnoreCase) ? null : new PlaceCity("city-" + city.ToLowerInvariant(), city, 33.0462, -96.9942));
+
         public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     }
 }

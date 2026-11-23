@@ -21,6 +21,9 @@ internal sealed class PlacesManager(IPlacesClient client) : IPlacesProvider
     public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) =>
         client.GetPlaceAsync(externalId, cancellationToken);
 
+    public Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken) =>
+        client.FindCityAsync(country, region, city, cancellationToken);
+
     public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) =>
         client.GetPhotoUriAsync(photoName, maxWidth, cancellationToken);
 }

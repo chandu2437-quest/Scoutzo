@@ -17,6 +17,13 @@ internal static class DiscoveryEndpoints
     {
         var group = endpoints.MapGroup("/api/discovery").WithTags("Discovery");
 
+        group.MapPost("/context", Context)
+            .WithName("Discovery_Context")
+            .WithSummary("Resolves where and when to plan: the city's id and centre (or the viewer's rounded position), IANA zone, local date and time, currency and distance unit.")
+            .WithDescription("POST so the position never appears in URLs or logs; it is rounded and not stored. Precedence: the browser's " +
+                             "zone, else the state's main zone, else the country's. A city lookup is cached for a day. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         group.MapPost("/recommend", Recommend)
             .WithName("Discovery_Recommend")
             .WithSummary("Ranks ideas for an occasion, with the reasons each one matches.")
@@ -217,5 +224,15 @@ internal static class DiscoveryEndpoints
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok((await nowShowing.GetAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<ExperienceContextDto>, ValidationProblem>> Context(
+        ContextRequestDto body, ExperienceContextManager context, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = context.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await context.ResolveAsync(request, cancellationToken)).ToDto());
     }
 }

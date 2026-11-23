@@ -36,3 +36,35 @@ public sealed record PriceRangeDto(
 public sealed record TagValueDto(
     string Code,
     string Name);
+
+public sealed record TemplateStepDto(
+    string Key,
+    string Label,
+    TemplateStepKind Kind,
+    ExperienceCapability? Capability,
+    bool Required,
+    bool FixedStart,
+    int MinMinutes,
+    int DefaultMinutes,
+    int MaxMinutes,
+    string? PlaceSearch);
+
+public sealed record TemplateOccasionDto(
+    string Occasion,
+    int Priority);
+
+public sealed record TemplateRuleDto(
+    string Rule,
+    IReadOnlyDictionary<string, string> Parameters,
+    bool Blocking);
+
+public sealed record ExperienceTemplateDto(
+    string Slug,
+    int Version,
+    string Name,
+    string Description,
+    ExperienceSetting Setting,
+    string? IdeaSlug,
+    IReadOnlyList<TemplateStepDto> Steps,
+    IReadOnlyList<TemplateOccasionDto> Occasions,
+    IReadOnlyList<TemplateRuleDto> Rules);

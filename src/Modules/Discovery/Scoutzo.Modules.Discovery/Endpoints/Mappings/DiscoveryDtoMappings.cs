@@ -328,4 +328,33 @@ internal static class DiscoveryDtoMappings
             t.PosterPath, t.VoteAverage, t.Genres))],
         x.CheckedAt,
         x.Note);
+
+    public static ContextRequest ToModel(this ContextRequestDto x) => new(x.Country, x.Region, x.City, x.Latitude, x.Longitude, x.TimeZone);
+
+    public static ExperienceContextDto ToDto(this ExperienceContext x) => new(
+        x.Country,
+        x.Region,
+        x.City,
+        x.CityId,
+        x.Latitude,
+        x.Longitude,
+        x.LocationSource switch
+        {
+            LocationSource.Position => LocationSourceDto.Position,
+            LocationSource.City => LocationSourceDto.City,
+            _ => LocationSourceDto.None,
+        },
+        x.TimeZone,
+        x.TimeZoneSource switch
+        {
+            TimeZoneSource.Browser => TimeZoneSourceDto.Browser,
+            TimeZoneSource.Region => TimeZoneSourceDto.Region,
+            _ => TimeZoneSourceDto.Country,
+        },
+        x.LocalDate,
+        x.LocalTime,
+        x.UtcOffsetMinutes,
+        x.Currency,
+        x.DistanceUnit,
+        x.Near);
 }
