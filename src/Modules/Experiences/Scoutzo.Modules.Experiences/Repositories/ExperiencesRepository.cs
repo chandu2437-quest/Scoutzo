@@ -38,6 +38,16 @@ internal sealed class ExperiencesRepository(IExperienceSource source) : IExperie
 
     private static IQueryable<Experience> Filter(IQueryable<Experience> items, ExperienceQuery query, bool anyOccasion)
     {
+        // Codes are lowercase and countries uppercase in storage. Normalising here keeps the same answers whether the query runs
+        // in SQL Server (case-insensitive collation) or in memory (the cached and seed sources compare exactly).
+        query = query with
+        {
+            Occasion = query.Occasion?.Trim().ToLowerInvariant(),
+            Category = query.Category?.Trim().ToLowerInvariant(),
+            GoodFor = query.GoodFor?.Trim().ToLowerInvariant(),
+            Country = query.Country?.Trim().ToUpperInvariant(),
+        };
+
         if (query.Occasion is { } occasion && !anyOccasion)
         {
             items = items.Where(e => e.Tags.Any(t => t.Vocabulary == TagVocabularies.Occasion && t.Code == occasion));
