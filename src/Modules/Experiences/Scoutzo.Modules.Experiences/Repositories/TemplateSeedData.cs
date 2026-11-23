@@ -38,11 +38,14 @@ internal static class TemplateSeedData
         /// <summary>A live plan needs a title streaming in the viewer's country. Blocking.</summary>
         public const string StreamingInCountry = "streaming-in-country";
 
-        /// <summary>Outdoor steps should end before dark (warning until a weather/daylight source is connected).</summary>
-        public const string Daylight = "daylight";
+        /// <summary>
+        /// Outdoor steps (parameter <c>steps</c>, comma-separated keys): warned when they run after sunset, when rain is likely
+        /// or an official weather alert is active. Not blocking: the viewer decides.
+        /// </summary>
+        public const string Outdoor = "outdoor";
 
         public static readonly IReadOnlyList<string> All =
-            [OpeningHours, ArrivalBuffer, TravelBuffer, TimeWindow, ScreeningRequired, StreamingInCountry, Daylight];
+            [OpeningHours, ArrivalBuffer, TravelBuffer, TimeWindow, ScreeningRequired, StreamingInCountry, Outdoor];
     }
 
     private sealed record Step(string Key, string Label, TemplateStepKind Kind, ExperienceCapability? Capability, bool Required,
@@ -80,14 +83,14 @@ internal static class TemplateSeedData
             ExperienceSetting.Out, "dessert-and-a-walk",
             [Place("dessert", "Dessert", "dessert shop", 20, 30, 45), Place("walk", "Walk", "park", 30, 45, 90)],
             [(Tonight, 3), (DateNight, 2)],
-            [new(Rules.OpeningHours, true), new(Rules.TravelBuffer, true, ("minutes", "5")), new(Rules.Daylight, false)]),
+            [new(Rules.OpeningHours, true), new(Rules.TravelBuffer, true, ("minutes", "5")), new(Rules.Outdoor, false, ("steps", "walk"))]),
         new("market-and-brunch", 1, "Market & brunch",
             "A market while it's open, then brunch nearby.",
             ExperienceSetting.Out, "market-and-brunch",
             [Place("market", "Market", "farmers market", 45, 60, 120), Place("brunch", "Brunch", "brunch restaurant", 45, 60, 90)],
             [(Weekend, 1)],
             [new(Rules.OpeningHours, true), new(Rules.TimeWindow, true, ("start", "08:00"), ("end", "14:00")),
-                new(Rules.TravelBuffer, true, ("minutes", "10"))]),
+                new(Rules.TravelBuffer, true, ("minutes", "10")), new(Rules.Outdoor, false, ("steps", "market"))]),
         new("museum-afternoon", 1, "Museum afternoon",
             "A museum while it's open, with a café nearby after.",
             ExperienceSetting.Out, "museum-afternoon",

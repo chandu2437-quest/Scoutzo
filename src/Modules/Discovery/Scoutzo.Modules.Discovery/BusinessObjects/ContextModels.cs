@@ -27,6 +27,9 @@ public enum LocationSource
 public enum TimeZoneSource
 {
     Browser,
+
+    /// <summary>The zone at the city's or position's coordinates (routing provider's reverse geocode).</summary>
+    Location,
     Region,
     Country,
 }

@@ -1,0 +1,211 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Scoutzo.Modules.Ingestion.Contracts;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Scoutzo.Api.Tests;
+
+/// <summary>The experience composer (Dynamic Experience spec §16 and acceptance tests) with controlled providers.</summary>
+public class ComposerTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFactory>
+{
+    // Monday 2026-11-23, 22:00 UTC = 16:00 in Dallas.
+    private static readonly DateTimeOffset Now = new(2026, 11, 23, 22, 0, 0, TimeSpan.Zero);
+    private static readonly OpeningPeriod[] Evenings = [.. Enumerable.Range(0, 7).Select(d => new OpeningPeriod(d, "11:00", d, "23:00"))];
+    private static readonly OpeningPeriod[] ClosesAtSeven = [.. Enumerable.Range(0, 7).Select(d => new OpeningPeriod(d, "09:00", d, "19:00"))];
+
+    [Fact]
+    public async Task Venues_follow_each_other_open_for_their_whole_slot_with_travel_between()
+    {
+        var places = new Places
+        {
+            ["bowling"] = [Place("lanes-closed", "Closed Lanes", 33.050, -97.000, 4.9, ClosesAtSeven), Place("lanes", "Open Lanes", 33.047, -96.995, 4.2, Evenings)],
+            ["restaurant"] = [Place("cafe", "Corner Cafe", 33.048, -96.996, 4.6, Evenings, priceLevel: 1)],
+        };
+        var client = Client(places, routing: new RoutingWeatherTests.FakeRouting(new RouteEstimate(900, 360, null, true, "HERE", Now)));
+
+        var body = await Generate(client, new { templateSlug = "activity-then-food", country = "US", region = "TX", city = "Lewisville", timeZone = "America/Chicago", start = "18:00" });
+
+        Assert.Equal("ready", body.GetProperty("status").GetString());
+        var best = body.GetProperty("candidates")[0];
+        var steps = best.GetProperty("steps").EnumerateArray().ToList();
+        // Closed Lanes shuts at 7 pm, before an 18:00–19:30 game ends: skipped for Open Lanes.
+        Assert.Equal(["Open Lanes", "Corner Cafe"], steps.Select(st => st.GetProperty("place").GetProperty("name").GetString()));
+        Assert.Equal(("2026-11-23T18:00", "2026-11-23T19:30"), (steps[0].GetProperty("start").GetString(), steps[0].GetProperty("end").GetString()));
+        // 6-minute drive from HERE + 10-minute travel buffer, rounded up to 5 minutes.
+        var leg = Assert.Single(best.GetProperty("legs").EnumerateArray());
+        Assert.Equal(("HERE", 6, 10), (leg.GetProperty("source").GetString(), leg.GetProperty("minutes").GetInt32(), leg.GetProperty("bufferMinutes").GetInt32()));
+        Assert.Equal("2026-11-23T19:50", steps[1].GetProperty("start").GetString());
+        Assert.False(best.GetProperty("cost").GetProperty("complete").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, best.GetProperty("cost").GetProperty("min").ValueKind);
+    }
+
+    [Fact]
+    public async Task Outdoor_steps_after_sunset_or_in_rain_are_warned_and_unknown_hours_and_budget_are_flagged()
+    {
+        var places = new Places
+        {
+            ["dessert"] = [Place("sweets", "Sweets", 33.047, -96.995, 4.5, null)], // no hours listed
+            ["park"] = [Place("park", "Lake Park", 33.049, -96.997, 4.7, Evenings)],
+        };
+        var forecast = new WeatherForecast("WeatherAPI.com", null, "America/Chicago",
+            [new WeatherDay("2026-11-23", "07:05", "17:22", 12, 6, 70, "Rain")],
+            [new WeatherHour(Now, "2026-11-23T18:00", 9, 80, 10, "Rain", false), new WeatherHour(Now.AddHours(1), "2026-11-23T19:00", 9, 75, 10, "Rain", false)],
+            [], 1, Now);
+        var client = Client(places, weather: new RoutingWeatherTests.FakeWeather(forecast));
+
+        var body = await Generate(client, new { templateSlug = "dessert-and-a-walk", country = "US", city = "Lewisville", timeZone = "America/Chicago", start = "18:00", budget = 30 });
+
+        var best = body.GetProperty("candidates")[0];
+        Assert.Equal("partial", best.GetProperty("status").GetString());
+        var warnings = best.GetProperty("warnings").EnumerateArray().Select(w => w.GetString()!).ToList();
+        Assert.Contains(warnings, w => w.StartsWith("Sweets: opening hours aren't listed"));
+        Assert.Contains(warnings, w => w.Contains("ends after sunset"));
+        Assert.Contains(warnings, w => w.StartsWith("Rain likely during the walk"));
+        Assert.Contains(warnings, w => w.Contains("can't confirm this fits your budget"));
+        Assert.Contains(warnings, w => w.Contains("estimates from distance")); // no routing provider here
+        Assert.Equal(9, best.GetProperty("weather").GetProperty("temperatureC").GetDouble());
+    }
+
+    [Fact]
+    public async Task Dinner_is_timed_backwards_from_a_real_screening_and_dessert_follows_if_open()
+    {
+        var places = new Places
+        {
+            ["restaurant"] = [Place("diner", "Diner", 32.9690, -97.0400, 4.4, Evenings)],
+            ["dessert"] = [Place("late-sweets", "Late Sweets", 32.9692, -97.0405, 4.6, [.. Enumerable.Range(0, 7).Select(d => new OpeningPeriod(d, "12:00", (d + 1) % 7, "01:00"))])],
+        };
+        var showtimes = new Showtimes(new ShowtimeResult("MovieGlu", null, false, "42",
+        [
+            new("c1", "Grapevine Mills", "3150 Grapevine Mills Pkwy", "Grapevine", 32.9688, -97.0410,
+                [new ProviderScreeningFormat("IMAX", [new ProviderScreening("17:00", "19:30"), new ProviderScreening("19:15", "21:30")])]),
+        ], Now));
+        var client = Client(places, showtimes: showtimes, screenings: true,
+            routing: new RoutingWeatherTests.FakeRouting(new RouteEstimate(1200, 600, null, true, "HERE", Now)));
+        var movie = await FirstMovieAsync(client);
+
+        var body = await Generate(client, new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", timeZone = "America/Chicago", start = "17:00", titleId = movie });
+
+        var steps = body.GetProperty("candidates")[0].GetProperty("steps").EnumerateArray().ToList();
+        // 17:00 is too soon for dinner first; 19:15 show − 15 min buffer − 10 min (HERE) → dinner ends 18:50, starts 17:35.
+        Assert.Equal(("2026-11-23T17:35", "2026-11-23T18:50"), (steps[0].GetProperty("start").GetString(), steps[0].GetProperty("end").GetString()));
+        Assert.Equal(("19:15", "IMAX", "42", "c1"), (steps[1].GetProperty("screening").GetProperty("start").GetString(),
+            steps[1].GetProperty("screening").GetProperty("format").GetString(), steps[1].GetProperty("screening").GetProperty("filmId").GetString(),
+            steps[1].GetProperty("screening").GetProperty("cinemaId").GetString()));
+        Assert.Equal("2026-11-23T21:30", steps[1].GetProperty("end").GetString());
+        Assert.True(steps[2].GetProperty("included").GetBoolean()); // open until 1 am
+        Assert.Equal("Late Sweets", steps[2].GetProperty("place").GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Without_showtimes_dinner_and_a_movie_is_an_idea_with_no_times()
+    {
+        var places = new Places
+        {
+            ["restaurant"] = [Place("diner", "Diner", 33.047, -96.995, 4.4, Evenings)],
+            ["movie theater"] = [Place("cinema", "Cinema", 33.048, -96.996, 4.2, Evenings)],
+            ["dessert"] = [],
+        };
+        var client = Client(places, screenings: false);
+
+        var body = await Generate(client, new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", timeZone = "America/Chicago", start = "18:00" });
+
+        Assert.Equal("ideaOnly", body.GetProperty("status").GetString());
+        Assert.Equal(["screenings"], body.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
+        var steps = body.GetProperty("candidates")[0].GetProperty("steps").EnumerateArray().ToList();
+        Assert.All(steps, st => Assert.Equal(JsonValueKind.Null, st.GetProperty("start").ValueKind));
+        Assert.Equal(JsonValueKind.Null, steps[1].GetProperty("screening").ValueKind);
+    }
+
+    [Fact]
+    public async Task Requests_are_checked_and_late_or_far_plans_explained()
+    {
+        var client = Client(new Places());
+
+        var late = await Generate(client, new { templateSlug = "market-and-brunch", country = "US", city = "Lewisville", timeZone = "America/Chicago" });
+        Assert.Contains("too late", late.GetProperty("note").GetString());
+        var far = await Generate(client, new { templateSlug = "activity-then-food", country = "US", city = "Lewisville", date = "2026-12-20" });
+        Assert.Contains("next 6 days", far.GetProperty("note").GetString());
+        var home = await Generate(client, new { templateSlug = "at-home-movie-night", country = "US", city = "Lewisville" });
+        Assert.Equal(["streaming"], home.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
+
+        foreach (var bad in new object[]
+        {
+            new { templateSlug = "skydiving", country = "US" },
+            new { templateSlug = "activity-then-food", country = "US", start = "6pm" },
+            new { templateSlug = "activity-then-food", country = "US", partySize = 50 },
+            new { templateSlug = "activity-then-food", country = "US", budget = -1 },
+            new { templateSlug = "activity-then-food", country = "US", cuisine = "martian" },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/discovery/generate", bad)).StatusCode);
+        }
+    }
+
+    private static PlaceCandidate Place(string id, string name, double lat, double lng, double rating, OpeningPeriod[]? hours, int? priceLevel = null) =>
+        new("google", id, name, "Venue", "Somewhere", lat, lng, rating, 100, priceLevel, AvailabilityStatus.Unknown, [], null, [], [],
+            $"https://maps.example/{id}", null, Now, null, hours);
+
+    private HttpClient Client(Places places, IShowtimeProvider? showtimes = null, bool screenings = false, IRoutingProvider? routing = null,
+        IWeatherProvider? weather = null)
+    {
+        var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddScoped<IPlacesProvider>(_ => places);
+            s.AddScoped<IShowtimeProvider>(_ => showtimes ?? new Showtimes(null));
+            s.AddScoped<IRoutingProvider>(_ => routing ?? new RoutingWeatherTests.FakeRouting(null));
+            s.AddScoped<IWeatherProvider>(_ => weather ?? new RoutingWeatherTests.FakeWeather(null));
+            s.AddScoped<ILiveDataCoverage>(_ => new Coverage(screenings));
+            s.AddSingleton<TimeProvider>(new MovableTime(Now));
+        }));
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Scoutzo-Csrf", "1");
+        return client;
+    }
+
+    private static async Task<JsonElement> Generate(HttpClient client, object body)
+    {
+        var response = await client.PostAsJsonAsync("/api/discovery/generate", body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
+    private static async Task<string> FirstMovieAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<JsonElement>("/api/catalog/items?kind=movie&pageSize=1")).GetProperty("items")[0].GetProperty("id").GetString()!;
+
+    /// <summary>Places by the first configured keyword found in the search phrase; a city lookup always finds Lewisville.</summary>
+    private sealed class Places : Dictionary<string, PlaceCandidate[]>, IPlacesProvider
+    {
+        public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(new PlacesProviderStatus(true, "Google Maps"));
+
+        public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<PlaceCandidate>>(this.FirstOrDefault(p => query.TextQuery.Contains(p.Key, StringComparison.OrdinalIgnoreCase)).Value ?? []);
+
+        public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) => Task.FromResult<PlaceExtras?>(null);
+
+        public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) => Task.FromResult<PlaceCandidate?>(null);
+
+        public Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken) =>
+            Task.FromResult<PlaceCity?>(new PlaceCity("city-lewisville", city, 33.0462, -96.9942));
+
+        public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+    }
+
+    private sealed class Showtimes(ShowtimeResult? result) : IShowtimeProvider
+    {
+        public Task<ShowtimeResult?> SearchAsync(ShowtimeQuery query, CancellationToken cancellationToken) => Task.FromResult(result);
+
+        public Task<NowShowingResult?> NowShowingAsync(string country, double latitude, double longitude, CancellationToken cancellationToken) =>
+            Task.FromResult<NowShowingResult?>(null);
+
+        public Task<BookingLinkResult?> GetBookingLinkAsync(BookingLinkQuery query, CancellationToken cancellationToken) => Task.FromResult<BookingLinkResult?>(null);
+    }
+
+    private sealed class Coverage(bool screenings) : ILiveDataCoverage
+    {
+        public Task<LiveDataCoverage> GetCoverageAsync(string country, CancellationToken cancellationToken) =>
+            Task.FromResult(new LiveDataCoverage(country, [.. Enum.GetValues<LiveDataCapability>().Select(c =>
+                new LiveDataSupport(c, c != LiveDataCapability.Showtimes || screenings, "Fake", null))]));
+    }
+}

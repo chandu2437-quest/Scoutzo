@@ -283,6 +283,7 @@ public enum LocationSourceDto
 public enum TimeZoneSourceDto
 {
     Browser,
+    Location,
     Region,
     Country,
 }
@@ -303,3 +304,147 @@ public sealed record ExperienceContextDto(
     string Currency,
     string DistanceUnit,
     string? Near);
+
+public sealed record WeatherWarningDto(
+    string? Event,
+    string Headline,
+    string? Severity,
+    string? Urgency,
+    string? Ends,
+    string? Instruction,
+    string? Description);
+
+public sealed record WeatherNowDto(
+    bool Supported,
+    string? Provider,
+    string? Attribution,
+    string? Near,
+    double? TemperatureC,
+    string? Condition,
+    bool? IsDay,
+    int? ChanceOfRainNext6Hours,
+    string? RainFrom,
+    double? HighC,
+    double? LowC,
+    string? Sunset,
+    int? AirQualityIndex,
+    IReadOnlyList<WeatherWarningDto> Warnings,
+    string? Advice,
+    DateTimeOffset? CheckedAt,
+    string? Note);
+
+public sealed record GenerateRequestDto(
+    string? TemplateSlug,
+    string? Country,
+    string? Region,
+    string? City,
+    double? Latitude,
+    double? Longitude,
+    string? TimeZone,
+    string? Date,
+    string? Start,
+    string? End,
+    int? PartySize,
+    decimal? Budget,
+    TravelMode? Mode,
+    string? Cuisine,
+    Guid? TitleId);
+
+public enum CandidateStatusDto
+{
+    Ready,
+    Partial,
+    IdeaOnly,
+}
+
+public sealed record StepPlaceDto(
+    string ExternalId,
+    string Name,
+    string? Category,
+    string? Address,
+    double? Latitude,
+    double? Longitude,
+    double? Rating,
+    int? RatingCount,
+    int? PriceLevel,
+    string MapsUrl,
+    string? HoursToday);
+
+public sealed record StepScreeningDto(
+    string FilmId,
+    string CinemaId,
+    string Format,
+    string Start,
+    string? End,
+    Guid? TitleId,
+    string Title);
+
+public sealed record StepEvidenceDto(
+    string Provider,
+    ExperienceCapability Capability,
+    DateTimeOffset ObservedAtUtc,
+    string? SourceUrl);
+
+public sealed record CandidateStepDto(
+    string Key,
+    string Label,
+    TemplateStepKind Kind,
+    bool Optional,
+    bool Included,
+    string? Start,
+    string? End,
+    StepPlaceDto? Place,
+    StepScreeningDto? Screening,
+    IReadOnlyList<StepEvidenceDto> Evidence,
+    string? Note);
+
+public sealed record PlanLegDto(
+    string From,
+    string To,
+    TravelMode Mode,
+    int DistanceMeters,
+    int Minutes,
+    int BufferMinutes,
+    string Source,
+    bool TrafficAware);
+
+public sealed record CostEstimateDto(
+    decimal? Min,
+    decimal? Max,
+    string Currency,
+    bool Complete,
+    string Note);
+
+public sealed record WeatherSummaryDto(
+    string Provider,
+    double TemperatureC,
+    int ChanceOfRain,
+    string Condition,
+    string? Sunset,
+    IReadOnlyList<string> Alerts,
+    DateTimeOffset RetrievedAtUtc);
+
+public sealed record ExperienceCandidateDto(
+    string Id,
+    string Label,
+    CandidateStatusDto Status,
+    string? Start,
+    string? End,
+    int? DurationMinutes,
+    IReadOnlyList<CandidateStepDto> Steps,
+    IReadOnlyList<PlanLegDto> Legs,
+    CostEstimateDto Cost,
+    WeatherSummaryDto? Weather,
+    IReadOnlyList<string> Reasons,
+    IReadOnlyList<string> Warnings,
+    DateTimeOffset ExpiresAtUtc);
+
+public sealed record GenerateResponseDto(
+    ExperienceContextDto Context,
+    string TemplateSlug,
+    int TemplateVersion,
+    string TemplateName,
+    CandidateStatusDto Status,
+    IReadOnlyList<ExperienceCandidateDto> Candidates,
+    IReadOnlyList<ExperienceCapability> Missing,
+    string? Note);

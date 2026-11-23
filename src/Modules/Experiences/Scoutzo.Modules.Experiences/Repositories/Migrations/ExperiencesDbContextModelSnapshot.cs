@@ -2753,9 +2753,9 @@ namespace Scoutzo.Modules.Experiences.Repositories.Migrations
                         new
                         {
                             TemplateId = new Guid("157dcdef-7b69-f268-9003-70d1dfb4222f"),
-                            RuleCode = "daylight",
+                            RuleCode = "outdoor",
                             Blocking = false,
-                            ParametersJson = "{}"
+                            ParametersJson = "{\"steps\":\"walk\"}"
                         },
                         new
                         {
@@ -2777,6 +2777,13 @@ namespace Scoutzo.Modules.Experiences.Repositories.Migrations
                             RuleCode = "travel-buffer",
                             Blocking = true,
                             ParametersJson = "{\"minutes\":\"10\"}"
+                        },
+                        new
+                        {
+                            TemplateId = new Guid("b6978fa4-d126-3798-1915-160e734dc1fa"),
+                            RuleCode = "outdoor",
+                            Blocking = false,
+                            ParametersJson = "{\"steps\":\"market\"}"
                         },
                         new
                         {

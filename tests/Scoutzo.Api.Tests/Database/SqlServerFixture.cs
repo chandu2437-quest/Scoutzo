@@ -38,6 +38,8 @@ public sealed class SqlServerFixture : IAsyncLifetime
                 ["GooglePlaces:ApiKey"] = "",
             ["MovieGlu:Client"] = "",
             ["FeatureManagement:LiveData.movieglu"] = "false",
+            ["Here:ApiKey"] = "",
+            ["WeatherApi:ApiKey"] = "",
                 ["Admin:ApiKey"] = "test-admin-key",
                 ["RateLimits:AuthPerMinute"] = "1000",
                 ["Collections:Limits:MaxCollections"] = "4",

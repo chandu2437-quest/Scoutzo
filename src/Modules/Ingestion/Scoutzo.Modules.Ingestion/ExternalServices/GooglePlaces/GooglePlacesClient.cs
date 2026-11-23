@@ -31,7 +31,7 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
     /// <summary>Fields for search results (list cards and combinations).</summary>
     internal const string SearchFieldMask =
         "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount," +
-        "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions," +
+        "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods," +
         "places.googleMapsUri,places.websiteUri,places.photos";
 
     /// <summary>
@@ -322,7 +322,21 @@ internal static class GooglePlacesMapper
             retrievedAt,
             p.Photos?.FirstOrDefault(ph => !string.IsNullOrWhiteSpace(ph.Name)) is { } photo
                 ? new PlacePhoto(photo.Name!, photo.AuthorAttributions?.FirstOrDefault()?.DisplayName, photo.AuthorAttributions?.FirstOrDefault()?.Uri)
-                : null);
+                : null,
+            Periods(p.RegularOpeningHours?.Periods));
+    }
+
+    /// <summary>Google's regular hours as spans; null when it gave none (hours unknown, never assumed open).</summary>
+    internal static IReadOnlyList<OpeningPeriod>? Periods(IReadOnlyList<GooglePeriod>? periods)
+    {
+        if (periods is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        static string Clock(GooglePoint t) => $"{Math.Clamp(t.Hour, 0, 23):00}:{Math.Clamp(t.Minute, 0, 59):00}";
+        return [.. periods.Where(x => x.Open is { Day: >= 0 and <= 6 })
+            .Select(x => new OpeningPeriod(x.Open!.Day, Clock(x.Open), x.Close?.Day, x.Close is null ? null : Clock(x.Close)))];
     }
 
     public static PlaceExtras ToExtras(GooglePlaceExtras p)

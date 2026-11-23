@@ -17,6 +17,21 @@ internal static class DiscoveryEndpoints
     {
         var group = endpoints.MapGroup("/api/discovery").WithTags("Discovery");
 
+        group.MapPost("/generate", Generate)
+            .WithName("Discovery_Generate")
+            .WithSummary("Composes up to three real plans for an experience template: open venues, real screenings, travel times and weather.")
+            .WithDescription("Fixed-time anchors first (screenings), venues open for their whole slot, travel from the routing provider " +
+                             "(or labelled estimates), template rules and the forecast. status = ideaOnly (with missing capabilities) when " +
+                             "live data is missing; prices are never invented. Nothing is stored. POST: the position is rounded, not kept. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/weather", Weather)
+            .WithName("Discovery_Weather")
+            .WithSummary("Weather now for the viewer's city or position: conditions, rain in the next hours, sunset, air quality, official warnings and one suggestion.")
+            .WithDescription("Same body as /context. Warnings (e.g. Flood Watch) are relayed as issued. Forecasts are cached an hour " +
+                             "per area. supported = false without a weather provider. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         group.MapPost("/context", Context)
             .WithName("Discovery_Context")
             .WithSummary("Resolves where and when to plan: the city's id and centre (or the viewer's rounded position), IANA zone, local date and time, currency and distance unit.")
@@ -234,5 +249,25 @@ internal static class DiscoveryEndpoints
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok((await context.ResolveAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<WeatherNowDto>, ValidationProblem>> Weather(
+        ContextRequestDto body, WeatherNowManager weather, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = weather.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await weather.GetAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<GenerateResponseDto>, ValidationProblem>> Generate(
+        GenerateRequestDto body, ExperienceComposer composer, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = await composer.ValidateAsync(request, cancellationToken);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await composer.GenerateAsync(request, cancellationToken)).ToDto());
     }
 }

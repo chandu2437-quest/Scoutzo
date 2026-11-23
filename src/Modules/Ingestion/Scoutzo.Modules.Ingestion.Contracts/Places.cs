@@ -70,7 +70,14 @@ public sealed record PlaceCandidate(
     string SourceUrl,
     string? WebsiteUrl,
     DateTimeOffset RetrievedAtUtc,
-    PlacePhoto? Photo = null);
+    PlacePhoto? Photo = null,
+    IReadOnlyList<OpeningPeriod>? Periods = null);
+
+/// <summary>
+/// One opening span in the place's local time, as the provider reports its regular hours. Days: 0 = Sunday … 6 = Saturday.
+/// A span past midnight closes on the next day; no close means open around the clock.
+/// </summary>
+public sealed record OpeningPeriod(int OpenDay, string OpenTime, int? CloseDay, string? CloseTime);
 
 /// <summary>A group of provider-reported features, e.g. ("Serves", ["Dinner", "Dessert"]). Only features reported as true.</summary>
 public sealed record PlaceFeatureGroup(string Name, IReadOnlyList<string> Items);

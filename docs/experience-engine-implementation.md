@@ -68,13 +68,46 @@ dependencies and decisions to be recorded here.
   cities for an hour. `CityPoints` (used by showtimes, now-showing and events) now searches around the city's centre
   instead of the first cinema found there.
 
-## Next steps
+## Step 2: composer (`POST /api/discovery/generate`)
 
-2. Composer and validator, and `POST /api/experiences/generate`.
-   - **Steps:** fixed-time anchors first, then nearby partners in bounded batches.
-   - **Checks:** opening hours from Google's structured periods, overlaps, travel estimates plus buffers, budget with
-     "incomplete estimate".
-   - **Result:** up to three distinct candidates (best match, value, special), each with evidence, source and checked time.
+The route lives in Discovery, whose URL segment is `discovery`, rather than the spec's `/api/experiences/generate`:
+composition needs Discovery's providers.
+
+- **Request:** `{templateSlug, country, region?, city?, latitude?, longitude?, timeZone?, date?, start?, end?, partySize?,
+  budget?, mode?, cuisine?, titleId?}`.
+- **Response:** the resolved context, template version, `status` (ready / partial / ideaOnly), `missing` capabilities and
+  up to three candidates.
+  - **Labels:** Best match, Value (a cheaper Google price level) and Another option.
+  - **Steps:** times, venue (Google), screening (MovieGlu ids for booking), evidence (provider, capability, checked time,
+    source link) and notes.
+  - **Legs:** mode, distance, minutes, buffer and source (HERE or "estimate").
+  - **Also:** a weather summary, reasons, warnings and an expiry (30 min with screenings, 2 h otherwise).
+- **Window:** the requested or default start, never in the past, within a template's `time-window`. Dates run from today
+  to 6 days ahead (forecast range).
+- **Templates without an anchor** (activity & food, dessert & walk, market & brunch, museum):
+  - **Shortlist:** 5 first venues by rating and distance.
+  - **Partners:** one search per later step around them. For each first venue, the nearest partner within 3 km that is
+    open for its whole slot (up to 3 tries). The travel leg comes from HERE plus the template's travel buffer, with times
+    rounded to 5 minutes.
+  - **Optional steps:** one that can't be fitted is listed as skipped, with why.
+- **Dinner & a movie:**
+  - **Film:** the requested film, or the most popular one showing nearby.
+  - **Screenings:** the first screening per cinema that leaves room for dinner, nearest cinemas first.
+  - **Restaurants:** searched around each cinema (shared within 2 km).
+  - **Timing:** dinner works backwards: show start − arrival buffer (15) − HERE travel, at least the minimum length, and
+    open throughout. Dessert follows if something is open.
+  - **Without showtimes** (e.g. India until a key): the same venues with **no times** and status `ideaOnly` with
+    `missing: ["screenings"]`, never a made-up screening.
+- **At-home movie night:** `ideaOnly`, missing streaming: the Availability module has no cross-module query yet.
+- **Honesty rules:**
+  - **Opening hours:** come from Google's structured hours (added to the search field mask at no extra cost); spans past
+    midnight and across the week are handled, and unknown hours are a warning, never assumed open.
+  - **Prices:** none are published (`cost.complete = false`). A budget can't be confirmed, and the response says so.
+- **Ranking:** spec §9 weights (preference, schedule fit, neutral budget fit since prices are unknown, travel, quality),
+  with distinct first venues.
+- **Storage:** none. Generations live in the response and logs only.
+
+## Next steps
 3. Preferences and itinerary pages, save into the Plan Builder, and the guest flow (the spec's P0 acceptance tests).
 4. Replace a step (locked steps kept), and evidence / "last checked" labels.
 5. Home rework; occasion pages switch to generated candidates.

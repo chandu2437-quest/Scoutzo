@@ -1,16 +1,19 @@
 using System.Globalization;
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.Modules.Discovery.BusinessObjects;
+using Scoutzo.Modules.Ingestion.Contracts;
+using Microsoft.Extensions.Logging;
 
 namespace Scoutzo.Modules.Discovery.Managers;
 
 /// <summary>
 /// Resolves where and when an experience is planned (Dynamic Experience spec §9 "Context precedence"). Where: the viewer's
 /// rounded position, else their city's centre and id (cached a day), else nothing (local results then ask for a city; a
-/// precise location is never inferred). When: the browser's zone, else the state's main zone (US), else the country's.
+/// precise location is never inferred). When: the browser's zone, else the zone at that point (routing provider), else the
+/// state's main zone (US), else the country's.
 /// Currency and distance unit come from the market (US: USD, miles; India: INR, km); currencies are never converted.
 /// </summary>
-internal sealed class ExperienceContextManager(CityPoints cities, IMarkets markets, TimeProvider time)
+internal sealed class ExperienceContextManager(CityPoints cities, IRoutingProvider routing, IMarkets markets, TimeProvider time, ILogger<ExperienceContextManager> logger)
 {
     public Dictionary<string, string[]> Validate(ContextRequest request)
     {
@@ -63,6 +66,22 @@ internal sealed class ExperienceContextManager(CityPoints cities, IMarkets marke
         }
 
         var (zoneId, zoneSource) = ResolveZone(request.TimeZone, country, region);
+        if (zoneSource != TimeZoneSource.Browser && lat is { } plat && lng is { } plng)
+        {
+            // Better than a state's main zone: the zone at the actual point (split states, travellers).
+            try
+            {
+                if (await routing.TimeZoneAtAsync(country, plat, plng, ct) is { } atPoint && LocalClock.FindTimeZone(atPoint) is not null)
+                {
+                    (zoneId, zoneSource) = (atPoint, TimeZoneSource.Location);
+                }
+            }
+            catch (Exception ex) when (!ct.IsCancellationRequested)
+            {
+                logger.LogWarning(ex, "Time zone lookup failed; using the {Source} zone.", zoneSource);
+            }
+        }
+
         var zone = LocalClock.FindTimeZone(zoneId)!;
         var now = TimeZoneInfo.ConvertTime(time.GetUtcNow(), zone);
         var (currency, unit) = MarketUnits(country);

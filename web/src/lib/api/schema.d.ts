@@ -308,6 +308,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Composes up to three real plans for an experience template: open venues, real screenings, travel times and weather.
+         * @description Fixed-time anchors first (screenings), venues open for their whole slot, travel from the routing provider (or labelled estimates), template rules and the forecast. status = ideaOnly (with missing capabilities) when live data is missing; prices are never invented. Nothing is stored. POST: the position is rounded, not kept. Rate limited.
+         */
+        post: operations["Discovery_Generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/discovery/weather": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Weather now for the viewer's city or position: conditions, rain in the next hours, sunset, air quality, official warnings and one suggestion.
+         * @description Same body as /context. Warnings (e.g. Flood Watch) are relayed as issued. Forecasts are cached an hour per area. supported = false without a weather provider. Rate limited.
+         */
+        post: operations["Discovery_Weather"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/context": {
         parameters: {
             query?: never;
@@ -1396,6 +1436,21 @@ export interface components {
             places: components["schemas"]["NearbyPlace"][];
             note: null | string;
         };
+        /** @enum {unknown} */
+        CandidateStatus: "ready" | "partial" | "ideaOnly";
+        CandidateStep: {
+            key: string;
+            label: string;
+            kind: components["schemas"]["TemplateStepKind"];
+            optional: boolean;
+            included: boolean;
+            start: null | string;
+            end: null | string;
+            place: null | components["schemas"]["StepPlace"];
+            screening: null | components["schemas"]["StepScreening"];
+            evidence: components["schemas"]["StepEvidence"][];
+            note: null | string;
+        };
         CatalogItemDetails: {
             /** Format: uuid */
             id: string;
@@ -1519,6 +1574,15 @@ export interface components {
             longitude: null | number;
             timeZone: null | string;
         };
+        CostEstimate: {
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            currency: string;
+            complete: boolean;
+            note: string;
+        };
         /** @enum {unknown} */
         CostLevel: "free" | "low" | "medium" | "high" | null;
         CreateCollectionRequest: {
@@ -1548,8 +1612,25 @@ export interface components {
             notes?: null | string;
             status?: null | string;
         };
+        ExperienceCandidate: {
+            id: string;
+            label: string;
+            status: components["schemas"]["CandidateStatus"];
+            start: null | string;
+            end: null | string;
+            /** Format: int32 */
+            durationMinutes: null | number;
+            steps: components["schemas"]["CandidateStep"][];
+            legs: components["schemas"]["PlanLeg"][];
+            cost: components["schemas"]["CostEstimate"];
+            weather: null | components["schemas"]["WeatherSummary"];
+            reasons: string[];
+            warnings: string[];
+            /** Format: date-time */
+            expiresAtUtc: string;
+        };
         /** @enum {unknown} */
-        ExperienceCapability: "places" | "screenings" | "events" | "streaming" | "routes" | "weather" | null;
+        ExperienceCapability: "places" | "screenings" | "events" | "streaming" | "routes" | "weather";
         ExperienceContext: {
             country: string;
             region: null | string;
@@ -1628,6 +1709,39 @@ export interface components {
         };
         ForgotPasswordRequest: {
             email: null | string;
+        };
+        GenerateRequest: {
+            templateSlug: null | string;
+            country: null | string;
+            region: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            timeZone: null | string;
+            date: null | string;
+            start: null | string;
+            end: null | string;
+            /** Format: int32 */
+            partySize: null | number;
+            /** Format: double */
+            budget: null | number;
+            mode: null | components["schemas"]["TravelMode"];
+            cuisine: null | string;
+            /** Format: uuid */
+            titleId: null | string;
+        };
+        GenerateResponse: {
+            context: components["schemas"]["ExperienceContext"];
+            templateSlug: string;
+            /** Format: int32 */
+            templateVersion: number;
+            templateName: string;
+            status: components["schemas"]["CandidateStatus"];
+            candidates: components["schemas"]["ExperienceCandidate"][];
+            missing: components["schemas"]["ExperienceCapability"][];
+            note: null | string;
         };
         Headcount: {
             /** Format: int32 */
@@ -1757,7 +1871,7 @@ export interface components {
         /** @enum {unknown} */
         LeavingKind: "confirmed" | "predicted" | null;
         /** @enum {unknown} */
-        LiveDataCapability: "eventSearch" | "showtimes" | "bookingLinks" | "priceRanges";
+        LiveDataCapability: "eventSearch" | "showtimes" | "bookingLinks" | "priceRanges" | "routes" | "weather";
         LiveDataCoverage: {
             country: string;
             capabilities: components["schemas"]["LiveDataSupport"][];
@@ -1886,6 +2000,14 @@ export interface components {
             lastVerifiedAt: string;
             logoPath?: null | string;
         };
+        OpeningPeriod: {
+            /** Format: int32 */
+            openDay: number;
+            openTime: string;
+            /** Format: int32 */
+            closeDay: null | number;
+            closeTime: null | string;
+        };
         PagedResultOfAvailabilityChange: {
             items: components["schemas"]["AvailabilityChange"][];
             /** Format: int32 */
@@ -1967,6 +2089,7 @@ export interface components {
             /** Format: date-time */
             retrievedAtUtc: string;
             photo?: null | components["schemas"]["PlacePhoto"];
+            periods?: null | components["schemas"]["OpeningPeriod"][];
         };
         PlaceExtras: {
             summary: null | string;
@@ -2091,6 +2214,19 @@ export interface components {
             durationMinutes?: null | number;
             /** Format: double */
             groupCost?: null | number;
+        };
+        PlanLeg: {
+            from: string;
+            to: string;
+            mode: components["schemas"]["TravelMode"];
+            /** Format: int32 */
+            distanceMeters: number;
+            /** Format: int32 */
+            minutes: number;
+            /** Format: int32 */
+            bufferMinutes: number;
+            source: string;
+            trafficAware: boolean;
         };
         PlanPeople: {
             settings: components["schemas"]["RsvpSettingsView"];
@@ -2558,6 +2694,41 @@ export interface components {
             /** Format: double */
             searchLongitude: null | number;
         };
+        StepEvidence: {
+            provider: string;
+            capability: components["schemas"]["ExperienceCapability"];
+            /** Format: date-time */
+            observedAtUtc: string;
+            sourceUrl: null | string;
+        };
+        StepPlace: {
+            externalId: string;
+            name: string;
+            category: null | string;
+            address: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            /** Format: double */
+            rating: null | number;
+            /** Format: int32 */
+            ratingCount: null | number;
+            /** Format: int32 */
+            priceLevel: null | number;
+            mapsUrl: string;
+            hoursToday: null | string;
+        };
+        StepScreening: {
+            filmId: string;
+            cinemaId: string;
+            format: string;
+            start: string;
+            end: null | string;
+            /** Format: uuid */
+            titleId: null | string;
+            title: string;
+        };
         TagValue: {
             code: string;
             name: string;
@@ -2598,7 +2769,7 @@ export interface components {
         /** @enum {unknown} */
         TermSource: "provider" | "ai" | "editor";
         /** @enum {unknown} */
-        TimeZoneSource: "browser" | "region" | "country";
+        TimeZoneSource: "browser" | "location" | "region" | "country";
         TmdbDiscoverRequest: {
             mediaType: null | components["schemas"]["TmdbMediaType"];
             originalLanguage: null | string;
@@ -2657,6 +2828,8 @@ export interface components {
             minutes: number;
             mode: string;
         };
+        /** @enum {unknown} */
+        TravelMode: "car" | "walk" | "scooter";
         UpdateMeRequest: {
             displayName: null | string;
             country: null | string;
@@ -2733,6 +2906,52 @@ export interface components {
             code: string;
             displayName: string;
             description: string;
+        };
+        WeatherNow: {
+            supported: boolean;
+            provider: null | string;
+            attribution: null | string;
+            near: null | string;
+            /** Format: double */
+            temperatureC: null | number;
+            condition: null | string;
+            isDay: null | boolean;
+            /** Format: int32 */
+            chanceOfRainNext6Hours: null | number;
+            rainFrom: null | string;
+            /** Format: double */
+            highC: null | number;
+            /** Format: double */
+            lowC: null | number;
+            sunset: null | string;
+            /** Format: int32 */
+            airQualityIndex: null | number;
+            warnings: components["schemas"]["WeatherWarning"][];
+            advice: null | string;
+            /** Format: date-time */
+            checkedAt: null | string;
+            note: null | string;
+        };
+        WeatherSummary: {
+            provider: string;
+            /** Format: double */
+            temperatureC: number;
+            /** Format: int32 */
+            chanceOfRain: number;
+            condition: string;
+            sunset: null | string;
+            alerts: string[];
+            /** Format: date-time */
+            retrievedAtUtc: string;
+        };
+        WeatherWarning: {
+            event: null | string;
+            headline: string;
+            severity: null | string;
+            urgency: null | string;
+            ends: null | string;
+            instruction: null | string;
+            description: null | string;
         };
     };
     responses: never;
@@ -3295,6 +3514,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Discovery_Generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_Weather: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContextRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeatherNow"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

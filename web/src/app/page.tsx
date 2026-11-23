@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard } from "@/components/experience-card";
 import { ChooseCityButton } from "@/components/choose-city-button";
+import { WeatherLine } from "@/components/weather-line";
 import { HomeIdeas, type HomeIdea } from "@/components/home-ideas";
 import { HomePlaces } from "@/components/home-places";
 import { ItemCard } from "@/components/item-card";
@@ -111,6 +112,10 @@ async function Welcome() {
         </h1>
         <p className="text-base text-muted">What are you in the mood for?</p>
       </div>
+      {/* Weather for the chosen city, with any official warnings; loads on its own so it never holds up the panel. */}
+      <Suspense fallback={null}>
+        <WeatherLine country={location.country} region={location.region} city={location.city} timeZone={time.browserZone} />
+      </Suspense>
       {occasions.length > 0 && <OccasionGrid occasions={occasions} />}
       {/* Without a city we can't show anything nearby: one clear way to fix that, and general ideas meanwhile. */}
       {!location.city && <ChooseCityButton />}

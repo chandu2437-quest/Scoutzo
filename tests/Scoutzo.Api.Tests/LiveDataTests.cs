@@ -23,7 +23,7 @@ public class LiveDataTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApi
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("IN", body.GetProperty("country").GetString());
         var capabilities = body.GetProperty("capabilities").EnumerateArray().ToList();
-        Assert.Equal(["eventSearch", "showtimes", "bookingLinks", "priceRanges"], capabilities.Select(c => c.GetProperty("capability").GetString()));
+        Assert.Equal(["eventSearch", "showtimes", "bookingLinks", "priceRanges", "routes", "weather"], capabilities.Select(c => c.GetProperty("capability").GetString()));
         Assert.All(capabilities, c =>
         {
             Assert.False(c.GetProperty("supported").GetBoolean());

@@ -26,6 +26,9 @@ public sealed class DiscoveryModule : IModule
         services.AddScoped<NowShowingManager>();
         services.AddScoped<CityPoints>();
         services.AddScoped<ExperienceContextManager>();
+        services.AddScoped<WeatherNowManager>();
+        services.AddScoped<TravelTimes>();
+        services.AddScoped<ExperienceComposer>();
         services.AddMemoryCache();
         services.AddScoped<RecommendationManager>();
         services.AddScoped<NearbyPlacesManager>();

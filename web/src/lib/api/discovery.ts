@@ -80,3 +80,28 @@ export async function getNowShowing(country: string, city: string | null | undef
     return null;
   }
 }
+
+export type WeatherNow = Schemas["WeatherNow"];
+
+/**
+ * Weather now for a city (not the viewer's position, so it can be cached): conditions, rain in the next hours, sunset,
+ * air quality, official warnings as issued and one suggestion. Null when unsupported, without a city or on failure.
+ */
+export async function getWeatherNow(country: string, region: string | null | undefined, city: string | null | undefined, timeZone: string | null): Promise<WeatherNow | null> {
+  "use cache";
+  cacheLife("minutes");
+  if (!city) return null;
+  try {
+    const result = await apiPost<WeatherNow>("/api/discovery/weather", {
+      country,
+      region: region ?? null,
+      city,
+      latitude: null,
+      longitude: null,
+      timeZone,
+    });
+    return result?.supported && result.temperatureC != null ? result : null;
+  } catch {
+    return null;
+  }
+}

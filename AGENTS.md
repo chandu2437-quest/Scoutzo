@@ -393,6 +393,13 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   - **Planning context:** Discovery resolves it with `POST /api/discovery/context` (city id and centre via
     `IPlacesProvider.FindCityAsync`, cached a day; zone from browser > US state > country; currency and distance unit).
   - **Rule:** generations are not written to SQL; only saves are.
+  - **Step 2:** `POST /api/discovery/generate` (`ExperienceComposer`) composes up to three real plans.
+    - **Inputs:** Google venues open for their whole slot (structured hours), MovieGlu screenings as anchors (dinner timed
+      backwards), travel from **HERE** (`IRoutingProvider`; labelled estimate fallback) and **WeatherAPI** forecasts
+      (`IWeatherProvider`; outdoor warnings).
+    - **Output:** `ideaOnly` with `missing` capabilities when live data is absent.
+    - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`, `WeatherLine`).
+    - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
   - **`robots.txt`** (`web/src/app/robots.ts`) allows only `/`.
   - **Rate limit:** `web/src/proxy.ts` limits each IP to 120 page or server-action requests a minute, or 20 for bots and
