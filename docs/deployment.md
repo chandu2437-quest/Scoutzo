@@ -74,6 +74,17 @@ The workflow reads these repository **variables** (not secrets), set by `provisi
 - **Admin endpoints** (TMDB imports) are only reachable inside the environment; use `seed-catalog.sh` for imports.
 - **Costs:** set a budget alert on the resource group. Use the Azure SQL free offer while it fits, and Container Apps'
   monthly free grant. Google Places calls are billed by Google separately.
+- **SQL free offer limits** (learned 2026-11-23): the allowance is 100,000 vCore-seconds a month, about **55 hours awake**
+  at the 0.5 vCore minimum. A request at least once an hour keeps the database awake (60-minute auto-pause), so steady
+  traffic uses the allowance up in days.
+  - **What happened:** crawler traffic from 21 November ran it out by 04:21 UTC on the 23rd. The database then paused
+    until 1 December (`freeLimitExhaustionBehavior: AutoPause`), and sign-in, plans and reminders failed while pages still
+    loaded.
+  - **Defences:** `robots.txt` (crawlers stay off everything but `/`), the web proxy's per-visitor rate limit, and the
+    in-memory idea list (`Experiences:CacheMinutes`).
+  - **Check status:** `az sql db show -g quest-rg -s <server> -n questdb --query "{status:status, exhaustion:freeLimitExhaustionBehavior}"`.
+  - **Pay to keep it running:** in the portal, questdb → Compute + storage → "Continue using database with additional
+    charges" (or `az sql db update … --free-limit-exhaustion-behavior BillOverUsage`).
 - **Domain:** `scoutzo.app` and `www.scoutzo.app` (DNS at Cloudflare) point to `quest-web` with free Azure managed
   certificates (renewed automatically). Records: `A @ → <environment static IP>`, `CNAME www → <quest-web FQDN>`, and
   `TXT asuid` / `TXT asuid.www` = the app's `customDomainVerificationId`. Keep the Cloudflare proxy off ("DNS only")

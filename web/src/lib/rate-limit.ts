@@ -1,0 +1,47 @@
+/**
+ * A per-visitor request budget for the web server (see src/proxy.ts): fixed one-minute windows per IP, kept in this
+ * process's memory (each replica counts its own visitors; nothing is stored or logged). People clicking around stay far
+ * below the limits; crawlers and scripts that request pages several times a second are slowed down with 429s instead of
+ * pinning every replica and keeping the database awake.
+ */
+
+/** Requests per minute for a browser. Pages trigger a few server actions each (places, ideas, showtimes). */
+export const visitorLimit = 120;
+/** Requests per minute for self-declared bots and scripts. */
+export const botLimit = 20;
+
+const windowMs = 60_000;
+const maxTracked = 10_000;
+const bot = /bot|crawl|spider|slurp|scrape|fetch|python|curl|wget|httpclient|go-http|java\/|headless|phantom/i;
+
+type Window = { start: number; count: number };
+const windows = new Map<string, Window>();
+
+export type Verdict = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+
+/** Counts one request for `ip` and says whether it is within its budget. Unknown IPs are never limited. */
+export function take(ip: string | null, userAgent: string | null, now = Date.now()): Verdict {
+  if (!ip) return { allowed: true };
+  const limit = !userAgent || bot.test(userAgent) ? botLimit : visitorLimit;
+  const key = `${limit}:${ip}`;
+  let w = windows.get(key);
+  if (!w || now - w.start >= windowMs) {
+    if (windows.size >= maxTracked) prune(now);
+    w = { start: now, count: 0 };
+    windows.set(key, w);
+  }
+  w.count++;
+  return w.count <= limit ? { allowed: true } : { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((w.start + windowMs - now) / 1000)) };
+}
+
+/** Drops finished windows; if that frees nothing (a flood of new IPs), starts over rather than growing without bound. */
+function prune(now: number) {
+  for (const [key, w] of windows) if (now - w.start >= windowMs) windows.delete(key);
+  if (windows.size >= maxTracked) windows.clear();
+}
+
+/** The caller's IP: the first X-Forwarded-For hop (set by the Container Apps ingress), else X-Real-IP. */
+export function clientIp(headers: Headers): string | null {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return forwarded || headers.get("x-real-ip")?.trim() || null;
+}

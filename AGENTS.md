@@ -386,6 +386,14 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   2026-11-21): accounts work before the email is confirmed; a banner and the account page offer "Resend". Each kind of
   email goes to an account at most once a minute. Links use `App:PublicUrl` (`https://scoutzo.app`; dev
   `http://localhost:3000`) → web pages `/verify-email`, `/reset-password`, `/forgot-password`. Tests use `FakeEmailSender`.
+- **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
+  - **`robots.txt`** (`web/src/app/robots.ts`) allows only `/`.
+  - **Rate limit:** `web/src/proxy.ts` limits each IP to 120 page or server-action requests a minute, or 20 for bots and
+    scripts (`src/lib/rate-limit.ts`, in-memory per replica; prefetches, static files and images not counted), with 429 +
+    Retry-After.
+  - **Ideas from memory:** Experiences serves the published ideas from memory (`CachedExperienceSource`, refreshed every
+    `Experiences:CacheMinutes` = 10), so listing ideas doesn't touch SQL. New per-request database reads on public pages
+    should be cached the same way.
 - The Data Protection key ring (auth cookie, email-link tokens) is stored in `users.DataProtectionKeys` when a database is
   configured, so sign-ins survive restarts, scale-to-zero and multiple replicas.
 - Database tests (`tests/Scoutzo.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.
