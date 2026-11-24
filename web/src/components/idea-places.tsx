@@ -68,6 +68,7 @@ export function IdeaPlaces({
   signedIn,
   cuisines = [],
   favouriteCuisines = [],
+  showPairings = true,
 }: {
   experienceId: string;
   ideaTitle: string;
@@ -80,6 +81,8 @@ export function IdeaPlaces({
   cuisines?: { code: string; name: string }[];
   /** The viewer's saved cuisines (from Preferences), shown first. */
   favouriteCuisines?: string[];
+  /** The ready-made pairings ("Plan it: dinner → movie"); off where the itinerary planner covers them. */
+  showPairings?: boolean;
 }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
@@ -153,7 +156,7 @@ export function IdeaPlaces({
         )}
       </PlaceToolbar>
 
-      {ready && steps.length >= 2 && (
+      {ready && showPairings && steps.length >= 2 && (
         <Combinations
           experienceId={experienceId}
           ideaTitle={ideaTitle}

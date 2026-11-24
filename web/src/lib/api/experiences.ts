@@ -47,3 +47,17 @@ export async function getExperience(id: string): Promise<ExperienceDetails | nul
   cacheLife("hours");
   return apiGet<ExperienceDetails>(`/api/experiences/${encodeURIComponent(id)}`);
 }
+
+export type ExperienceTemplate = Schemas["ExperienceTemplate"];
+
+/** The active planning templates (steps, timing rules). Served from memory by the API; cached here for hours. */
+export async function getTemplates(): Promise<ExperienceTemplate[]> {
+  "use cache";
+  cacheLife("hours");
+  return (await apiGet<ExperienceTemplate[]>("/api/experiences/templates")) ?? [];
+}
+
+/** The template that plans an idea (by the idea's slug), if any. */
+export async function getTemplateForIdea(ideaSlug: string): Promise<ExperienceTemplate | null> {
+  return (await getTemplates()).find((t) => t.ideaSlug === ideaSlug) ?? null;
+}

@@ -357,7 +357,7 @@ internal sealed class ExperienceComposer(
 
             if (firstVenues.Add(draft.FirstVenue))
             {
-                picked.Add((draft, picked.Count == 0 ? "Best match" : "Another option"));
+                picked.Add((draft, picked.Count switch { 0 => "Best match", 1 => "Another option", _ => "Third option" }));
             }
         }
 

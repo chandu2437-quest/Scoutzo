@@ -41,6 +41,7 @@ async function Builder({
       ? params.from
       : null;
   const shared = token ? await getSharedPlan(token) : null;
+  // ?handoff=1: an itinerary from an idea page, waiting in this browser's storage.
   // ?import=1: back from signing in; the draft on this device is saved to the account once.
   return (
     <PlanBuilder
@@ -48,6 +49,7 @@ async function Builder({
       currency={shared?.currency ?? (location.country === "US" ? "USD" : "INR")}
       autoImport={params.import === "1"}
       seed={shared ? fromShared(shared) : null}
+      handoff={params.handoff === "1"}
     />
   );
 }

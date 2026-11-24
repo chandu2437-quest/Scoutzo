@@ -107,8 +107,39 @@ composition needs Discovery's providers.
   with distinct first venues.
 - **Storage:** none. Generations live in the response and logs only.
 
+## Step 3: preferences, itinerary and save handoff
+
+- **Where:** idea pages (`/experiences/[id]`) whose idea has a template (`ideaSlug` = the idea's slug), when the viewer has
+  a city: a **Plan it for real** panel (`web/src/components/experience-planner.tsx`). The old "Plan it: dinner → movie"
+  pairings are hidden there (one Google search fewer per view); the per-stop place lists stay.
+- **Preferences** (defaults editable, no account needed): day (today + 6, the forecast range, in the viewer's zone),
+  start ("Earliest that works" or a half hour), people 1–20 (default 2), optional total budget (> 0), cuisine (templates
+  with a restaurant step; saved cuisines first), getting around (drive / walk; scooter in India).
+- **Generating** only on "Plan it" (never on page view, so crawlers and passers-by cost nothing): server action
+  `generateExperience` (`app/actions/experiences.ts`, city and zone from the cookies, never a precise position) →
+  `POST /api/discovery/generate`. Submit once (button disabled), Cancel ignores the answer, errors say whether Retry helps
+  (429 / failures) or not (400 with the API's message). Status is announced (`aria-live`).
+- **Itinerary:** candidate tabs (Best match / Value / Another option / Third option; arrow keys; no refetch), a timeline
+  (times, place with Google Maps link, category, rating, price level, today's hours, travel leg with source and spare
+  minutes, skipped optional steps with why, "Book on MovieGlu" for screenings via the existing booking-link action, "From
+  … checked N min ago"), and a summary (sticky on desktop; a fixed "Customise & save" bar on phones): times and length,
+  travel distance, cost "Not published" with the note, a budget warning when prices are unknown, weather and alerts,
+  warnings, "Why this plan". Idea-only answers say so and list the missing capabilities; stale answers (past
+  `expiresAtUtc`) offer "Check again". Answers stay in the tab's memory for 10 minutes (Back from the builder shows them
+  again), never in storage.
+- **Save handoff** (spec: "existing Plan Builder → save/share/reminders"): `candidateToDraft` (`lib/experience-plan.ts`)
+  makes a builder draft (name, date, start/end, people, budget, area; steps in order with times and durations; Google
+  place id + name only; catalog movie as a movie step, the screening's format, cinema and source in its notes; travel noted
+  on the step it leads to; costs unknown, never 0), left in `localStorage` under `scoutzo-plan-handoff` and opened with
+  `/plans/new?handoff=1`, which reads it once and removes it. An earlier unsaved draft on the device is kept until the
+  person chooses ("Use the itinerary" / "Keep my earlier plan").
+- **Guest → sign-in:** unchanged builder flow: the draft lives on the device, saving asks to sign in, `?import=1` saves
+  it once. **Idempotency:** one `clientDraftId` per candidate per page visit, so saving the same candidate twice makes
+  one plan.
+- **Checked:** headless Chrome through plan → tabs → Customise & save → builder (Lewisville, real data), no horizontal
+  overflow at 390 / 768 / 1440 px.
+
 ## Next steps
-3. Preferences and itinerary pages, save into the Plan Builder, and the guest flow (the spec's P0 acceptance tests).
 4. Replace a step (locked steps kept), and evidence / "last checked" labels.
 5. Home rework; occasion pages switch to generated candidates.
 6. Later: weather (NWS), live-event specials, optional AI naming and ranking.
