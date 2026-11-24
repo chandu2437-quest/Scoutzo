@@ -398,7 +398,7 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       backwards), travel from **HERE** (`IRoutingProvider`; labelled estimate fallback) and **WeatherAPI** forecasts
       (`IWeatherProvider`; outdoor warnings).
     - **Output:** `ideaOnly` with `missing` capabilities when live data is absent.
-    - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`, `WeatherLine`).
+    - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
   - **`robots.txt`** (`web/src/app/robots.ts`) allows only `/`.

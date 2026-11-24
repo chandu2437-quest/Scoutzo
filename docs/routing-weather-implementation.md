@@ -53,7 +53,7 @@ the Dynamic Experience engine (`docs/experience-engine-implementation.md`).
 - **Composer** (`ExperienceComposer`):
   - each candidate shows the forecast for its start hour (temperature, rain chance, condition, sunset, alerts);
   - steps named by a template's `outdoor` rule are warned after sunset, at 60%+ rain or under an official warning.
-- **Home** (`POST /api/discovery/weather`, web `WeatherLine`): the chosen city's weather.
+- **Home** (`POST /api/discovery/weather`, web `WeatherBadge` beside the city, details in a popover; `WeatherAlert` under the greeting for official warnings): the chosen city's weather.
   - **Shown:** °F in the US, °C in India; today's high and low and sunset.
   - **Suggestions:** one line from fixed thresholds (warning > rain ≥ 60% > heat ≥ 37 °C > wind ≥ 40 km/h > AQI ≥ 4),
     never an AI judgement.
