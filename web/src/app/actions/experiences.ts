@@ -84,3 +84,67 @@ export async function generateExperience(input: PlanPreferences): Promise<Genera
     return { ok: false, error: "We couldn't put plans together just now.", retry: true };
   }
 }
+
+export type ReplaceStepResponse = Schemas["ReplaceStepResponse"];
+export type StepAlternative = Schemas["StepAlternative"];
+
+export type AlternativesQuery = {
+  templateSlug: string;
+  stepKey: string;
+  mode: PlanPreferences["mode"];
+  cuisine: string | null;
+  stops: { key: string; start: string; end: string; placeId: string | null; latitude: number; longitude: number }[];
+  exclude: string[];
+};
+
+const localStamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
+/** Other venues for one step, the other stops locked (POST /api/discovery/replace-step). Nothing is stored. */
+export async function findAlternatives(input: AlternativesQuery): Promise<{ ok: true; data: ReplaceStepResponse } | { ok: false; error: string }> {
+  const fine =
+    slug.test(input.templateSlug) &&
+    slug.test(input.stepKey) &&
+    ["car", "walk", "scooter"].includes(input.mode) &&
+    (input.cuisine === null || slug.test(input.cuisine)) &&
+    input.stops.length > 0 &&
+    input.stops.length <= 10 &&
+    input.stops.every(
+      (s) =>
+        slug.test(s.key) &&
+        localStamp.test(s.start) &&
+        localStamp.test(s.end) &&
+        (s.placeId === null || (s.placeId.length > 0 && s.placeId.length <= 300)) &&
+        Math.abs(s.latitude) <= 90 &&
+        Math.abs(s.longitude) <= 180,
+    ) &&
+    input.exclude.length <= 50 &&
+    input.exclude.every((x) => x.length > 0 && x.length <= 300);
+  if (!fine) return { ok: false, error: "This plan can't be changed here. Plan it again and try once more." };
+  try {
+    const location = await getViewerLocation();
+    if (!location.city) return { ok: false, error: "Choose your city first." };
+    const time = await getViewerTime(location.country);
+    const result = await sessionFetch<ReplaceStepResponse>("/api/discovery/replace-step", {
+      method: "POST",
+      body: {
+        templateSlug: input.templateSlug,
+        country: location.country,
+        region: location.region ?? null,
+        city: location.city,
+        latitude: null,
+        longitude: null,
+        timeZone: time.browserZone,
+        mode: input.mode,
+        cuisine: input.cuisine,
+        stepKey: input.stepKey,
+        stops: input.stops,
+        exclude: input.exclude,
+      },
+    });
+    if (result.ok) return { ok: true, data: result.data };
+    if (result.status === 429) return { ok: false, error: "Lots of planning going on right now. Please try again in a minute." };
+    return { ok: false, error: "Other options couldn't be loaded just now. Please try again." };
+  } catch {
+    return { ok: false, error: "Other options couldn't be loaded just now. Please try again." };
+  }
+}

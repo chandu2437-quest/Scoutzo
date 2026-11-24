@@ -3,14 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
+  findAlternatives,
   generateExperience,
   type CandidateStep,
   type ExperienceCandidate,
   type GenerateResponse,
   type PlanPreferences,
+  type StepAlternative,
 } from "@/app/actions/experiences";
 import { getBookingLink } from "@/app/actions/showtimes";
 import {
+  applyAlternative,
   candidateToDraft,
   clock,
   datePart,
@@ -18,6 +21,7 @@ import {
   handoffKey,
   legSource,
   legText,
+  stopsFor,
   temperature,
   timePart,
 } from "@/lib/experience-plan";
@@ -98,8 +102,13 @@ export function ExperiencePlanner({
   // Each request gets a number; Cancel (or a newer request) makes an older answer be ignored.
   const request = useRef(0);
   const [waiting, setWaiting] = useState(false);
-  // One draft id per candidate: saving the same candidate twice makes one plan.
+  // One draft id per candidate and venues: saving the same itinerary twice makes one plan; a changed one is a new plan.
   const draftIds = useRef(new Map<string, string>());
+  // Steps changed by the person ("Change"), per candidate; the rest of each candidate is untouched.
+  const [edits, setEdits] = useState<Record<string, ExperienceCandidate>>({});
+  const [undo, setUndo] = useState<{ before: ExperienceCandidate; text: string } | null>(null);
+  // What the shown answer was planned with (changes reuse it, not unsubmitted form edits).
+  const [asked, setAsked] = useState<PlanPreferences | null>(null);
 
   const memoKey = JSON.stringify({ ...prefs, budgetText });
   useEffect(() => {
@@ -108,6 +117,7 @@ export function ExperiencePlanner({
       // Restored from this tab's memory after Back; not derived state.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setResult(hit.data);
+      setAsked(JSON.parse(memoKey) as PlanPreferences);
     }
     // Only on mount: later changes wait for "Plan it".
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -135,6 +145,9 @@ export function ExperiencePlanner({
       if (answer.ok) {
         memory.set(memoKey, { at: Date.now(), data: answer.data });
         setResult(answer.data);
+        setAsked(body);
+        setEdits({});
+        setUndo(null);
         setSelected(0);
         setNow(Date.now());
       } else {
@@ -150,10 +163,11 @@ export function ExperiencePlanner({
 
   const save = (candidate: ExperienceCandidate) => {
     if (!result) return;
-    let draftId = draftIds.current.get(candidate.id);
+    const signature = `${candidate.id}:${candidate.steps.map((st) => (st.included ? (st.place?.externalId ?? st.key) : "-")).join("|")}`;
+    let draftId = draftIds.current.get(signature);
     if (!draftId) {
       draftId = newKey();
-      draftIds.current.set(candidate.id, draftId);
+      draftIds.current.set(signature, draftId);
     }
     const draft = candidateToDraft(result, candidate, {
       people: prefs.partySize,
@@ -170,7 +184,14 @@ export function ExperiencePlanner({
     router.push("/plans/new?handoff=1");
   };
 
-  const candidate = result?.candidates[selected] ?? null;
+  const original = result?.candidates[selected] ?? null;
+  const candidate = original ? (edits[original.id] ?? original) : null;
+  const apply = (alternative: StepAlternative) => {
+    if (!candidate) return;
+    const label = candidate.steps.find((st) => st.key === alternative.step.key)?.label ?? "Stop";
+    setUndo({ before: candidate, text: `${label} changed to ${alternative.step.place?.name ?? "another place"}.` });
+    setEdits((e) => ({ ...e, [candidate.id]: applyAlternative(candidate, alternative) }));
+  };
   const preferred = cuisines.filter((c) => favouriteCuisines.includes(c.code));
   const others = cuisines.filter((c) => !favouriteCuisines.includes(c.code));
 
@@ -328,6 +349,14 @@ export function ExperiencePlanner({
           onSave={save}
           onRefresh={generate}
           now={now}
+          asked={asked}
+          onApply={apply}
+          undo={undo}
+          onUndo={() => {
+            if (!undo) return;
+            setEdits((e) => ({ ...e, [undo.before.id]: undo.before }));
+            setUndo(null);
+          }}
         />
       )}
     </section>
@@ -369,7 +398,15 @@ function Results({
   onSave,
   onRefresh,
   now,
+  asked,
+  onApply,
+  undo,
+  onUndo,
 }: {
+  asked: PlanPreferences | null;
+  onApply: (a: StepAlternative) => void;
+  undo: { before: ExperienceCandidate; text: string } | null;
+  onUndo: () => void;
   now: number;
   result: GenerateResponse;
   selected: number;
@@ -445,7 +482,22 @@ function Results({
       )}
 
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-tab-${selected}`} className="grid gap-4 pb-20 lg:grid-cols-[1fr_20rem] lg:pb-0">
-        <Timeline candidate={candidate} result={result} now={now} />
+        <div className="min-w-0 space-y-2">
+          {undo && undo.before.id === candidate.id && (
+            <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-bg p-3 text-sm">
+              <span>{undo.text} Your other stops stayed as they were.</span>
+              <button type="button" onClick={onUndo} className="h-9 rounded-lg border border-border px-3 font-semibold">
+                Undo
+              </button>
+            </div>
+          )}
+          <Timeline
+            candidate={candidate}
+            result={result}
+            now={now}
+            change={asked && !ideaOnly && !expired && stopsFor(candidate) ? { asked, onApply } : null}
+          />
+        </div>
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <Summary candidate={candidate} result={result} country={country} budget={budget} signedIn={signedIn} onSave={onSave} />
         </aside>
@@ -476,9 +528,23 @@ function MissingList({ missing }: { missing: string[] }) {
   );
 }
 
-function Timeline({ candidate, result, now }: { candidate: ExperienceCandidate; result: GenerateResponse; now: number }) {
+type ChangeOptions = { asked: PlanPreferences; onApply: (a: StepAlternative) => void };
+
+function Timeline({
+  candidate,
+  result,
+  now,
+  change,
+}: {
+  candidate: ExperienceCandidate;
+  result: GenerateResponse;
+  now: number;
+  /** Set when stops can be changed (a timed, current plan). */
+  change: ChangeOptions | null;
+}) {
   const unit = result.context.distanceUnit;
   const legs = new Map(candidate.legs.map((l) => [l.to, l]));
+  const [changing, setChanging] = useState<string | null>(null);
   return (
     <ol className="space-y-2">
       {candidate.steps.map((step) => {
@@ -493,7 +559,23 @@ function Timeline({ candidate, result, now }: { candidate: ExperienceCandidate; 
                 <span className="opacity-80">· {legSource(leg)}</span>
               </p>
             )}
-            <StepCard step={step} context={result.context} now={now} />
+            <StepCard
+              step={step}
+              context={result.context}
+              now={now}
+              onChange={change && step.kind === "place" ? () => setChanging(changing === step.key ? null : step.key) : null}
+              changing={changing === step.key}
+            />
+            {change && changing === step.key && (
+              <Alternatives
+                key={`${candidate.id}-${step.key}`}
+                candidate={candidate}
+                step={step}
+                change={change}
+                unit={unit}
+                onDone={() => setChanging(null)}
+              />
+            )}
           </li>
         );
       })}
@@ -501,13 +583,32 @@ function Timeline({ candidate, result, now }: { candidate: ExperienceCandidate; 
   );
 }
 
-function StepCard({ step, context, now }: { step: CandidateStep; context: GenerateResponse["context"]; now: number }) {
+function StepCard({
+  step,
+  context,
+  now,
+  onChange,
+  changing,
+}: {
+  step: CandidateStep;
+  context: GenerateResponse["context"];
+  now: number;
+  onChange: (() => void) | null;
+  changing: boolean;
+}) {
   const [booking, setBooking] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (!step.included) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-3 text-sm text-muted">
-        <span className="font-medium text-fg">{step.label}</span> (optional) skipped{step.note ? `: ${step.note}` : "."}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border p-3 text-sm text-muted">
+        <span>
+          <span className="font-medium text-fg">{step.label}</span> (optional) skipped{step.note ? `: ${step.note}` : "."}
+        </span>
+        {onChange && (
+          <button type="button" onClick={onChange} aria-expanded={changing} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold text-fg hover:border-accent">
+            {changing ? "Close" : `Look for ${step.label.toLowerCase()}`}
+          </button>
+        )}
       </div>
     );
   }
@@ -573,6 +674,16 @@ function StepCard({ step, context, now }: { step: CandidateStep; context: Genera
               className="h-9 rounded-lg border border-accent px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-fg disabled:opacity-60"
             >
               {pending ? "Checking…" : `Book on ${evidence?.provider ?? "the provider"} ↗`}
+            </button>
+          )}
+          {onChange && (
+            <button
+              type="button"
+              onClick={onChange}
+              aria-expanded={changing}
+              className="h-9 rounded-lg border border-border px-3 text-xs font-semibold hover:border-accent"
+            >
+              {changing ? "Close" : "Change"}
             </button>
           )}
           {evidence && (
@@ -678,6 +789,131 @@ function Summary({
       <p className="text-[11px] text-muted">
         Opens the plan builder with these steps.{signedIn ? "" : " You can sign in when you save; the draft is kept."}
       </p>
+    </div>
+  );
+}
+
+/**
+ * Other venues for one stop, the rest of the plan locked: up to five at a time, each timed to fit, with travel in and out.
+ * "Show other options" asks again without the ones already shown.
+ */
+function Alternatives({
+  candidate,
+  step,
+  change,
+  unit,
+  onDone,
+}: {
+  candidate: ExperienceCandidate;
+  step: CandidateStep;
+  change: ChangeOptions;
+  unit: string;
+  onDone: () => void;
+}) {
+  const [list, setList] = useState<StepAlternative[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const [shown, setShown] = useState<string[]>([]);
+  const [pending, start] = useTransition();
+
+  const load = (exclude: string[]) => {
+    const stops = stopsFor(candidate);
+    if (!stops) return;
+    start(async () => {
+      const answer = await findAlternatives({
+        templateSlug: change.asked.templateSlug,
+        stepKey: step.key,
+        mode: change.asked.mode,
+        cuisine: change.asked.cuisine,
+        stops,
+        exclude,
+      });
+      if (answer.ok) {
+        setList(answer.data.alternatives);
+        setNote(answer.data.note ?? null);
+        setShown([...exclude, ...answer.data.alternatives.map((a) => a.step.place?.externalId).filter((x): x is string => !!x)]);
+      } else {
+        setList([]);
+        setNote(answer.error);
+      }
+    });
+  };
+  // Loads once when opened (the panel is keyed per candidate and step).
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    load([]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className="space-y-2 rounded-xl border border-accent/40 bg-accent/5 p-3" aria-busy={pending}>
+      <p className="text-sm font-semibold">
+        Other {step.label.toLowerCase()} options{" "}
+        <span className="font-normal text-muted">· your other stops stay as they are</span>
+      </p>
+      {pending && <p className="text-sm text-muted" role="status">Looking for places that are open and fit…</p>}
+      {!pending && list && list.length === 0 && <p className="text-sm text-muted">{note ?? "Nothing else fits right now."}</p>}
+      {!pending && list && list.length > 0 && (
+        <ul className="space-y-2">
+          {list.map((a) => {
+            const p = a.step.place;
+            return (
+              <li key={p?.externalId ?? a.step.key} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-bg p-3 text-sm">
+                <div className="min-w-0 space-y-0.5">
+                  <p className="font-semibold">
+                    {clock(timePart(a.step.start))}–{clock(timePart(a.step.end))} ·{" "}
+                    {p ? (
+                      <a href={p.mapsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
+                        {p.name} ↗
+                      </a>
+                    ) : (
+                      a.step.label
+                    )}
+                  </p>
+                  {p && (
+                    <p className="text-xs text-muted">
+                      {[p.category, p.rating != null ? `★ ${p.rating.toFixed(1)}` : null, p.priceLevel ? "$".repeat(p.priceLevel) : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted">
+                    {[a.legIn ? `${legText(a.legIn, unit)} there` : null, a.legOut ? `${legText(a.legOut, unit)} to the next stop` : null]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  {a.warnings.map((w) => (
+                    <p key={w} className="text-xs text-warn">
+                      ⚠ {w}
+                    </p>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    change.onApply(a);
+                    onDone();
+                  }}
+                  className="h-9 shrink-0 rounded-lg bg-accent px-3 text-xs font-semibold text-accent-fg hover:opacity-90"
+                >
+                  Use this
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {!pending && list && list.length > 0 && (
+          <button type="button" onClick={() => load(shown)} className="h-9 rounded-lg border border-border px-3 text-xs font-semibold hover:border-accent">
+            Show other options
+          </button>
+        )}
+        <button type="button" onClick={onDone} className="h-9 rounded-lg px-3 text-xs text-muted hover:text-fg">
+          Close
+        </button>
+      </div>
     </div>
   );
 }

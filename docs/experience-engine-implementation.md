@@ -139,7 +139,36 @@ composition needs Discovery's providers.
 - **Checked:** headless Chrome through plan → tabs → Customise & save → builder (Lewisville, real data), no horizontal
   overflow at 390 / 768 / 1440 px.
 
+## Step 4: change one stop, the rest locked
+
+- **API:** `POST /api/discovery/replace-step` (`ExperienceComposer.ReplaceAsync`, in `ExperienceComposer.Replace.cs`),
+  rate limited like the other place calls. Stateless (candidates aren't stored): the page sends
+  `{templateSlug, country, region?, city?, timeZone?, mode?, cuisine?, stepKey, stops: [{key, start, end, placeId?,
+  latitude, longitude}], exclude?}`; the answer is `{stepKey, alternatives: [{step, legIn?, legOut?, reasons, warnings}],
+  note?}`.
+- **Rules:**
+  - Only place steps change; a screening is never moved (pick another show from showtimes).
+  - Every other stop is **locked**: its time is never changed.
+  - The new venue starts after the previous stop + travel (HERE) + the travel buffer. It ends in time to reach the next
+    stop with its buffer (the arrival buffer before a screening). It keeps the step's current length, shortened down to
+    the template's minimum if needed, or it doesn't fit.
+  - It must be open for its whole slot (unknown hours: warning) and not already started.
+  - The current venue, the other stops' venues and `exclude` are left out. Up to 5 alternatives, nearest the neighbouring
+    stops first (8 tried at most).
+  - A skipped optional step (e.g. dessert after a late film) can be looked for the same way.
+- **Trust:** the page's stops are used only for timing and where to search; every alternative comes from the places
+  provider now. Request checks: template place step, 1–10 distinct template steps with valid local times and positions,
+  up to 50 excluded ids, known cuisine.
+- **Web:** "Change" on each place stop (and "Look for dessert" on a skipped one) opens the options under it ("your other
+  stops stay as they are"): time, venue (Maps link), category, rating, price level, travel there and on, warnings, "Use
+  this", "Show other options" (asks again without those shown) and Close. `applyAlternative` swaps the step and its legs,
+  recomputes start / end / length and replaces the old venue's reasons and warnings; Undo restores the previous version.
+  Changing is offered on timed, unexpired plans only. A changed itinerary saves as a new plan (the draft id follows the
+  venues).
+- **Checked:** API tests (dinner retimed backwards with the movie locked, closed venues skipped, later step after travel,
+  skipped dessert added, request checks) and headless Chrome on Activity & food in Lewisville (change food, Undo, change,
+  Customise & save → the builder has the activity unchanged and the new restaurant).
+
 ## Next steps
-4. Replace a step (locked steps kept), and evidence / "last checked" labels.
-5. Home rework; occasion pages switch to generated candidates.
+5. Home rework; occasion pages switch to generated candidates; choose the film for Dinner & a movie.
 6. Later: weather (NWS), live-event specials, optional AI naming and ranking.

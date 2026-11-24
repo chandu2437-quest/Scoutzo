@@ -401,6 +401,8 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     - **Step 3:** idea pages with a template get **Plan it for real** (`ExperiencePlanner`): preferences → candidate tabs,
       timeline and summary → "Customise & save" hands the candidate to the Plan Builder (`candidateToDraft`,
       `/plans/new?handoff=1`). Generates only on request; nothing stored server-side.
+    - **Step 4:** "Change" a stop: `POST /api/discovery/replace-step` (stateless; other stops locked, never moved; the new
+      venue is timed between them with HERE travel and buffers, open throughout) and `applyAlternative` + Undo on the page.
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

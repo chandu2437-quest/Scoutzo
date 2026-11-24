@@ -448,3 +448,28 @@ public sealed record GenerateResponseDto(
     IReadOnlyList<ExperienceCandidateDto> Candidates,
     IReadOnlyList<ExperienceCapability> Missing,
     string? Note);
+
+public sealed record PlanStopDto(string? Key, string? Start, string? End, string? PlaceId, double? Latitude, double? Longitude);
+
+public sealed record ReplaceStepRequestDto(
+    string? TemplateSlug,
+    string? Country,
+    string? Region,
+    string? City,
+    double? Latitude,
+    double? Longitude,
+    string? TimeZone,
+    TravelMode? Mode,
+    string? Cuisine,
+    string? StepKey,
+    IReadOnlyList<PlanStopDto>? Stops,
+    IReadOnlyList<string>? Exclude);
+
+public sealed record StepAlternativeDto(
+    CandidateStepDto Step,
+    PlanLegDto? LegIn,
+    PlanLegDto? LegOut,
+    IReadOnlyList<string> Reasons,
+    IReadOnlyList<string> Warnings);
+
+public sealed record ReplaceStepResponseDto(string StepKey, IReadOnlyList<StepAlternativeDto> Alternatives, string? Note);

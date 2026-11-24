@@ -328,6 +328,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/discovery/replace-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Other venues for one step of a generated plan, timed to fit between the other stops, which stay exactly as they are.
+         * @description Stateless: send the plan's stops (times and positions) and the step to change. Up to five venues near the neighbouring stops, each open for its whole slot, with travel in and out (the arrival buffer before a screening). Locked stops never move; when nothing fits, note says why. Nothing is stored. Rate limited.
+         */
+        post: operations["Discovery_ReplaceStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/discovery/weather": {
         parameters: {
             query?: never;
@@ -2293,6 +2313,16 @@ export interface components {
             /** Format: int32 */
             distanceFromPreviousMeters: null | number;
         };
+        PlanStop: {
+            key: null | string;
+            start: null | string;
+            end: null | string;
+            placeId: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+        };
         PlanSummary: {
             /** Format: uuid */
             id: string;
@@ -2465,6 +2495,27 @@ export interface components {
         };
         ReorderPlanItemsRequest: {
             itemIds: null | string[];
+        };
+        ReplaceStepRequest: {
+            templateSlug: null | string;
+            country: null | string;
+            region: null | string;
+            city: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+            timeZone: null | string;
+            mode: null | components["schemas"]["TravelMode"];
+            cuisine: null | string;
+            stepKey: null | string;
+            stops: null | components["schemas"]["PlanStop"][];
+            exclude: null | string[];
+        };
+        ReplaceStepResponse: {
+            stepKey: string;
+            alternatives: components["schemas"]["StepAlternative"][];
+            note: null | string;
         };
         ResetPasswordRequest: {
             /** Format: uuid */
@@ -2693,6 +2744,13 @@ export interface components {
             searchLatitude: null | number;
             /** Format: double */
             searchLongitude: null | number;
+        };
+        StepAlternative: {
+            step: components["schemas"]["CandidateStep"];
+            legIn: null | components["schemas"]["PlanLeg"];
+            legOut: null | components["schemas"]["PlanLeg"];
+            reasons: string[];
+            warnings: string[];
         };
         StepEvidence: {
             provider: string;
@@ -3537,6 +3595,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GenerateResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Discovery_ReplaceStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceStepRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplaceStepResponse"];
                 };
             };
             /** @description Bad Request */

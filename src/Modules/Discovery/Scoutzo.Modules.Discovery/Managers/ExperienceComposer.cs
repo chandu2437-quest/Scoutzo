@@ -15,7 +15,7 @@ namespace Scoutzo.Modules.Discovery.Managers;
 /// distinct candidates, best first. Nothing is invented: a missing capability makes the result "idea only", unknown hours
 /// and prices are said to be unknown, and generations are not written to SQL.
 /// </summary>
-internal sealed class ExperienceComposer(
+internal sealed partial class ExperienceComposer(
     IExperienceTemplates templates,
     IExperienceQueries experiences,
     ExperienceContextManager contexts,

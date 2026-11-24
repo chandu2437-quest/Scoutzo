@@ -406,16 +406,30 @@ internal static class DiscoveryDtoMappings
         c.Start,
         c.End,
         c.DurationMinutes,
-        [.. c.Steps.Select(s => new CandidateStepDto(s.Key, s.Label, s.Kind, s.Optional, s.Included, s.Start, s.End,
-            s.Place is { } p ? new StepPlaceDto(p.ExternalId, p.Name, p.Category, p.Address, p.Latitude, p.Longitude, p.Rating, p.RatingCount,
-                p.PriceLevel, p.MapsUrl, p.HoursToday) : null,
-            s.Screening is { } sc ? new StepScreeningDto(sc.FilmId, sc.CinemaId, sc.Format, sc.Start, sc.End, sc.TitleId, sc.Title) : null,
-            [.. s.Evidence.Select(e => new StepEvidenceDto(e.Provider, e.Capability, e.ObservedAtUtc, e.SourceUrl))],
-            s.Note))],
-        [.. c.Legs.Select(l => new PlanLegDto(l.From, l.To, l.Mode, l.DistanceMeters, l.Minutes, l.BufferMinutes, l.Source, l.TrafficAware))],
+        [.. c.Steps.Select(s => s.ToDto())],
+        [.. c.Legs.Select(l => l.ToDto())],
         new CostEstimateDto(c.Cost.Min, c.Cost.Max, c.Cost.Currency, c.Cost.Complete, c.Cost.Note),
         c.Weather is { } w ? new WeatherSummaryDto(w.Provider, w.TemperatureC, w.ChanceOfRain, w.Condition, w.Sunset, w.Alerts, w.RetrievedAtUtc) : null,
         c.Reasons,
         c.Warnings,
         c.ExpiresAtUtc);
+
+    public static CandidateStepDto ToDto(this CandidateStep s) => new(s.Key, s.Label, s.Kind, s.Optional, s.Included, s.Start, s.End,
+        s.Place is { } p ? new StepPlaceDto(p.ExternalId, p.Name, p.Category, p.Address, p.Latitude, p.Longitude, p.Rating, p.RatingCount,
+            p.PriceLevel, p.MapsUrl, p.HoursToday) : null,
+        s.Screening is { } sc ? new StepScreeningDto(sc.FilmId, sc.CinemaId, sc.Format, sc.Start, sc.End, sc.TitleId, sc.Title) : null,
+        [.. s.Evidence.Select(e => new StepEvidenceDto(e.Provider, e.Capability, e.ObservedAtUtc, e.SourceUrl))],
+        s.Note);
+
+    public static PlanLegDto ToDto(this PlanLeg l) => new(l.From, l.To, l.Mode, l.DistanceMeters, l.Minutes, l.BufferMinutes, l.Source, l.TrafficAware);
+
+    public static ReplaceStepRequest ToModel(this ReplaceStepRequestDto x) => new(
+        x.TemplateSlug, x.Country, x.Region, x.City, x.Latitude, x.Longitude, x.TimeZone, x.Mode, x.Cuisine, x.StepKey,
+        x.Stops?.Select(s => new PlanStop(s.Key, s.Start, s.End, s.PlaceId, s.Latitude, s.Longitude)).ToList(),
+        x.Exclude);
+
+    public static ReplaceStepResponseDto ToDto(this ReplaceStepResponse x) => new(
+        x.StepKey,
+        [.. x.Alternatives.Select(a => new StepAlternativeDto(a.Step.ToDto(), a.LegIn?.ToDto(), a.LegOut?.ToDto(), a.Reasons, a.Warnings))],
+        x.Note);
 }

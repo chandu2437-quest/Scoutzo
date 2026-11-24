@@ -143,6 +143,115 @@ public class ComposerTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApi
         }
     }
 
+    [Fact]
+    public async Task Replacing_dinner_keeps_the_movie_and_retimes_dinner_to_reach_it()
+    {
+        var closesAtSix = Enumerable.Range(0, 7).Select(d => new OpeningPeriod(d, "11:00", d, "18:00")).ToArray();
+        var places = new Places
+        {
+            ["restaurant"] =
+            [
+                Place("diner", "Diner", 32.9690, -97.0400, 4.4, Evenings),
+                Place("early", "Early Kitchen", 32.9689, -97.0402, 4.9, closesAtSix),
+                Place("bistro", "Bistro", 32.9691, -97.0403, 4.5, Evenings),
+            ],
+        };
+        var client = Client(places, routing: new RoutingWeatherTests.FakeRouting(new RouteEstimate(1200, 600, null, true, "HERE", Now)));
+
+        var body = await Replace(client, new
+        {
+            templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", timeZone = "America/Chicago", stepKey = "dinner",
+            stops = new object[]
+            {
+                new { key = "dinner", start = "2026-11-23T17:35", end = "2026-11-23T18:50", placeId = "diner", latitude = 32.9690, longitude = -97.0400 },
+                new { key = "movie", start = "2026-11-23T19:15", end = "2026-11-23T21:30", latitude = 32.9688, longitude = -97.0410 },
+            },
+        });
+
+        // The current venue is left out, Early Kitchen closes at 6 pm (before dinner ends): only Bistro fits.
+        var alt = Assert.Single(body.GetProperty("alternatives").EnumerateArray());
+        var step = alt.GetProperty("step");
+        Assert.Equal("Bistro", step.GetProperty("place").GetProperty("name").GetString());
+        // The 19:15 show stays: − 15 min arrival buffer − 10 min (HERE) → dinner ends 18:50, the same 75 minutes long.
+        Assert.Equal(("2026-11-23T17:35", "2026-11-23T18:50"), (step.GetProperty("start").GetString(), step.GetProperty("end").GetString()));
+        Assert.Equal(("dinner", "movie", 15), (alt.GetProperty("legOut").GetProperty("from").GetString(), alt.GetProperty("legOut").GetProperty("to").GetString(),
+            alt.GetProperty("legOut").GetProperty("bufferMinutes").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, alt.GetProperty("legIn").ValueKind);
+    }
+
+    [Fact]
+    public async Task Replacing_or_adding_a_later_step_starts_after_the_locked_one_plus_travel()
+    {
+        var places = new Places
+        {
+            ["restaurant"] = [Place("cafe", "Corner Cafe", 33.048, -96.996, 4.6, Evenings), Place("bistro", "Bistro", 33.049, -96.997, 4.5, Evenings)],
+            ["dessert"] = [Place("sweets", "Sweets", 33.048, -96.995, 4.7, Evenings), Place("late", "Late Sweets", 33.047, -96.996, 4.2,
+                [.. Enumerable.Range(0, 7).Select(d => new OpeningPeriod(d, "12:00", (d + 1) % 7, "01:00"))])],
+        };
+        var client = Client(places, routing: new RoutingWeatherTests.FakeRouting(new RouteEstimate(900, 360, null, true, "HERE", Now)));
+
+        var food = await Replace(client, new
+        {
+            templateSlug = "activity-then-food", country = "US", city = "Lewisville", timeZone = "America/Chicago", stepKey = "food",
+            exclude = new[] { "bistro-old" },
+            stops = new object[]
+            {
+                new { key = "activity", start = "2026-11-23T18:00", end = "2026-11-23T19:30", placeId = "lanes", latitude = 33.047, longitude = -96.995 },
+                new { key = "food", start = "2026-11-23T19:50", end = "2026-11-23T20:50", placeId = "cafe", latitude = 33.048, longitude = -96.996 },
+            },
+        });
+        var bistro = Assert.Single(food.GetProperty("alternatives").EnumerateArray()).GetProperty("step");
+        // 19:30 + 6 min drive + 10 min buffer → 19:50, for the same hour.
+        Assert.Equal(("Bistro", "2026-11-23T19:50", "2026-11-23T20:50"), (bistro.GetProperty("place").GetProperty("name").GetString(),
+            bistro.GetProperty("start").GetString(), bistro.GetProperty("end").GetString()));
+
+        // A skipped optional step (dessert after a film ending 22:40): only somewhere open past 23:00 fits.
+        var dessert = await Replace(client, new
+        {
+            templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", timeZone = "America/Chicago", stepKey = "dessert",
+            stops = new object[]
+            {
+                new { key = "dinner", start = "2026-11-23T18:00", end = "2026-11-23T19:15", placeId = "diner", latitude = 33.046, longitude = -96.994 },
+                new { key = "movie", start = "2026-11-23T19:40", end = "2026-11-23T22:40", latitude = 33.047, longitude = -96.995 },
+            },
+        });
+        var late = Assert.Single(dessert.GetProperty("alternatives").EnumerateArray()).GetProperty("step");
+        Assert.Equal(("Late Sweets", "2026-11-23T23:00"), (late.GetProperty("place").GetProperty("name").GetString(), late.GetProperty("start").GetString()));
+    }
+
+    [Fact]
+    public async Task Replace_requests_are_checked_and_an_empty_answer_says_why()
+    {
+        var client = Client(new Places());
+        var stops = new object[]
+        {
+            new { key = "dinner", start = "2026-11-23T17:35", end = "2026-11-23T18:50", latitude = 32.969, longitude = -97.04 },
+            new { key = "movie", start = "2026-11-23T19:15", end = "2026-11-23T21:30", latitude = 32.969, longitude = -97.04 },
+        };
+        foreach (var bad in new object[]
+        {
+            new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", stepKey = "movie", stops },
+            new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", stepKey = "dinner", stops = Array.Empty<object>() },
+            new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", stepKey = "dinner",
+                stops = new object[] { new { key = "movie", start = "7pm", end = "2026-11-23T21:30", latitude = 32.969, longitude = -97.04 } } },
+            new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", stepKey = "dinner", stops = new object[] { new { key = "popcorn" } } },
+        })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/discovery/replace-step", bad)).StatusCode);
+        }
+
+        var none = await Replace(client, new { templateSlug = "dinner-and-a-movie", country = "US", city = "Lewisville", timeZone = "America/Chicago", stepKey = "dinner", stops });
+        Assert.Empty(none.GetProperty("alternatives").EnumerateArray());
+        Assert.Contains("No dinner places", none.GetProperty("note").GetString());
+    }
+
+    private static async Task<JsonElement> Replace(HttpClient client, object body)
+    {
+        var response = await client.PostAsJsonAsync("/api/discovery/replace-step", body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
+    }
+
     private static PlaceCandidate Place(string id, string name, double lat, double lng, double rating, OpeningPeriod[]? hours, int? priceLevel = null) =>
         new("google", id, name, "Venue", "Somewhere", lat, lng, rating, 100, priceLevel, AvailabilityStatus.Unknown, [], null, [], [],
             $"https://maps.example/{id}", null, Now, null, hours);

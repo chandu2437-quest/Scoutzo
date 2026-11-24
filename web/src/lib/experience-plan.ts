@@ -151,3 +151,53 @@ export function candidateToDraft(
     items,
   };
 }
+
+type StepAlternative = Schemas["StepAlternative"];
+
+/** The plan's timed stops other than `stepKey`, plus that step's current slot, as the replace endpoint wants them. */
+export function stopsFor(candidate: ExperienceCandidate) {
+  const stops = candidate.steps
+    .filter((s) => s.included && s.start && s.end && s.place?.latitude != null && s.place?.longitude != null)
+    .map((s) => ({
+      key: s.key,
+      start: s.start!,
+      end: s.end!,
+      placeId: s.place!.externalId,
+      latitude: s.place!.latitude!,
+      longitude: s.place!.longitude!,
+    }));
+  // Every included stop must be usable, or a locked stop's timing would be ignored.
+  return stops.length === candidate.steps.filter((s) => s.included).length ? stops : null;
+}
+
+/**
+ * The candidate with one step swapped for an alternative: that step and its legs in and out replaced, everything else as
+ * it was (locked), times and length recomputed, the old venue's reasons and warnings dropped and the new one's added.
+ */
+export function applyAlternative(candidate: ExperienceCandidate, alternative: StepAlternative): ExperienceCandidate {
+  const key = alternative.step.key;
+  const old = candidate.steps.find((s) => s.key === key);
+  const oldName = old?.included ? old.place?.name : undefined;
+  const steps = candidate.steps.map((s) => (s.key === key ? { ...alternative.step, included: true } : s));
+  const position = new Map(steps.map((s, i) => [s.key, i]));
+  const legs = [
+    ...candidate.legs.filter((l) => l.from !== key && l.to !== key),
+    ...[alternative.legIn, alternative.legOut].filter((l): l is PlanLeg => !!l),
+  ].sort((a, b) => (position.get(a.to) ?? 0) - (position.get(b.to) ?? 0));
+  const timed = steps.filter((s) => s.included && s.start && s.end);
+  const start = timed[0]?.start ?? null;
+  const end = timed.at(-1)?.end ?? null;
+  const keep = (text: string) => !oldName || !text.includes(oldName);
+  const warnings = [...new Set([...candidate.warnings.filter(keep), ...alternative.warnings])];
+  return {
+    ...candidate,
+    steps,
+    legs,
+    start,
+    end,
+    durationMinutes: start && end ? minutesBetween(start, end) : null,
+    reasons: [...new Set([...candidate.reasons.filter(keep), ...alternative.reasons])],
+    warnings,
+    status: candidate.status === "ideaOnly" ? "ideaOnly" : warnings.length > 0 ? "partial" : "ready",
+  };
+}

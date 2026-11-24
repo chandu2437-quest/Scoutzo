@@ -25,6 +25,14 @@ internal static class DiscoveryEndpoints
                              "live data is missing; prices are never invented. Nothing is stored. POST: the position is rounded, not kept. Rate limited.")
             .RequireRateLimiting(RateLimitPolicies.Places);
 
+        group.MapPost("/replace-step", ReplaceStep)
+            .WithName("Discovery_ReplaceStep")
+            .WithSummary("Other venues for one step of a generated plan, timed to fit between the other stops, which stay exactly as they are.")
+            .WithDescription("Stateless: send the plan's stops (times and positions) and the step to change. Up to five venues near the " +
+                             "neighbouring stops, each open for its whole slot, with travel in and out (the arrival buffer before a " +
+                             "screening). Locked stops never move; when nothing fits, note says why. Nothing is stored. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         group.MapPost("/weather", Weather)
             .WithName("Discovery_Weather")
             .WithSummary("Weather now for the viewer's city or position: conditions, rain in the next hours, sunset, air quality, official warnings and one suggestion.")
@@ -269,5 +277,15 @@ internal static class DiscoveryEndpoints
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok((await composer.GenerateAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<ReplaceStepResponseDto>, ValidationProblem>> ReplaceStep(
+        ReplaceStepRequestDto body, ExperienceComposer composer, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = await composer.ValidateReplaceAsync(request, cancellationToken);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await composer.ReplaceAsync(request, cancellationToken)).ToDto());
     }
 }
