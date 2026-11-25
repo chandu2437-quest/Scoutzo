@@ -174,6 +174,55 @@ public class ComposerTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApi
     }
 
     [Fact]
+    public async Task A_night_in_leads_with_films_on_the_viewers_own_services()
+    {
+        var feed = new FakeWatchProviderFeed();
+        feed.Listings["movie:579974"] = FakeWatchProviderFeed.Listing(("US", "15", "Hulu", WatchOfferKind.Subscription));
+        feed.Listings["movie:603"] = FakeWatchProviderFeed.Listing(("US", "15", "Hulu", WatchOfferKind.Subscription), ("US", "8", "Netflix", WatchOfferKind.Subscription));
+        var user = Guid.NewGuid();
+        var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IWatchProviderFeed>(feed);
+            s.AddSingleton<TimeProvider>(new MovableTime(Now));
+            s.AddScoped<Scoutzo.BuildingBlocks.Security.ICurrentUser>(_ => new SignedIn(user));
+            s.AddScoped<Scoutzo.Modules.Users.Contracts.IUserPreferencesQueries>(_ => new SavedServices(user, ["8"]));
+        }));
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Scoutzo-Csrf", "1");
+
+        // Telugu first would put RRR first; the viewer has Netflix, so The Matrix (on Netflix) leads.
+        var body = await Generate(client, new
+        {
+            templateSlug = "at-home-movie-night", country = "US", timeZone = "America/Chicago", date = "2026-11-24", start = "19:00", language = "te",
+        });
+        var best = body.GetProperty("candidates")[0];
+        var film = best.GetProperty("steps")[1].GetProperty("streaming");
+        Assert.Equal("The Matrix", film.GetProperty("title").GetString());
+        var first = film.GetProperty("offers")[0];
+        Assert.Equal("Netflix", first.GetProperty("provider").GetString());
+        Assert.True(first.GetProperty("yours").GetBoolean());
+        Assert.False(film.GetProperty("offers")[1].GetProperty("yours").GetBoolean());
+        Assert.Contains("On your Netflix", best.GetProperty("reasons").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal("RRR", body.GetProperty("candidates")[1].GetProperty("steps")[1].GetProperty("streaming").GetProperty("title").GetString());
+    }
+
+    private sealed class SignedIn(Guid id) : Scoutzo.BuildingBlocks.Security.ICurrentUser
+    {
+        public bool IsAuthenticated => true;
+
+        public Guid? UserId => id;
+
+        public Guid RequiredUserId => id;
+    }
+
+    private sealed class SavedServices(Guid user, string[] services) : Scoutzo.Modules.Users.Contracts.IUserPreferencesQueries
+    {
+        public Task<Scoutzo.Modules.Users.Contracts.UserPreferencesSnapshot?> GetAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult<Scoutzo.Modules.Users.Contracts.UserPreferencesSnapshot?>(
+                userId == user ? new([], [], [], [], services) : null);
+    }
+
+    [Fact]
     public async Task Requests_are_checked_and_late_or_far_plans_explained()
     {
         var client = Client(new Places());

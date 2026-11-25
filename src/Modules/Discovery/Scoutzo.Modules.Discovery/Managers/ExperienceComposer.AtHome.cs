@@ -43,6 +43,7 @@ internal sealed partial class ExperienceComposer
         }
 
         var pool = await FilmPoolAsync(r, ct);
+        var mine = await MyServicesAsync(ct);
         if (pool.Count == 0)
         {
             return ([], r.TitleId is not null ? "That film isn't in our catalog." : "No films match these choices yet. Try another genre.");
@@ -55,7 +56,8 @@ internal sealed partial class ExperienceComposer
         var watchable = pool
             .Where(p => options.ContainsKey(p.Id) && (p.RuntimeMinutes ?? movie.MinMinutes) >= movie.MinMinutes)
             .Select((p, i) => (Film: p, Options: options[p.Id], Order: i))
-            .OrderByDescending(x => x.Options.Any(o => Included.Contains(o.AccessType)))
+            .OrderByDescending(x => x.Options.Any(o => Included.Contains(o.AccessType) && mine.Contains(o.ProviderId)))
+            .ThenByDescending(x => x.Options.Any(o => Included.Contains(o.AccessType)))
             .ThenBy(x => x.Order)
             .Take(MaxCandidates)
             .ToList();
@@ -67,10 +69,16 @@ internal sealed partial class ExperienceComposer
         }
 
         var expires = time.GetUtcNow().AddHours(2);
-        var candidates = watchable.Select((w, i) => AtHomeCandidate(template, movie, context, r, date, window.Value.Start, w.Film, w.Options,
+        var candidates = watchable.Select((w, i) => AtHomeCandidate(template, movie, context, r, date, window.Value.Start, w.Film, w.Options, mine,
             i switch { 0 => "Best match", 1 => "Another option", _ => "Third option" }, expires)).ToList();
         return (candidates, null);
     }
+
+    /// <summary>The signed-in viewer's saved streaming services (provider ids); empty when signed out or none saved.</summary>
+    private async Task<IReadOnlySet<string>> MyServicesAsync(CancellationToken ct) =>
+        currentUser.UserId is { } userId && await userPreferences.GetAsync(userId, ct) is { StreamingServices: { Count: > 0 } services }
+            ? services.ToHashSet()
+            : new HashSet<string>();
 
     /// <summary>The film asked for, or popular films: the viewer's language first, then English.</summary>
     private async Task<List<CatalogItemSummary>> FilmPoolAsync(GenerateRequest r, CancellationToken ct)
@@ -90,7 +98,8 @@ internal sealed partial class ExperienceComposer
     }
 
     private ExperienceCandidate AtHomeCandidate(ExperienceTemplateInfo template, TemplateStepInfo movie, ExperienceContext context,
-        GenerateRequest r, DateOnly date, DateTime start, CatalogItemSummary film, List<WatchOption> options, string label, DateTimeOffset expires)
+        GenerateRequest r, DateOnly date, DateTime start, CatalogItemSummary film, List<WatchOption> options, IReadOnlySet<string> mine,
+        string label, DateTimeOffset expires)
     {
         var steps = new List<CandidateStep>();
         var reasons = new List<string>();
@@ -104,10 +113,11 @@ internal sealed partial class ExperienceComposer
                 var names = options.Select(o => o.ProviderName).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var offers = options
                     .Where(o => !IsChannelCopy(o.ProviderName, names))
-                    .OrderByDescending(o => Included.Contains(o.AccessType))
+                    .OrderByDescending(o => Included.Contains(o.AccessType) && mine.Contains(o.ProviderId))
+                    .ThenByDescending(o => Included.Contains(o.AccessType))
                     .ThenBy(o => o.AccessType)
                     .DistinctBy(o => (o.ProviderName, o.AccessType))
-                    .Select(o => new StreamingOffer(o.ProviderName, o.LogoPath, Access(o.AccessType), o.Link))
+                    .Select(o => new StreamingOffer(o.ProviderName, o.LogoPath, Access(o.AccessType), o.Link, mine.Contains(o.ProviderId)))
                     .ToList();
                 var verified = options.Max(o => o.LastVerifiedAt);
                 steps.Add(new CandidateStep(step.Key, step.Label, step.Kind, !step.Required, true, PlanClock.Local(at), PlanClock.Local(at.AddMinutes(minutes)),
@@ -117,7 +127,9 @@ internal sealed partial class ExperienceComposer
                 at = at.AddMinutes(minutes);
 
                 var included = offers.Where(o => o.Access is "subscription" or "free" or "ads").Select(o => o.Provider).Distinct().ToList();
-                reasons.Add(included.Count > 0
+                var yours = offers.Where(o => o.Yours && o.Access is "subscription" or "free" or "ads").Select(o => o.Provider).Distinct().ToList();
+                reasons.Add(yours.Count > 0 ? $"On your {string.Join(", ", yours.Take(2))}"
+                    : included.Count > 0
                     ? $"Streaming in {context.Country} on {string.Join(", ", included.Take(3))}"
                     : $"To rent or buy in {context.Country} on {string.Join(", ", offers.Select(o => o.Provider).Distinct().Take(3))}");
                 if (included.Count == 0)

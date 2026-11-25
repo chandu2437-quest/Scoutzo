@@ -74,7 +74,8 @@ public sealed record StepStreaming(Guid TitleId, string Title, int? Year, string
 
 /// <param name="Access">subscription | free | ads | rent | buy.</param>
 /// <param name="Link">Where to watch (the feed's page for the title in the country).</param>
-public sealed record StreamingOffer(string Provider, string? LogoPath, string Access, string Link);
+/// <param name="Yours">One of the signed-in viewer's saved streaming services.</param>
+public sealed record StreamingOffer(string Provider, string? LogoPath, string Access, string Link, bool Yours = false);
 
 /// <summary>Where a step's facts came from and when (spec §13 evidence envelope, trimmed to what we show).</summary>
 public sealed record StepEvidence(string Provider, ExperienceCapability Capability, DateTimeOffset ObservedAtUtc, string? SourceUrl);

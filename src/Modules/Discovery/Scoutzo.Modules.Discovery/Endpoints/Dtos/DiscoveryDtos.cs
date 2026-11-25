@@ -406,7 +406,7 @@ public sealed record StepStreamingDto(Guid TitleId, string Title, int? Year, str
     IReadOnlyList<StreamingOfferDto> Offers);
 
 /// <param name="Access">subscription | free | ads | rent | buy.</param>
-public sealed record StreamingOfferDto(string Provider, string? LogoPath, string Access, string Link);
+public sealed record StreamingOfferDto(string Provider, string? LogoPath, string Access, string Link, bool Yours);
 
 public sealed record PlanLegDto(
     string From,

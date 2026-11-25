@@ -32,6 +32,28 @@ public class PreferencesTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task Streaming_services_are_saved_and_kept_by_forms_that_dont_send_them()
+    {
+        var client = await ApiClient.SignedInAsync(db.Factory);
+        static string[] Services(JsonElement p) => [.. p.GetProperty("streamingServices").EnumerateArray().Select(x => x.GetString()!)];
+
+        var saved = await (await client.PutAsJsonAsync("/api/users/me/preferences", new { streamingServices = new[] { "8", "1796", "8", "337" } })).Json();
+        Assert.Equal(["8", "1796", "337"], Services(saved));
+
+        // The onboarding form sends only the other lists: services stay.
+        var other = await (await client.PutAsJsonAsync("/api/users/me/preferences", new { movieLanguages = new[] { "te" } })).Json();
+        Assert.Equal(["8", "1796", "337"], Services(other));
+        Assert.Equal(["8", "1796", "337"], Services(await (await client.GetAsync("/api/users/me/preferences")).Json()));
+
+        var cleared = await (await client.PutAsJsonAsync("/api/users/me/preferences", new { streamingServices = Array.Empty<string>() })).Json();
+        Assert.Empty(Services(cleared));
+
+        var bad = await client.PutAsJsonAsync("/api/users/me/preferences", new { streamingServices = new[] { "netflix" } });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        Assert.Equal(30, (await (await ApiClient.Create(db.Factory).GetAsync("/api/users/preferences/options")).Json()).GetProperty("maxStreamingServices").GetInt32());
+    }
+
+    [Fact]
     public async Task Saving_replaces_and_cleans_the_lists()
     {
         var client = await ApiClient.SignedInAsync(db.Factory);

@@ -838,13 +838,17 @@ function StreamingFilm({ film }: { film: NonNullable<CandidateStep["streaming"]>
           <p key={access} className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="font-medium">{accessVerb[access] ?? access}:</span>
             {offers.slice(0, 5).map((o) => (
-              <span key={o.provider} className="inline-flex items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1.5 pl-0.5">
+              <span
+                key={o.provider}
+                className={`inline-flex items-center gap-1 rounded-md py-0.5 pr-1.5 pl-0.5 ${o.yours ? "bg-accent/15 font-semibold text-accent ring-1 ring-accent/40" : "bg-surface-2"}`}
+              >
                 {isTmdbPath(o.logoPath) ? (
                   <span className="relative size-5 overflow-hidden rounded">
                     <Image src={tmdbSrc("logo", o.logoPath)} alt="" fill sizes="20px" className="object-cover" />
                   </span>
                 ) : null}
                 {o.provider}
+                {o.yours && <span className="font-normal">· yours</span>}
               </span>
             ))}
             {offers.length > 5 && <span className="text-muted">+{offers.length - 5} more</span>}

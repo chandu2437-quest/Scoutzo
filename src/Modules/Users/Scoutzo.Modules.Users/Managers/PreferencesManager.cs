@@ -25,7 +25,8 @@ internal sealed class PreferencesManager(
             PreferenceRules.Languages(markets),
             PreferenceRules.MaxInterests,
             PreferenceRules.MaxCuisines,
-            PreferenceRules.MaxMovieGenres);
+            PreferenceRules.MaxMovieGenres,
+            PreferenceRules.MaxStreamingServices);
     }
 
     /// <summary>The user's preferences for the API (empty lists and no date until first saved).</summary>
@@ -51,12 +52,17 @@ internal sealed class PreferencesManager(
         var movieLanguages = PreferenceRules.Clean(request.MovieLanguages, "movieLanguages", languages.Count,
             languages.Contains, "Unsupported language '{0}'.", errors);
 
+        var services = request.StreamingServices is null
+            ? (await preferences.GetAsync(userId, cancellationToken))?.StreamingServices ?? []
+            : PreferenceRules.Clean(request.StreamingServices, "streamingServices", PreferenceRules.MaxStreamingServices,
+                PreferenceRules.IsProviderId, "'{0}' isn't a streaming service id.", errors);
+
         if (errors.Count > 0)
         {
             return (null, errors);
         }
 
-        var saved = new PreferencesRecord(interests, cuisineCodes, genres, movieLanguages, time.GetUtcNow());
+        var saved = new PreferencesRecord(interests, cuisineCodes, genres, movieLanguages, time.GetUtcNow(), services);
         await preferences.SaveAsync(userId, saved, cancellationToken);
         return (ToResponse(saved), errors);
     }
@@ -64,11 +70,11 @@ internal sealed class PreferencesManager(
     /// <summary>For other modules: the saved preferences, or null if the user never saved any.</summary>
     public async Task<UserPreferencesSnapshot?> GetAsync(Guid userId, CancellationToken cancellationToken) =>
         await preferences.GetAsync(userId, cancellationToken) is { } p
-            ? new UserPreferencesSnapshot(p.Interests, p.Cuisines, p.MovieGenres, p.MovieLanguages)
+            ? new UserPreferencesSnapshot(p.Interests, p.Cuisines, p.MovieGenres, p.MovieLanguages, p.StreamingServices ?? [])
             : null;
 
     private static PreferencesResponse ToResponse(PreferencesRecord? p) =>
         p is null
-            ? new PreferencesResponse([], [], [], [], null)
-            : new PreferencesResponse(p.Interests, p.Cuisines, p.MovieGenres, p.MovieLanguages, p.UpdatedAt);
+            ? new PreferencesResponse([], [], [], [], null, [])
+            : new PreferencesResponse(p.Interests, p.Cuisines, p.MovieGenres, p.MovieLanguages, p.UpdatedAt, p.StreamingServices ?? []);
 }
