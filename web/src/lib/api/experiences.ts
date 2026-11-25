@@ -61,3 +61,28 @@ export async function getTemplates(): Promise<ExperienceTemplate[]> {
 export async function getTemplateForIdea(ideaSlug: string): Promise<ExperienceTemplate | null> {
   return (await getTemplates()).find((t) => t.ideaSlug === ideaSlug) ?? null;
 }
+
+export type PlannableIdea = { template: ExperienceTemplate; ideaId: string; title: string; summary: string };
+
+/**
+ * Templates joined to the idea pages that plan them (by the idea's slug), for "Plan it now" links. At-home templates are
+ * left out until streaming is connected (they can only be ideas).
+ */
+export async function getPlannableIdeas(): Promise<PlannableIdea[]> {
+  "use cache";
+  cacheLife("hours");
+  const [templates, ideas] = await Promise.all([getTemplates(), apiGet<PagedExperiences>("/api/experiences", { pageSize: 100 })]);
+  const bySlug = new Map((ideas?.items ?? []).map((i) => [i.slug, i]));
+  return templates.flatMap((t) => {
+    const idea = t.ideaSlug ? bySlug.get(t.ideaSlug) : undefined;
+    return idea && t.setting !== "atHome" ? [{ template: t, ideaId: idea.id, title: idea.title, summary: idea.summary }] : [];
+  });
+}
+
+/** The ideas to plan for an occasion, its best fits first. */
+export async function getPlannableFor(occasion: string): Promise<PlannableIdea[]> {
+  const priority = (p: PlannableIdea) => p.template.occasions.find((o) => o.occasion === occasion)?.priority;
+  return (await getPlannableIdeas())
+    .filter((p) => priority(p) !== undefined)
+    .sort((a, b) => priority(a)! - priority(b)!);
+}

@@ -9,6 +9,8 @@ import { SaveButton } from "@/components/save-button";
 import { ExperiencePlanner } from "@/components/experience-planner";
 import { getExperience, getExperienceTags, getOccasions, getTemplateForIdea } from "@/lib/api/experiences";
 import { getViewerTime } from "@/lib/local-time";
+import { getNowShowing } from "@/lib/api/discovery";
+import { getCatalogItem } from "@/lib/api/catalog";
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { costLabel, durationLabel } from "@/lib/experience-format";
 import { getViewerLocation } from "@/lib/location";
@@ -89,6 +91,8 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
           country={location.country}
           dates={await planDates(location.country)}
           defaultPeople={2}
+          films={template.steps.some((s) => s.kind === "screening") ? await filmsFor(location.country, location.city, query.title) : []}
+          initial={linkChoices(query)}
           cuisines={choices?.cuisines ?? []}
           favouriteCuisines={preferences?.cuisines ?? []}
           signedIn={signedIn}
@@ -177,6 +181,36 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
       </section>
     </article>
   );
+}
+
+function one(value: string | string[] | undefined): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+/** Choices from a "Plan it" link, each checked; anything unexpected is dropped. */
+function linkChoices(query: Awaited<Props["searchParams"]>) {
+  const date = one(query.date);
+  const start = one(query.start);
+  const title = one(query.title);
+  const people = Number(one(query.people));
+  return {
+    date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    start: start && /^([01]\d|2[0-3]):[0-5]\d$/.test(start) ? start : null,
+    titleId: title && /^[0-9a-f-]{36}$/i.test(title) ? title : null,
+    people: Number.isInteger(people) && people >= 1 && people <= 20 ? people : null,
+    autoStart: one(query.plan) === "1",
+  };
+}
+
+/** Films showing nearby (cached an hour per city), plus one a link asked for (e.g. from its title page). */
+async function filmsFor(country: string, city: string, wanted: string | string[] | undefined) {
+  const showing = (await getNowShowing(country, city))?.titles.map((t) => ({ id: t.id, title: t.title })) ?? [];
+  const id = one(wanted);
+  if (id && /^[0-9a-f-]{36}$/i.test(id) && !showing.some((f) => f.id === id)) {
+    const item = await getCatalogItem(id);
+    if (item?.kind === "movie") showing.unshift({ id: item.id, title: item.title });
+  }
+  return showing;
 }
 
 /** Today and the next 6 days (the forecast range) in the viewer's zone. */

@@ -403,6 +403,9 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       `/plans/new?handoff=1`). Generates only on request; nothing stored server-side.
     - **Step 4:** "Change" a stop: `POST /api/discovery/replace-step` (stateless; other stops locked, never moved; the new
       venue is timed between them with HERE travel and buffers, open throughout) and `applyAlternative` + Undo on the page.
+    - **Step 5:** one-tap plan links (`planLink`: `?plan=1&date=&start=&title=&people=`, auto-plans on the idea page,
+      choices kept in the URL): occasion pages' "Plan it now" row (`PlanItNow`; weekend → Saturday, after 10 pm →
+      tomorrow), Home idea cards, a movie's "Dinner + movie" (film pre-picked; Movie picker from now-showing), "Try tomorrow".
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { planLink } from "@/lib/plan-link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard } from "@/components/experience-card";
@@ -13,7 +14,7 @@ import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRowSkeleton } from "@/components/title-row";
 import { PosterPanel } from "@/components/poster-panel";
 import { getNowShowing, recommend } from "@/lib/api/discovery";
-import { getOccasions, listExperiences, type ExperienceSummary } from "@/lib/api/experiences";
+import { getOccasions, getPlannableIdeas, listExperiences, type ExperienceSummary } from "@/lib/api/experiences";
 import { listPlans } from "@/lib/api/plans";
 import { withPreferredLanguages } from "@/lib/api/preferences";
 import { getReleaseCalendar } from "@/lib/api/releases";
@@ -136,10 +137,12 @@ async function Ideas() {
   const location = await getViewerLocation();
   const time = await getViewerTime(location.country);
   const occasion = occasionFor(time.weekday);
-  const [all, picks] = await Promise.all([
+  const [all, picks, plannable] = await Promise.all([
     listExperiences({ pageSize: 100 }),
     recommend({ occasion, country: location.country, timeZone: time.browserZone, limit: 8 }),
+    getPlannableIdeas(),
   ]);
+  const plannableIds = new Set(plannable.map((p) => p.ideaId));
   const combination = all.items.find((e) => e.slug === ideaForHour(time.hour));
   const others = (picks?.results ?? []).map((r) => r.experience).filter((e) => e.id !== combination?.id);
   const chosen = [...(combination ? [combination] : []), ...others].slice(0, 3);
@@ -152,6 +155,11 @@ async function Ideas() {
     facts: [durationLabel(e.durationMinutes), costLabel(e.costLevel)].filter((f): f is string => !!f),
     photo: experiencePhoto(e)?.src ?? null,
     planNearby: e.id === combination?.id,
+    // Ideas the engine can plan open straight into planning when there's a city (one tap, real times).
+    href:
+      location.city && plannableIds.has(e.id)
+        ? planLink(e.id, { from: e.occasions.includes(occasion) ? occasion : (e.occasions[0] ?? occasion) })
+        : null,
   }));
   const part = partOfDay(time.hour);
   return <HomeIdeas when={part === "night" ? "Tonight" : `This ${part}`} ideas={ideas} country={location.country} city={location.city ?? null} />;

@@ -20,6 +20,8 @@ export type PlanPreferences = {
   budget: number | null;
   mode: "car" | "walk" | "scooter";
   cuisine: string | null;
+  /** Dinner & a movie: the film (catalog id); null = the most popular one showing nearby. */
+  titleId: string | null;
 };
 
 export type GenerateResult =
@@ -44,7 +46,8 @@ export async function generateExperience(input: PlanPreferences): Promise<Genera
     input.partySize > 20 ||
     (input.budget !== null && !(input.budget > 0)) ||
     !["car", "walk", "scooter"].includes(input.mode) ||
-    (input.cuisine !== null && !slug.test(input.cuisine))
+    (input.cuisine !== null && !slug.test(input.cuisine)) ||
+    (input.titleId !== null && !/^[0-9a-f-]{36}$/i.test(input.titleId))
   ) {
     return { ok: false, error: "Some choices aren't valid. Please check them and try again.", retry: false };
   }
@@ -70,7 +73,7 @@ export async function generateExperience(input: PlanPreferences): Promise<Genera
         budget: input.budget,
         mode: input.mode,
         cuisine: input.cuisine,
-        titleId: null,
+        titleId: input.titleId,
       },
     });
     if (result.ok) return { ok: true, data: result.data };
