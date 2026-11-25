@@ -140,7 +140,7 @@ async function Ideas() {
   const [all, picks, plannable] = await Promise.all([
     listExperiences({ pageSize: 100 }),
     recommend({ occasion, country: location.country, timeZone: time.browserZone, limit: 8 }),
-    getPlannableIdeas(),
+    getPlannableIdeas(location.country),
   ]);
   const plannableIds = new Set(plannable.map((p) => p.ideaId));
   const combination = all.items.find((e) => e.slug === ideaForHour(time.hour));

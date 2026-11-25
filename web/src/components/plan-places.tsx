@@ -270,10 +270,13 @@ export function StepPlace({
   area,
   country = null,
   viewerCountry = null,
+  check = null,
 }: {
   planId: string;
   step: StepView;
   place: StopPlace | null;
+  /** What changed at the place since planning (closed, or not open at the step's time), from live provider facts. */
+  check?: { kind: string; message: string } | null;
   others: StepView[];
   area: string | null;
   /** For the price symbol ($ / ₹). */
@@ -295,6 +298,19 @@ export function StepPlace({
 
   return (
     <div className="space-y-2">
+      {check && (
+        <div role="note" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn">
+          <span>
+            <span aria-hidden>⚠️ </span>
+            {check.message}
+          </span>
+          {!open && (
+            <button type="button" onClick={() => setOpen(true)} className="font-semibold underline underline-offset-2">
+              Find another place
+            </button>
+          )}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         {step.placeName ? (
           <>

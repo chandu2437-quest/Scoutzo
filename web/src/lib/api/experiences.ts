@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife } from "next/cache";
 import { apiGet, type Schemas } from "./client";
+import { getLiveData, type LiveDataSupport } from "./discovery";
 
 export type Occasion = Schemas["Occasion"];
 export type ExperienceSummary = Schemas["ExperienceSummary"];
@@ -68,7 +69,26 @@ export type PlannableIdea = { template: ExperienceTemplate; ideaId: string; titl
  * Templates joined to the idea pages that plan them (by the idea's slug), for "Plan it now" links. At-home templates are
  * left out until streaming is connected (they can only be ideas).
  */
-export async function getPlannableIdeas(): Promise<PlannableIdea[]> {
+export async function getPlannableIdeas(country: string): Promise<PlannableIdea[]> {
+  const [all, coverage] = await Promise.all([allPlannableIdeas(), getLiveData(country)]);
+  const covered = new Set((coverage?.capabilities ?? []).filter((c) => c.supported).map((c) => c.capability));
+  // A required screening or event step without a provider in the country can only give an idea, never a plan: not offered
+  // as one tap (the idea page still explains it). Unknown coverage (API unreachable) leaves the list as it is.
+  const plannable = (p: PlannableIdea) =>
+    p.template.steps.every((s) => {
+      const need = s.required && s.capability ? needs[s.capability] : undefined;
+      return !need || covered.has(need);
+    });
+  return coverage ? all.filter(plannable) : all;
+}
+
+/** The live-data capability a template step's capability depends on; places, routes and weather always have a source or a labelled fallback. */
+const needs: Partial<Record<NonNullable<ExperienceTemplate["steps"][number]["capability"]>, LiveDataSupport["capability"]>> = {
+  screenings: "showtimes",
+  events: "eventSearch",
+};
+
+async function allPlannableIdeas(): Promise<PlannableIdea[]> {
   "use cache";
   cacheLife("hours");
   const [templates, ideas] = await Promise.all([getTemplates(), apiGet<PagedExperiences>("/api/experiences", { pageSize: 100 })]);
@@ -80,9 +100,9 @@ export async function getPlannableIdeas(): Promise<PlannableIdea[]> {
 }
 
 /** The ideas to plan for an occasion, its best fits first. */
-export async function getPlannableFor(occasion: string): Promise<PlannableIdea[]> {
+export async function getPlannableFor(occasion: string, country: string): Promise<PlannableIdea[]> {
   const priority = (p: PlannableIdea) => p.template.occasions.find((o) => o.occasion === occasion)?.priority;
-  return (await getPlannableIdeas())
+  return (await getPlannableIdeas(country))
     .filter((p) => priority(p) !== undefined)
     .sort((a, b) => priority(a)! - priority(b)!);
 }

@@ -34,6 +34,15 @@ public enum AvailabilityStatus
     Closed,
 }
 
+/// <summary>Whether the provider lists a place as trading, or closed for now or for good. Unknown is never shown as either.</summary>
+public enum PlaceBusinessStatus
+{
+    Unknown,
+    Operational,
+    ClosedTemporarily,
+    ClosedPermanently,
+}
+
 /// <summary>A review shown with its author's credit, as the provider's terms require.</summary>
 public sealed record PlaceReview(
     double? Rating,
@@ -71,7 +80,8 @@ public sealed record PlaceCandidate(
     string? WebsiteUrl,
     DateTimeOffset RetrievedAtUtc,
     PlacePhoto? Photo = null,
-    IReadOnlyList<OpeningPeriod>? Periods = null);
+    IReadOnlyList<OpeningPeriod>? Periods = null,
+    PlaceBusinessStatus BusinessStatus = PlaceBusinessStatus.Unknown);
 
 /// <summary>
 /// One opening span in the place's local time, as the provider reports its regular hours. Days: 0 = Sunday … 6 = Saturday.

@@ -35,7 +35,7 @@ internal sealed class MovieGluOptions
     public Dictionary<string, MovieGluTerritory> Territories { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public MovieGluTerritory? CredentialsFor(string country) =>
-        string.IsNullOrWhiteSpace(Client) ? null
+        !MovieGluTerritory.IsSet(Client) ? null
         : Territories.TryGetValue(Sandbox ? SandboxTerritory : country, out var t) && t.IsComplete ? t
         : null;
 }
@@ -46,7 +46,10 @@ internal sealed class MovieGluTerritory
 
     public string? Authorization { get; set; }
 
-    public bool IsComplete => !string.IsNullOrWhiteSpace(ApiKey) && !string.IsNullOrWhiteSpace(Authorization);
+    public bool IsComplete => IsSet(ApiKey) && IsSet(Authorization);
+
+    /// <summary>A real value: not empty and not the provisioning placeholder "not-configured".</summary>
+    internal static bool IsSet(string? value) => !string.IsNullOrWhiteSpace(value) && value.Trim() != "not-configured";
 }
 
 /// <summary>

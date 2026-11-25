@@ -486,8 +486,10 @@ function Results({
       <div role="status" className="space-y-2 rounded-xl border border-border bg-bg p-4 text-sm">
         <p className="font-semibold">No itinerary fits right now.</p>
         <p className="text-muted">{result.note ?? "Try another day or a later start, or walk/drive instead."}</p>
-        <MissingList missing={result.missing} />
-        {onTomorrow && (
+        {/* The note already gives the reason; the list adds only when there is none. */}
+        {!result.note && <MissingList missing={result.missing} />}
+        {/* Another day can't bring showtimes or events that aren't connected here. */}
+        {onTomorrow && !result.missing.some((m) => m === "screenings" || m === "events") && (
           <button type="button" onClick={onTomorrow} className="h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg hover:opacity-90">
             Try tomorrow
           </button>

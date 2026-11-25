@@ -222,7 +222,7 @@ async function Discover({
   ]);
   const occasion = occasions.find((o) => o.code === code);
   if (!occasion) notFound();
-  const plannable = await getPlannableFor(occasion.code);
+  const plannable = await getPlannableFor(occasion.code, location.country);
 
   const config = configs[occasion.code] ?? defaultConfig;
   const offers = (f: Filter) => config.filters.includes(f);

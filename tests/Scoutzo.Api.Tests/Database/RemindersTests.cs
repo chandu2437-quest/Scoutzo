@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Plans.BusinessObjects;
 using Scoutzo.Modules.Plans.ExternalServices.WakeupNote;
 using Scoutzo.Modules.Plans.Managers;
@@ -98,6 +99,51 @@ public class RemindersTests(SqlServerFixture db)
         await RunAt(Start.AddHours(-32)); // when Brunch's day-before reminder would be due
         Assert.DoesNotContain(Sent(email), m => m.Subject.Contains("Brunch", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task A_reminder_says_when_a_stop_has_closed_or_wont_be_open_at_its_time()
+    {
+        var (owner, email) = await OwnerAsync(confirm: true);
+        var created = await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Evening out", timeZone = "Asia/Kolkata", startDate = $"{Day:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Dinner", startsAt = $"{Day:yyyy-MM-dd}T19:00:00", endsAt = $"{Day:yyyy-MM-dd}T20:30:00", placeId = "ChIJearly", placeName = "Early Kitchen" },
+                new { itemType = "custom", title = "Dessert", startsAt = $"{Day:yyyy-MM-dd}T21:00:00", placeId = "ChIJgone", placeName = "Gone Scoops" },
+                new { itemType = "custom", title = "Walk", startsAt = $"{Day:yyyy-MM-dd}T21:30:00", placeId = "ChIJpark", placeName = "Lake Park" },
+            },
+        });
+        var id = (await created.Json()).GetProperty("plan").GetProperty("id").GetGuid();
+        await ScheduleAsync(owner, id);
+        await owner.PutAsJsonAsync($"/api/plans/{id}/reminders", new { leadMinutes = new[] { 1440 } });
+
+        var places = new HomePlacesTests.FakePlaces();
+        // Saturday (6) 11:00–18:00 only; closed for good; open around the clock.
+        places.Known["ChIJearly"] = Place("ChIJearly", "Early Kitchen", [new OpeningPeriod(6, "11:00", 6, "18:00")]);
+        places.Known["ChIJgone"] = Place("ChIJgone", "Gone Scoops", null) with { BusinessStatus = PlaceBusinessStatus.ClosedPermanently };
+        places.Known["ChIJpark"] = Place("ChIJpark", "Lake Park", [new OpeningPeriod(0, "00:00", null, null)]);
+
+        await using (var scope = db.Factory.Services.CreateAsyncScope())
+        {
+            var reminders = ActivatorUtilities.CreateInstance<RemindersManager>(scope.ServiceProvider, new FixedTime(Start.AddHours(-24)), places);
+            await reminders.SendDueAsync(CancellationToken.None);
+        }
+
+        var sent = Assert.Single(Sent(email));
+        Assert.Equal("Tomorrow: Evening out at 7 pm (check a stop)", sent.Subject);
+        var heads = sent.Paragraphs.Where(p => p.StartsWith("Heads up:", StringComparison.Ordinal)).ToList();
+        Assert.Equal(2, heads.Count);
+        Assert.Contains("Early Kitchen isn't open for 7 pm–8:30 pm on Saturday by its regular hours (11:00 AM – 6:00 PM).", heads[0]);
+        Assert.Contains("Gone Scoops as permanently closed", heads[1]);
+        Assert.DoesNotContain(heads, h => h.Contains("Lake Park", StringComparison.Ordinal));
+    }
+
+    private static PlaceCandidate Place(string id, string name, IReadOnlyList<OpeningPeriod>? periods) =>
+        new("google", id, name, "Restaurant", null, 17.4, 78.4, 4.5, 100, null, AvailabilityStatus.Unknown,
+            ["Monday: 11:00 AM – 6:00 PM", "Tuesday: 11:00 AM – 6:00 PM", "Wednesday: 11:00 AM – 6:00 PM", "Thursday: 11:00 AM – 6:00 PM",
+             "Friday: 11:00 AM – 6:00 PM", "Saturday: 11:00 AM – 6:00 PM", "Sunday: Closed"],
+            null, [], [], "https://maps.example/" + id, null, DateTimeOffset.UtcNow, Periods: periods);
 
     [Fact]
     public async Task Failed_reminders_retry_with_backoff_then_stop()

@@ -83,7 +83,7 @@ async function TitleContent({
   const attributes = (item.attributes ?? {}) as Record<string, unknown>;
   // Dinner + movie with this film: straight into planning (real showtimes where available, else an idea).
   const dinnerAndMovie =
-    item.kind === "movie" ? (await getPlannableIdeas()).find((p) => p.template.slug === "dinner-and-a-movie") : undefined;
+    item.kind === "movie" ? (await getPlannableIdeas(viewerCountry)).find((p) => p.template.slug === "dinner-and-a-movie") : undefined;
   const cast = Array.isArray(attributes.cast)
     ? (attributes.cast as CastMember[])
     : [];

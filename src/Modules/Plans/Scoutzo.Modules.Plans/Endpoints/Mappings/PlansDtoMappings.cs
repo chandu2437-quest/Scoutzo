@@ -146,7 +146,8 @@ internal static class PlansDtoMappings
         x.CostBasis,
         x.Quantity,
         x.DurationMinutes,
-        x.GroupCost);
+        x.GroupCost,
+        x.Check is { } c ? new PlanStepCheckDto(c.Kind, c.Message) : null);
 
     public static PlanItemView ToModel(this PlanItemViewDto x) => new(
         x.Id,
@@ -171,7 +172,8 @@ internal static class PlansDtoMappings
         x.CostBasis,
         x.Quantity,
         x.DurationMinutes,
-        x.GroupCost);
+        x.GroupCost,
+        x.Check is { } c ? new PlanStepCheck(c.Kind, c.Message) : null);
 
     public static SavePlanRequest ToModel(this SavePlanRequestDto x) => new(
         x.Title, x.StartDate, x.EndDate, x.StartTime, x.EndTime, x.Area, x.PartySize, x.BudgetAmount, x.Notes, x.Status,

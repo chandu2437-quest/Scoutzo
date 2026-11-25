@@ -85,6 +85,7 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
     placeUrl: i.placeUrl ?? null,
   }));
   const timed = items.filter((i) => i.startsAt);
+  const needsLook = items.filter((i) => i.check).length;
   const untimed = items.filter((i) => !i.startsAt);
 
   return (
@@ -234,6 +235,12 @@ async function PlanEvent({ params }: Pick<PageProps<"/plans/[id]">, "params">) {
                 Times in {plan.timeZone.replace(/_/g, " ")}
               </span>
             </div>
+            {needsLook > 0 && (
+              <p role="status" className="rounded-lg border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn">
+                ⚠️ {needsLook === 1 ? "1 stop needs" : `${needsLook} stops need`} a look:
+                Google Maps shows a change since you planned (regular hours; holidays aren&apos;t known).
+              </p>
+            )}
 
             {items.length === 0 ? (
               <p className="rounded-xl border border-border bg-surface p-5 text-sm text-muted">
@@ -456,6 +463,7 @@ function StepRow({
               planId={planId}
               step={step}
               place={item.place ?? null}
+              check={item.check ?? null}
               others={steps.filter((s) => s.id !== item.id)}
               area={area}
               country={currency === "USD" ? "US" : "IN"}

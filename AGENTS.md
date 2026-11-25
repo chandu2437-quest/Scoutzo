@@ -406,6 +406,10 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     - **Step 5:** one-tap plan links (`planLink`: `?plan=1&date=&start=&title=&people=`, auto-plans on the idea page,
       choices kept in the URL): occasion pages' "Plan it now" row (`PlanItNow`; weekend → Saturday, after 10 pm →
       tomorrow), Home idea cards, a movie's "Dinner + movie" (film pre-picked; Movie picker from now-showing), "Try tomorrow".
+    - **Step 6:** one-tap rows offer only templates the country can plan (movie/event steps need a showtimes/events
+      provider); saved plans are re-checked against Google's live facts (`PlaceCheck`: closed for good/for now, or not open
+      for the step's time by regular hours) on the owner's plan page (`check` per step, no extra calls) and in reminder emails
+      ("Heads up", no extra database wake-ups; the Worker needs `GooglePlaces__ApiKey`). Showtimes aren't re-checked yet.
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

@@ -1,3 +1,4 @@
+using Scoutzo.Modules.Ingestion.Contracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Scoutzo.Modules.Notifications.Contracts;
@@ -49,6 +50,7 @@ internal sealed class RemindersManager(
     IPlansRepository plans,
     IUserContacts contacts,
     IEmailSender email,
+    IPlacesProvider places,
     IReminderWakeupNote note,
     ReminderNudge nudge,
     IOptions<ReminderOptions> options,
@@ -230,7 +232,8 @@ internal sealed class RemindersManager(
             return;
         }
 
-        var status = await email.SendAsync(Message(plan, start, now, contact, new Uri(baseUrl, $"/plans/{plan.Id}")), ct);
+        var checks = await ChecksAsync(plan, now, ct);
+        var status = await email.SendAsync(Message(plan, start, now, contact, new Uri(baseUrl, $"/plans/{plan.Id}"), checks), ct);
         if (status != EmailSendStatus.Failed)
         {
             // NotConfigured (local development) counts as done: the sender logged it, and retrying wouldn't change anything.
@@ -255,7 +258,46 @@ internal sealed class RemindersManager(
         summary.Failed++;
     }
 
-    private static EmailMessage Message(PlanRecord plan, PlanStart start, DateTimeOffset now, UserContact contact, Uri link)
+    /// <summary>
+    /// "Changed since you planned", for the email: each place step checked against the provider's live facts (one lookup per
+    /// place, at most <see cref="MaxPlaceChecks"/>; nothing stored). A provider failure leaves the reminder as it was.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> ChecksAsync(PlanRecord plan, DateTimeOffset now, CancellationToken ct)
+    {
+        var found = new List<string>();
+        var facts = new Dictionary<string, PlanPlaceFacts?>();
+        foreach (var item in plan.OrderedItems.Where(i => i.PlaceId is not null).Take(MaxPlaceChecks))
+        {
+            if (!facts.TryGetValue(item.PlaceId!, out var f))
+            {
+                try
+                {
+                    f = await places.GetPlaceAsync(item.PlaceId!, ct) is { } p
+                        ? new PlanPlaceFacts(p.Category, p.Rating, p.RatingCount, p.PriceLevel, p.Latitude, p.Longitude, p.Address, null, null,
+                            Periods: p.Periods, WeekdayHours: p.WeekdayHours, BusinessStatus: p.BusinessStatus)
+                        : null;
+                }
+                catch (Exception e) when (!ct.IsCancellationRequested)
+                {
+                    logger.LogWarning(e, "Plan reminder: place check failed for plan {PlanId}", plan.Id);
+                    f = null;
+                }
+
+                facts[item.PlaceId!] = f;
+            }
+
+            if (PlaceCheck.Check(item, f, now) is { } check)
+            {
+                found.Add(check.Message);
+            }
+        }
+
+        return found;
+    }
+
+    private const int MaxPlaceChecks = 8;
+
+    private static EmailMessage Message(PlanRecord plan, PlanStart start, DateTimeOffset now, UserContact contact, Uri link, IReadOnlyList<string> checks)
     {
         // Worded from the plan's own date, not the reminder's lead (a late day-before reminder can go out on the day).
         var zone = PlanTime.FindZone(plan.TimeZoneId) ?? TimeZoneInfo.Utc;
@@ -263,13 +305,15 @@ internal sealed class RemindersManager(
         var day = DateOnly.FromDateTime(start.Local);
         var when = day == today ? "Today" : day == today.AddDays(1) ? "Tomorrow" : "Coming up";
         var startText = start.HasTime ? $" at {Clock(start.Local)}" : "";
-        var subject = $"{when}: {plan.Title}{startText}";
+        var subject = $"{when}: {plan.Title}{startText}{(checks.Count > 0 ? " (check a stop)" : "")}";
         var steps = plan.OrderedItems.Take(8).Select(i =>
             $"{(i.StartsAtLocal is { } at ? $"{Clock(at)} · " : "")}{i.Title}{(i.PlaceName is { } place && !string.Equals(place, i.Title, StringComparison.OrdinalIgnoreCase) ? $" at {place}" : "")}");
         var paragraphs = new List<string>
         {
             $"Hi {contact.Name ?? "there"}, a reminder for your plan on {start.Local:dddd d MMMM}{startText}.",
         };
+        // Heads-ups first, so they're seen before the steps (and the subject says so).
+        paragraphs.AddRange(checks.Select(c => $"Heads up: {c} Open your plan to change it."));
         paragraphs.AddRange(steps);
         if (plan.Items.Count > 8)
         {

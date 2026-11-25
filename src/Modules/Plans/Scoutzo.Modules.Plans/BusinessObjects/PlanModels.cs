@@ -1,3 +1,4 @@
+using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Plans.Contracts;
 
 namespace Scoutzo.Modules.Plans.BusinessObjects;
@@ -120,7 +121,21 @@ public sealed record PlanPlaceFacts(
     string? Address,
     bool? OpenNow,
     string? PhotoName,
-    string? WebsiteUrl = null);
+    string? WebsiteUrl = null,
+    IReadOnlyList<OpeningPeriod>? Periods = null,
+    IReadOnlyList<string>? WeekdayHours = null,
+    PlaceBusinessStatus BusinessStatus = PlaceBusinessStatus.Unknown);
+
+/// <summary>
+/// Something about a saved step that changed since it was planned, from the provider's live facts (owner's view and reminder
+/// emails only). Kind is one of the constants; Message is ready to show.
+/// </summary>
+public sealed record PlanStepCheck(string Kind, string Message)
+{
+    public const string ClosedPermanently = "closedPermanently";
+    public const string ClosedTemporarily = "closedTemporarily";
+    public const string ClosedAtTime = "closedAtTime";
+}
 
 /// <summary>A step's place in a plan view: our label, and live facts when the provider has them.</summary>
 /// <param name="DirectionsUrl">Turn-by-turn directions to the place (from wherever the viewer is).</param>
@@ -256,7 +271,8 @@ public sealed record PlanItemView(
     string CostBasis = "group",
     int? Quantity = null,
     int? DurationMinutes = null,
-    decimal? GroupCost = null);
+    decimal? GroupCost = null,
+    PlanStepCheck? Check = null);
 
 /// <param name="Sharing">Set while the plan has a working share link.</param>
 public sealed record PlanDetails(

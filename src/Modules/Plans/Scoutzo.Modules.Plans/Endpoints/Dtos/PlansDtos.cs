@@ -117,7 +117,11 @@ public sealed record PlanItemViewDto(
     string CostBasis = "group",
     int? Quantity = null,
     int? DurationMinutes = null,
-    decimal? GroupCost = null);
+    decimal? GroupCost = null,
+    PlanStepCheckDto? Check = null);
+
+/// <summary>What changed at a step's place since it was planned (closedPermanently | closedTemporarily | closedAtTime), from live provider facts.</summary>
+public sealed record PlanStepCheckDto(string Kind, string Message);
 
 public sealed record PlanSummaryDto(
     Guid Id,
