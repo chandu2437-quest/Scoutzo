@@ -8,6 +8,7 @@
     <ProjectReference Include="..\..\Ingestion\Scoutzo.Modules.Ingestion.Contracts\Scoutzo.Modules.Ingestion.Contracts.csproj" />
     <!-- Showtimes: a title's IMDb id, to match the provider's film. -->
     <ProjectReference Include="..\..\Catalog\Scoutzo.Modules.Catalog.Contracts\Scoutzo.Modules.Catalog.Contracts.csproj" />
+    <ProjectReference Include="..\..\Availability\Scoutzo.Modules.Availability.Contracts\Scoutzo.Modules.Availability.Contracts.csproj" />
     <!-- A signed-in viewer's saved interests become the default interests. -->
     <ProjectReference Include="..\..\Users\Scoutzo.Modules.Users.Contracts\Scoutzo.Modules.Users.Contracts.csproj" />
   </ItemGroup>

@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import {
@@ -12,6 +14,7 @@ import {
   type StepAlternative,
 } from "@/app/actions/experiences";
 import { getBookingLink } from "@/app/actions/showtimes";
+import { Poster, isTmdbPath, tmdbSrc } from "@/components/poster";
 import {
   applyAlternative,
   candidateToDraft,
@@ -72,8 +75,11 @@ export function ExperiencePlanner({
   favouriteCuisines,
   signedIn,
   films = [],
+  genres = [],
   initial = {},
 }: {
+  /** At-home movie night: genres to choose from (catalog genre codes). */
+  genres?: Choice[];
   /** Dinner & a movie: films showing nearby (the provider's now-showing list), plus one asked for by a link. */
   films?: { id: string; title: string }[];
   /** Choices from a link (`?plan=1&date=…&start=…&title=…&people=…`); `autoStart` plans at once. */
@@ -98,6 +104,7 @@ export function ExperiencePlanner({
     mode: "car",
     cuisine: null,
     titleId: initial.titleId ?? null,
+    genre: null,
   });
   const [budgetText, setBudgetText] = useState("");
   const [result, setResult] = useState<GenerateResponse | null>(null);
@@ -304,10 +311,26 @@ export function ExperiencePlanner({
               onChange={(e) => setPrefs({ ...prefs, titleId: e.target.value || null })}
               className="h-11 w-full rounded-lg border border-border bg-bg px-2 text-sm"
             >
-              <option value="">Most popular nearby</option>
+              <option value="">{template.atHome ? "Popular films streaming" : "Most popular nearby"}</option>
               {films.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        {template.atHome && genres.length > 0 && !prefs.titleId && (
+          <Field label="Genre">
+            <select
+              value={prefs.genre ?? ""}
+              onChange={(e) => setPrefs({ ...prefs, genre: e.target.value || null })}
+              className="h-11 w-full rounded-lg border border-border bg-bg px-2 text-sm"
+            >
+              <option value="">Any</option>
+              {genres.map((g) => (
+                <option key={g.code} value={g.code}>
+                  {g.name}
                 </option>
               ))}
             </select>
@@ -366,7 +389,11 @@ export function ExperiencePlanner({
               Cancel
             </button>
           )}
-          <p className="text-xs text-muted">Real places, open hours and travel times. Nothing is booked or saved until you choose.</p>
+          <p className="text-xs text-muted">
+            {template.atHome
+              ? "Films streaming in your country, from JustWatch. Nothing is played, bought or saved until you choose."
+              : "Real places, open hours and travel times. Nothing is booked or saved until you choose."}
+          </p>
         </div>
       </form>
 
@@ -683,6 +710,7 @@ function StepCard({
   }
   const p = step.place;
   const s = step.screening;
+  const film = step.streaming ?? null;
   const evidence = step.evidence[0];
   const book = () => {
     if (!s || context.latitude == null || context.longitude == null) return;
@@ -709,6 +737,8 @@ function StepCard({
       </div>
       <div className="min-w-0 flex-1 space-y-1">
         <p className="text-xs font-medium tracking-wide text-muted uppercase">{step.label}</p>
+        {step.kind === "atHome" && !step.note && <p className="text-sm text-muted">At home</p>}
+        {film && <StreamingFilm film={film} />}
         {s ? (
           <p className="font-semibold">
             {s.title} <span className="font-normal text-muted">· {s.format}</span>
@@ -755,6 +785,16 @@ function StepCard({
               {changing ? "Close" : "Change"}
             </button>
           )}
+          {film && evidence?.sourceUrl && (
+            <a
+              href={evidence.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 items-center rounded-lg border border-accent px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-fg"
+            >
+              Where to watch ↗
+            </a>
+          )}
           {evidence && (
             <span className="text-[11px] text-muted">
               From {evidence.provider}, checked {ago(evidence.observedAtUtc, now)}
@@ -762,6 +802,54 @@ function StepCard({
           )}
         </div>
         {booking && <p className="text-xs text-muted">{booking}</p>}
+      </div>
+    </div>
+  );
+}
+
+const accessVerb: Record<string, string> = { subscription: "Stream", free: "Free", ads: "Free with ads", rent: "Rent", buy: "Buy" };
+
+/** The film for a night in: poster, facts, and the services it's on in the country (logos from the feed; no prices). */
+function StreamingFilm({ film }: { film: NonNullable<CandidateStep["streaming"]> }) {
+  const groups = Object.entries(
+    film.offers.reduce<Record<string, typeof film.offers>>((all, o) => ({ ...all, [o.access]: [...(all[o.access] ?? []), o] }), {}),
+  );
+  return (
+    <div className="flex gap-3">
+      <Link href={`/title/${film.titleId}`} className="w-12 shrink-0" aria-label={`${film.title}: details`}>
+        <Poster id={film.titleId} title={film.title} path={film.posterPath} sizes="48px" />
+      </Link>
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold">
+          <Link href={`/title/${film.titleId}`} className="hover:text-accent">
+            {film.title}
+          </Link>
+        </p>
+        <p className="text-xs text-muted">
+          {[
+            film.year,
+            film.runtimeMinutes ? `${Math.floor(film.runtimeMinutes / 60)} h ${film.runtimeMinutes % 60} min` : null,
+            film.rating > 0 ? `★ ${film.rating.toFixed(1)} TMDB` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        {groups.map(([access, offers]) => (
+          <p key={access} className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="font-medium">{accessVerb[access] ?? access}:</span>
+            {offers.slice(0, 5).map((o) => (
+              <span key={o.provider} className="inline-flex items-center gap-1 rounded-md bg-surface-2 py-0.5 pr-1.5 pl-0.5">
+                {isTmdbPath(o.logoPath) ? (
+                  <span className="relative size-5 overflow-hidden rounded">
+                    <Image src={tmdbSrc("logo", o.logoPath)} alt="" fill sizes="20px" className="object-cover" />
+                  </span>
+                ) : null}
+                {o.provider}
+              </span>
+            ))}
+            {offers.length > 5 && <span className="text-muted">+{offers.length - 5} more</span>}
+          </p>
+        ))}
       </div>
     </div>
   );

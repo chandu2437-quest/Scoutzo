@@ -218,7 +218,7 @@ internal sealed class SampleCatalogRepository : ICatalogRepository
     {
         public CatalogItemSummary Summary { get; } = new(
             Details.Id, Details.Kind, Details.Title, Details.OriginalTitle, Details.OriginalLanguage,
-            Details.ReleaseYear, Details.PosterPath, Details.VoteAverage, Details.Genres);
+            Details.ReleaseYear, Details.PosterPath, Details.VoteAverage, Details.Genres, Details.RuntimeMinutes);
     }
 
     public Task<IReadOnlyList<CatalogItemSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>

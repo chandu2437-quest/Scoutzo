@@ -214,5 +214,27 @@ composition needs Discovery's providers.
   shared view without checks) and the reminder email; locally with real Google data (AMF Lewisville Lanes: Saturday
   10:30 pm passes, open till midnight; Sunday 10:30 pm is flagged, closes 11 pm), plan page at 1440 and 390 px.
 
+## Step 7: at-home movie night
+
+- **Data:** Catalog's `ICatalogQueries.GetPopularAsync(PopularTitlesQuery)` (popular movies by language, genre, minimum
+  rating; summaries now carry `RuntimeMinutes`) and Availability's new `IWatchOptions.GetWatchOptionsAsync(ids, country)`
+  (the TMDB/JustWatch feed through the existing daily re-check; at most 20 titles a call).
+- **Composer** (`ExperienceComposer.AtHome.cs`): the film is the one asked for (`titleId`) or popular films in the viewer's
+  language first, then English (`language`, sent by the web from the location cookie; optional `genre`; TMDB rating ≥ 6.5;
+  up to 8 per language, 12 in all). Only films the feed lists in the country; included (subscription, free, with ads)
+  before rent/buy; shorter than the film step's minimum (80 min) left out (specials); a service's "… Channel" copy dropped
+  when the service itself is listed. Up to 3 candidates (one film each): Snacks (20 min, at home) then the film for its
+  runtime (template default, labelled, when unknown). No travel, no weather, no prices (the feed has none; rent-only films
+  are Partial with a warning). Evidence: "JustWatch via TMDB" with the check time and the feed's page. A film that isn't
+  streaming in the country says so; nothing found → idea only with `missing: ["streaming"]`.
+- **Web:** at-home templates join the one-tap rows (Stay in, Movie night, …); the planner offers Genre (catalog genres) and,
+  from a link, the film ("Popular films streaming" to switch back); the film step shows poster, year, runtime, TMDB rating,
+  the services grouped Stream / Free / Free with ads / Rent / Buy with logos, and "Where to watch ↗". Saving hands the film
+  to the builder as a movie step (catalog title, poster) after a Snacks step. A movie page's third card is "Watch it at
+  home" (planned with that film).
+- **Checked:** test (included before rent-only, runtime timing, language reason, a film not streaming here, an empty
+  genre, a bad language); locally with real data in Lewisville (Project Hail Mary on Prime Video and others, a comedy
+  pick on Netflix, builder hand-off, 390 px).
+
 ## Next steps
 6. Later: weather (NWS), live-event specials, optional AI naming and ranking.

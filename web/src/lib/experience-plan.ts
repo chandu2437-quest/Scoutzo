@@ -110,6 +110,14 @@ function stepItem(step: CandidateStep, leg: PlanLeg | undefined, unit: string, p
     };
   }
 
+  if (step.kind === "streaming" && step.streaming) {
+    const f = step.streaming;
+    const included = f.offers.filter((o) => o.access === "subscription" || o.access === "free" || o.access === "ads").map((o) => o.provider);
+    const where = included.length > 0 ? `Streaming on ${[...new Set(included)].slice(0, 3).join(", ")}` : `To rent or buy on ${[...new Set(f.offers.map((o) => o.provider))].slice(0, 3).join(", ")}`;
+    notes.unshift(`${where} (${step.evidence[0]?.provider ?? "the availability feed"}).`);
+    return { ...base, kind: "movie", refId: f.titleId, title: f.title, image: f.posterPath ? { type: "poster", value: f.posterPath } : null, notes: notes.join(" ") };
+  }
+
   if (step.place && isGooglePlaceId(step.place.externalId)) {
     // The template's step decides ("Activity" at a bowling alley that Google files as a restaurant stays an activity).
     const food = foodWords.test(`${step.key} ${step.label}`);

@@ -119,6 +119,61 @@ public class ComposerTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApi
     }
 
     [Fact]
+    public async Task A_night_in_picks_films_streaming_in_the_country_included_ones_first()
+    {
+        var feed = new FakeWatchProviderFeed();
+        feed.Listings["movie:579974"] = FakeWatchProviderFeed.Listing(("US", "8", "Netflix", WatchOfferKind.Subscription), ("IN", "8", "Netflix", WatchOfferKind.Subscription));
+        feed.Listings["movie:603"] = FakeWatchProviderFeed.Listing(("US", "2", "Apple TV", WatchOfferKind.Rent));
+        var app = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IWatchProviderFeed>(feed);
+            s.AddSingleton<TimeProvider>(new MovableTime(Now));
+        }));
+        var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Scoutzo-Csrf", "1");
+
+        var body = await Generate(client, new
+        {
+            templateSlug = "at-home-movie-night", country = "US", timeZone = "America/Chicago", date = "2026-11-24", start = "19:00", language = "te",
+        });
+        Assert.Equal("ready", body.GetProperty("status").GetString());
+        Assert.Empty(body.GetProperty("missing").EnumerateArray());
+        var candidates = body.GetProperty("candidates").EnumerateArray().ToList();
+        Assert.Equal(2, candidates.Count); // HIT has no TMDB id, so the feed can't place it
+        var best = candidates[0];
+        Assert.Equal("Best match", best.GetProperty("label").GetString());
+        var steps = best.GetProperty("steps").EnumerateArray().ToList();
+        Assert.Equal(["snacks", "movie"], steps.Select(st => st.GetProperty("key").GetString()));
+        Assert.Equal("2026-11-24T19:00", steps[0].GetProperty("start").GetString());
+        Assert.Equal("2026-11-24T19:20", steps[1].GetProperty("start").GetString());
+        Assert.Equal("2026-11-24T22:27", steps[1].GetProperty("end").GetString()); // RRR runs 187 minutes
+        var film = steps[1].GetProperty("streaming");
+        Assert.Equal("RRR", film.GetProperty("title").GetString());
+        Assert.Equal("Netflix", film.GetProperty("offers")[0].GetProperty("provider").GetString());
+        Assert.Equal("subscription", film.GetProperty("offers")[0].GetProperty("access").GetString());
+        Assert.Contains("Streaming in US on Netflix", best.GetProperty("reasons").EnumerateArray().Select(x => x.GetString()));
+        Assert.Contains("In your language", best.GetProperty("reasons").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(JsonValueKind.Null, best.GetProperty("weather").ValueKind);
+        Assert.Empty(best.GetProperty("legs").EnumerateArray());
+
+        var rentOnly = candidates[1];
+        Assert.Equal("The Matrix", rentOnly.GetProperty("steps")[1].GetProperty("streaming").GetProperty("title").GetString());
+        Assert.Equal("partial", rentOnly.GetProperty("status").GetString());
+        Assert.Contains(rentOnly.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("rent or buy", StringComparison.Ordinal));
+
+        // A film asked for by id that isn't streaming here says so; a genre with nothing streaming suggests another.
+        var matrix = (await client.GetFromJsonAsync<JsonElement>("/api/catalog/items?q=Matrix")).GetProperty("items")[0].GetProperty("id").GetString();
+        var india = await Generate(client, new { templateSlug = "at-home-movie-night", country = "IN", timeZone = "Asia/Kolkata", date = "2026-11-24", titleId = matrix });
+        Assert.Equal("ideaOnly", india.GetProperty("status").GetString());
+        Assert.Equal("The Matrix isn't streaming in IN right now, as far as JustWatch knows.", india.GetProperty("note").GetString());
+        var comedy = await Generate(client, new { templateSlug = "at-home-movie-night", country = "US", date = "2026-11-24", genre = "comedy" });
+        Assert.Empty(comedy.GetProperty("candidates").EnumerateArray());
+        Assert.Equal(["streaming"], comedy.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/discovery/generate",
+            new { templateSlug = "at-home-movie-night", country = "US", language = "Telugu" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Requests_are_checked_and_late_or_far_plans_explained()
     {
         var client = Client(new Places());

@@ -287,6 +287,7 @@ internal static class CatalogProjections
                 i.ReleaseYear,
                 i.PosterPath,
                 i.VoteAverage,
+                i.RuntimeMinutes,
                 Genres = i.Terms
                     .Where(t => t.Term.VocabularyCode == Vocabulary.Genre)
                     .OrderBy(t => t.Term.Id)
@@ -300,7 +301,7 @@ internal static class CatalogProjections
         [
             .. rows.Select(r => new CatalogItemSummary(
                 r.Id, r.KindCode, r.Title, r.OriginalTitle, r.OriginalLanguage, r.ReleaseYear, r.PosterPath, r.VoteAverage,
-                [.. r.Genres.Distinct()])),
+                [.. r.Genres.Distinct()], r.RuntimeMinutes)),
         ];
     }
 }

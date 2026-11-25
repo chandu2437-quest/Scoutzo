@@ -410,6 +410,9 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       provider); saved plans are re-checked against Google's live facts (`PlaceCheck`: closed for good/for now, or not open
       for the step's time by regular hours) on the owner's plan page (`check` per step, no extra calls) and in reminder emails
       ("Heads up", no extra database wake-ups; the Worker needs `GooglePlaces__ApiKey`). Showtimes aren't re-checked yet.
+    - **Step 7:** at-home movie night: films streaming in the viewer's country (Catalog `GetPopularAsync` + Availability
+      `IWatchOptions`, TMDB/JustWatch), language first, optional genre or a film from its page ("Watch it at home");
+      Snacks then the film for its runtime; included before rent/buy; no prices.
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

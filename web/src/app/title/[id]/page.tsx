@@ -82,8 +82,10 @@ async function TitleContent({
   const { country: viewerCountry } = await getViewerLocation();
   const attributes = (item.attributes ?? {}) as Record<string, unknown>;
   // Dinner + movie with this film: straight into planning (real showtimes where available, else an idea).
-  const dinnerAndMovie =
-    item.kind === "movie" ? (await getPlannableIdeas(viewerCountry)).find((p) => p.template.slug === "dinner-and-a-movie") : undefined;
+  const plannable = item.kind === "movie" ? await getPlannableIdeas(viewerCountry) : [];
+  const dinnerAndMovie = plannable.find((p) => p.template.slug === "dinner-and-a-movie");
+  // A night in with this film: the planner checks where it's streaming in the viewer's country (or says it isn't).
+  const nightIn = plannable.find((p) => p.template.slug === "at-home-movie-night");
   const cast = Array.isArray(attributes.cast)
     ? (attributes.cast as CastMember[])
     : [];
@@ -280,9 +282,9 @@ async function TitleContent({
               icon: "date-night",
             },
             {
-              href: "/discover/stay-in?into=movies",
-              title: "Stay in",
-              hint: "Snacks and a cosy night at home",
+              href: nightIn ? planLink(nightIn.ideaId, { title: item.id, from: "stay-in" }) : "/discover/stay-in?into=movies",
+              title: nightIn ? "Watch it at home" : "Stay in",
+              hint: nightIn ? "A night in with this film, where it's streaming" : "Snacks and a cosy night at home",
               icon: "stay-in",
             },
           ].map((l) => (

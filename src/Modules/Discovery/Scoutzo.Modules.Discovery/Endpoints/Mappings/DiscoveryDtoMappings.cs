@@ -380,7 +380,7 @@ internal static class DiscoveryDtoMappings
 
     public static GenerateRequest ToModel(this GenerateRequestDto x) => new(
         x.TemplateSlug, x.Country, x.Region, x.City, x.Latitude, x.Longitude, x.TimeZone, x.Date, x.Start, x.End,
-        x.PartySize, x.Budget, x.Mode, x.Cuisine, x.TitleId);
+        x.PartySize, x.Budget, x.Mode, x.Cuisine, x.TitleId, x.Language, x.Genre);
 
     public static CandidateStatusDto ToDto(this CandidateStatus x) => x switch
     {
@@ -419,7 +419,9 @@ internal static class DiscoveryDtoMappings
             p.PriceLevel, p.MapsUrl, p.HoursToday) : null,
         s.Screening is { } sc ? new StepScreeningDto(sc.FilmId, sc.CinemaId, sc.Format, sc.Start, sc.End, sc.TitleId, sc.Title) : null,
         [.. s.Evidence.Select(e => new StepEvidenceDto(e.Provider, e.Capability, e.ObservedAtUtc, e.SourceUrl))],
-        s.Note);
+        s.Note,
+        s.Streaming is { } st ? new StepStreamingDto(st.TitleId, st.Title, st.Year, st.PosterPath, st.RuntimeMinutes, st.Rating,
+            [.. st.Offers.Select(o => new StreamingOfferDto(o.Provider, o.LogoPath, o.Access, o.Link))]) : null);
 
     public static PlanLegDto ToDto(this PlanLeg l) => new(l.From, l.To, l.Mode, l.DistanceMeters, l.Minutes, l.BufferMinutes, l.Source, l.TrafficAware);
 
