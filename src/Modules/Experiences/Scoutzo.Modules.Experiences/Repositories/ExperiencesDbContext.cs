@@ -15,6 +15,8 @@ internal sealed class ExperiencesDbContext(DbContextOptions<ExperiencesDbContext
 
     public DbSet<ExperienceTag> Tags => Set<ExperienceTag>();
 
+    public DbSet<ExperienceTemplate> Templates => Set<ExperienceTemplate>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -63,6 +65,58 @@ internal sealed class ExperiencesDbContext(DbContextOptions<ExperiencesDbContext
             e.Property(t => t.Code).HasMaxLength(32);
             e.HasIndex(t => new { t.Vocabulary, t.Code });
             e.HasData(ExperienceSeedData.TagRows());
+        });
+
+        // Experience templates (Dynamic Experience spec §14): versioned recipes with steps, occasions and rules.
+        modelBuilder.Entity<ExperienceTemplate>(e =>
+        {
+            e.ToTable("ExperienceTemplates");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Slug).HasMaxLength(80);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Description).HasMaxLength(500);
+            e.Property(x => x.Setting).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.IdeaSlug).HasMaxLength(80);
+            e.HasIndex(x => new { x.Slug, x.Version }).IsUnique();
+            // At most one active version per slug.
+            e.HasIndex(x => x.Slug).IsUnique().HasFilter("[Status] = 'Active'").HasDatabaseName("IX_ExperienceTemplates_Slug_Active");
+            e.HasMany(x => x.Steps).WithOne().HasForeignKey(s => s.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Occasions).WithOne().HasForeignKey(o => o.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Rules).WithOne().HasForeignKey(r => r.TemplateId).OnDelete(DeleteBehavior.Cascade);
+            e.HasData(TemplateSeedData.TemplateRows());
+        });
+
+        modelBuilder.Entity<ExperienceTemplateStep>(e =>
+        {
+            e.ToTable("ExperienceTemplateSteps", t =>
+                t.HasCheckConstraint("CK_ExperienceTemplateSteps_Minutes", "[MinMinutes] > 0 AND [MinMinutes] <= [DefaultMinutes] AND [DefaultMinutes] <= [MaxMinutes]"));
+            e.HasKey(x => new { x.TemplateId, x.StepKey });
+            e.Property(x => x.StepKey).HasMaxLength(32);
+            e.Property(x => x.Label).HasMaxLength(60);
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Capability).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.PlaceSearch).HasMaxLength(80);
+            e.HasData(TemplateSeedData.StepRows());
+        });
+
+        modelBuilder.Entity<ExperienceTemplateOccasion>(e =>
+        {
+            e.ToTable("ExperienceTemplateOccasions");
+            e.HasKey(x => new { x.TemplateId, x.OccasionCode });
+            e.Property(x => x.OccasionCode).HasMaxLength(32);
+            e.HasIndex(x => new { x.OccasionCode, x.Priority });
+            e.HasData(TemplateSeedData.OccasionRows());
+        });
+
+        modelBuilder.Entity<ExperienceTemplateRule>(e =>
+        {
+            e.ToTable("ExperienceTemplateRules", t => t.HasCheckConstraint("CK_ExperienceTemplateRules_Json", "ISJSON([ParametersJson]) = 1"));
+            e.HasKey(x => new { x.TemplateId, x.RuleCode });
+            e.Property(x => x.RuleCode).HasMaxLength(40);
+            e.Property(x => x.ParametersJson).HasMaxLength(500);
+            e.HasData(TemplateSeedData.RuleRows());
         });
     }
 }

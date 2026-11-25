@@ -9,7 +9,12 @@ internal sealed record GoogleText(string? Text, string? LanguageCode);
 
 internal sealed record GoogleLatLng(double Latitude, double Longitude);
 
-internal sealed record GoogleOpeningHours(bool? OpenNow, IReadOnlyList<string>? WeekdayDescriptions);
+internal sealed record GoogleOpeningHours(bool? OpenNow, IReadOnlyList<string>? WeekdayDescriptions, IReadOnlyList<GooglePeriod>? Periods = null);
+
+internal sealed record GooglePeriod(GooglePoint? Open, GooglePoint? Close);
+
+/// <summary>Day 0 = Sunday; hour 0–23; minute 0–59 (place-local).</summary>
+internal sealed record GooglePoint(int Day, int Hour, int Minute);
 
 internal sealed record GoogleAuthor(string? DisplayName, string? Uri);
 

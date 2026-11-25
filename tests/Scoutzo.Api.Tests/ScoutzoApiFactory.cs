@@ -20,6 +20,8 @@ public sealed class ScoutzoApiFactory : WebApplicationFactory<Program>
             ["GooglePlaces:ApiKey"] = "",
             ["MovieGlu:Client"] = "",
             ["FeatureManagement:LiveData.movieglu"] = "false",
+            ["Here:ApiKey"] = "",
+            ["WeatherApi:ApiKey"] = "",
             ["ZeptoMail:ApiKey"] = "",
             ["Admin:ApiKey"] = AdminKey,
         }));

@@ -35,6 +35,16 @@ public sealed class ExperiencesModule : IModule
 
         services.AddScoped<IExperiencesRepository, ExperiencesRepository>();
 
+        // Experience templates: from SQL Server when configured, otherwise the seed definitions; cached 10 minutes.
+        services.AddScoped<EfTemplateSource>();
+        services.AddSingleton<SeedTemplateSource>();
+        services.AddScoped<ITemplateSource>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+            ? sp.GetRequiredService<EfTemplateSource>()
+            : sp.GetRequiredService<SeedTemplateSource>());
+        services.AddScoped<ITemplateRepository, TemplateRepository>();
+        services.AddScoped<TemplatesManager>();
+        services.AddScoped<IExperienceTemplates>(sp => sp.GetRequiredService<TemplatesManager>());
+
         // Managers (the experience queries contract is answered by the manager)
         services.AddScoped<ExperiencesManager>();
         services.AddScoped<IExperienceQueries>(sp => sp.GetRequiredService<ExperiencesManager>());

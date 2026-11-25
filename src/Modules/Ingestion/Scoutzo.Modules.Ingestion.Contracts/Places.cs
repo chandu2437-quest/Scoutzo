@@ -70,7 +70,14 @@ public sealed record PlaceCandidate(
     string SourceUrl,
     string? WebsiteUrl,
     DateTimeOffset RetrievedAtUtc,
-    PlacePhoto? Photo = null);
+    PlacePhoto? Photo = null,
+    IReadOnlyList<OpeningPeriod>? Periods = null);
+
+/// <summary>
+/// One opening span in the place's local time, as the provider reports its regular hours. Days: 0 = Sunday … 6 = Saturday.
+/// A span past midnight closes on the next day; no close means open around the clock.
+/// </summary>
+public sealed record OpeningPeriod(int OpenDay, string OpenTime, int? CloseDay, string? CloseTime);
 
 /// <summary>A group of provider-reported features, e.g. ("Serves", ["Dinner", "Dessert"]). Only features reported as true.</summary>
 public sealed record PlaceFeatureGroup(string Name, IReadOnlyList<string> Items);
@@ -99,6 +106,12 @@ public sealed record PlaceExtras(
     string? NextOpensAt,
     string? NextClosesAt);
 
+/// <summary>
+/// A city as the places provider knows it: its id (Google's place id, which may be kept), name and centre. Used to search
+/// around a city when the viewer hasn't shared a position.
+/// </summary>
+public sealed record PlaceCity(string ExternalId, string Name, double Latitude, double Longitude);
+
 /// <summary>Whether a places provider is configured, and its display name for attribution (e.g. "Google Maps").</summary>
 public sealed record PlacesProviderStatus(bool IsConfigured, string? ProviderName);
 
@@ -123,6 +136,9 @@ public interface IPlacesProvider
     /// result, for places we keep only the id of. Null when unknown.
     /// </summary>
     Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken);
+
+    /// <summary>The city (a locality) for "Lewisville, Texas, US"; null when unknown or not configured. Billed at a lower tier than searches.</summary>
+    Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken);
 
     /// <summary>A short-lived image URL for a photo returned by <see cref="SearchAsync"/>; null when unknown or unavailable.</summary>
     Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken);

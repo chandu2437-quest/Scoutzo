@@ -36,6 +36,20 @@ internal interface IShowtimeSource : ILiveDataSource
     Task<string?> GetBookingUrlAsync(BookingLinkQuery query, CancellationToken cancellationToken);
 }
 
+/// <summary>An adapter that supplies <see cref="LiveDataCapability.Routes"/>.</summary>
+internal interface IRouteSource : ILiveDataSource
+{
+    Task<RouteEstimate?> RouteAsync(RouteQuery query, CancellationToken cancellationToken);
+
+    Task<string?> TimeZoneAtAsync(double latitude, double longitude, CancellationToken cancellationToken);
+}
+
+/// <summary>An adapter that supplies <see cref="LiveDataCapability.Weather"/>.</summary>
+internal interface IWeatherSource : ILiveDataSource
+{
+    Task<WeatherForecast> ForecastAsync(double latitude, double longitude, int days, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// <c>LiveData:Providers:{id}</c>: where each provider may be used (its licence's territories) and its priority. A provider
 /// with no entry, or no countries, is never used. Switching one on also needs <c>FeatureManagement:LiveData.{id}</c>.

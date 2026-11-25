@@ -30,6 +30,7 @@ import {
   type CostBasis,
   type Overlap,
 } from "@/lib/plan-builder";
+import { handoffKey } from "@/lib/experience-plan";
 import { instantiate, startFor, type PlanTemplate } from "@/lib/plan-templates";
 import { isTmdbPath, tmdbSrc } from "../poster";
 import { duration, SummaryFacts } from "./summary-panel";
@@ -83,6 +84,17 @@ function writeStored(key: string, draft: BuilderDraft) {
   }
 }
 
+/** The itinerary an idea page left for this page, removed as it's read so it's used once. */
+function takeHandoff(): BuilderDraft | null {
+  try {
+    const raw = localStorage.getItem(handoffKey);
+    localStorage.removeItem(handoffKey);
+    return raw ? parseDraft(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
 function clearStored(key: string) {
   try {
     localStorage.removeItem(key);
@@ -117,9 +129,12 @@ export function PlanBuilder({
   initial = null,
   autoImport = false,
   seed = null,
+  handoff = false,
 }: {
   /** A copy of a shared plan to start from ("Make this plan mine"). */
   seed?: BuilderDraft | null;
+  /** An itinerary from an idea page, left on this device under `handoffKey` (read once). */
+  handoff?: boolean;
   signedIn: boolean;
   currency: string;
   /** Edit mode: the saved plan as a draft (with its id and version). */
@@ -162,7 +177,8 @@ export function PlanBuilder({
   const imported = useRef(false);
   // A copy of a shared plan arrived while another draft was in progress here: ask before replacing it.
   const [earlier, setEarlier] = useState<BuilderDraft | null>(null);
-  const [copied, setCopied] = useState(false);
+  /** Where a draft that just arrived came from: a shared plan's copy or a generated itinerary. */
+  const [copied, setCopied] = useState<"shared" | "itinerary" | null>(null);
   const dirty = editing && saved !== null && contentOf(draft) !== saved;
 
   // Recover work from this device: a new draft (after a refresh or signing in), or unsaved edits to this same version of
@@ -171,12 +187,14 @@ export function PlanBuilder({
     // Browser storage only exists after hydration, so the draft is loaded here, once.
     /* eslint-disable react-hooks/set-state-in-effect */
     const stored = readStored(key);
-    if (seed) {
-      dispatch({ type: "load", draft: seed });
-      setCopied(true);
+    const handed = handoff && !seed ? takeHandoff() : null;
+    const incoming = seed ?? handed;
+    if (incoming) {
+      dispatch({ type: "load", draft: incoming });
+      setCopied(seed ? "shared" : "itinerary");
       if (stored && (stored.items.length > 0 || stored.name.trim()))
         setEarlier(stored);
-      // Drop ?from= so a refresh continues this copy instead of copying again.
+      // Drop ?from= / ?handoff= so a refresh continues this draft instead of starting it again.
       router.replace("/plans/new");
     } else if (stored && (!editing || stored.etag === initial?.etag))
       dispatch({ type: "load", draft: stored });
@@ -365,7 +383,7 @@ export function PlanBuilder({
           <span>
             You already had a plan in progress on this device
             {earlier.name.trim() ? ` (“${earlier.name.trim()}”)` : ""}. Use the
-            copy instead?
+            {copied === "itinerary" ? " new itinerary" : " copy"} instead?
           </span>
           <span className="flex gap-2">
             <button
@@ -373,14 +391,14 @@ export function PlanBuilder({
               onClick={() => setEarlier(null)}
               className="h-11 rounded-lg bg-accent px-3 font-semibold text-accent-fg"
             >
-              Use the copy
+              {copied === "itinerary" ? "Use the itinerary" : "Use the copy"}
             </button>
             <button
               type="button"
               onClick={() => {
                 dispatch({ type: "load", draft: earlier });
                 setEarlier(null);
-                setCopied(false);
+                setCopied(null);
               }}
               className="h-11 rounded-lg border border-border px-3 font-semibold"
             >
@@ -389,7 +407,25 @@ export function PlanBuilder({
           </span>
         </div>
       )}
-      {copied && !earlier && (
+      {copied === "itinerary" && !earlier && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-sm"
+        >
+          <span>
+            Your itinerary is ready to customise: add costs, notes or more stops, then save it.
+            {signedIn ? "" : " Saving asks you to sign in, and keeps this draft."}
+          </span>
+          <button
+            type="button"
+            onClick={() => setCopied(null)}
+            className="h-11 rounded-lg px-3 text-muted hover:text-fg"
+          >
+            OK
+          </button>
+        </div>
+      )}
+      {copied === "shared" && !earlier && (
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3 text-sm"
@@ -413,7 +449,7 @@ export function PlanBuilder({
             )}
             <button
               type="button"
-              onClick={() => setCopied(false)}
+              onClick={() => setCopied(null)}
               className="h-11 rounded-lg px-3 text-muted hover:text-fg"
             >
               {draft.date ? "Keep it" : "OK"}

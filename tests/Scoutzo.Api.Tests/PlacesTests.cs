@@ -466,6 +466,9 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
 
         public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) => Task.FromResult<PlaceCandidate?>(null);
 
+        public Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken) =>
+            Task.FromResult<PlaceCity?>(city.Equals("Nowhere", StringComparison.OrdinalIgnoreCase) ? null : new PlaceCity("city-" + city.ToLowerInvariant(), city, 33.0462, -96.9942));
+
         public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) =>
             Task.FromResult<string?>(photoName == "places/1/photos/a" ? $"https://photos.example/a?w={maxWidth}" : null);
 

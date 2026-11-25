@@ -5,7 +5,9 @@ using Scoutzo.Modules.Ingestion.Endpoints;
 using Scoutzo.Modules.Ingestion.ExternalServices;
 using Scoutzo.Modules.Ingestion.ExternalServices.GooglePlaces;
 using Scoutzo.Modules.Ingestion.ExternalServices.LiveData;
+using Scoutzo.Modules.Ingestion.ExternalServices.Here;
 using Scoutzo.Modules.Ingestion.ExternalServices.MovieGlu;
+using Scoutzo.Modules.Ingestion.ExternalServices.WeatherApi;
 using Scoutzo.Modules.Ingestion.ExternalServices.Tmdb;
 using Scoutzo.Modules.Ingestion.Managers;
 using Microsoft.AspNetCore.Routing;
@@ -78,6 +80,17 @@ public sealed class IngestionModule : IModule
             })
             .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<MovieGluClient>());
+
+        // HERE routing + time zones (Here:ApiKey) and WeatherAPI.com forecasts (WeatherApi:ApiKey), for the experience
+        // composer. One retry at most (quotas); answers cached in memory only.
+        services.AddScoped<IRoutingProvider, RoutingManager>();
+        services.AddScoped<IWeatherProvider, WeatherManager>();
+        services.AddOptions<HereOptions>().Bind(configuration.GetSection(HereOptions.Section));
+        services.AddHttpClient<HereClient>().AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<HereClient>());
+        services.AddOptions<WeatherApiOptions>().Bind(configuration.GetSection(WeatherApiOptions.Section));
+        services.AddHttpClient<WeatherApiClient>().AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<WeatherApiClient>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

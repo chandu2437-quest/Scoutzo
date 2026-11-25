@@ -17,6 +17,36 @@ internal static class DiscoveryEndpoints
     {
         var group = endpoints.MapGroup("/api/discovery").WithTags("Discovery");
 
+        group.MapPost("/generate", Generate)
+            .WithName("Discovery_Generate")
+            .WithSummary("Composes up to three real plans for an experience template: open venues, real screenings, travel times and weather.")
+            .WithDescription("Fixed-time anchors first (screenings), venues open for their whole slot, travel from the routing provider " +
+                             "(or labelled estimates), template rules and the forecast. status = ideaOnly (with missing capabilities) when " +
+                             "live data is missing; prices are never invented. Nothing is stored. POST: the position is rounded, not kept. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/replace-step", ReplaceStep)
+            .WithName("Discovery_ReplaceStep")
+            .WithSummary("Other venues for one step of a generated plan, timed to fit between the other stops, which stay exactly as they are.")
+            .WithDescription("Stateless: send the plan's stops (times and positions) and the step to change. Up to five venues near the " +
+                             "neighbouring stops, each open for its whole slot, with travel in and out (the arrival buffer before a " +
+                             "screening). Locked stops never move; when nothing fits, note says why. Nothing is stored. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/weather", Weather)
+            .WithName("Discovery_Weather")
+            .WithSummary("Weather now for the viewer's city or position: conditions, rain in the next hours, sunset, air quality, official warnings and one suggestion.")
+            .WithDescription("Same body as /context. Warnings (e.g. Flood Watch) are relayed as issued. Forecasts are cached an hour " +
+                             "per area. supported = false without a weather provider. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/context", Context)
+            .WithName("Discovery_Context")
+            .WithSummary("Resolves where and when to plan: the city's id and centre (or the viewer's rounded position), IANA zone, local date and time, currency and distance unit.")
+            .WithDescription("POST so the position never appears in URLs or logs; it is rounded and not stored. Precedence: the browser's " +
+                             "zone, else the state's main zone, else the country's. A city lookup is cached for a day. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         group.MapPost("/recommend", Recommend)
             .WithName("Discovery_Recommend")
             .WithSummary("Ranks ideas for an occasion, with the reasons each one matches.")
@@ -217,5 +247,45 @@ internal static class DiscoveryEndpoints
         return errors.Count > 0
             ? TypedResults.ValidationProblem(errors)
             : TypedResults.Ok((await nowShowing.GetAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<ExperienceContextDto>, ValidationProblem>> Context(
+        ContextRequestDto body, ExperienceContextManager context, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = context.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await context.ResolveAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<WeatherNowDto>, ValidationProblem>> Weather(
+        ContextRequestDto body, WeatherNowManager weather, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = weather.Validate(request);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await weather.GetAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<GenerateResponseDto>, ValidationProblem>> Generate(
+        GenerateRequestDto body, ExperienceComposer composer, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = await composer.ValidateAsync(request, cancellationToken);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await composer.GenerateAsync(request, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<ReplaceStepResponseDto>, ValidationProblem>> ReplaceStep(
+        ReplaceStepRequestDto body, ExperienceComposer composer, CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = await composer.ValidateReplaceAsync(request, cancellationToken);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await composer.ReplaceAsync(request, cancellationToken)).ToDto());
     }
 }

@@ -29,6 +29,17 @@ public class ExperiencesDatabaseTests(SqlServerFixture db)
         Assert.All(body.GetProperty("items").EnumerateArray(), i => Assert.Equal("out", i.GetProperty("setting").GetString()));
     }
 
+    [Fact]
+    public async Task Database_serves_the_same_templates_as_memory()
+    {
+        using var memory = new ScoutzoApiFactory();
+        var fromDb = await db.Factory.CreateClient().GetStringAsync("/api/experiences/templates");
+        var fromMemory = await memory.CreateClient().GetStringAsync("/api/experiences/templates");
+
+        Assert.Equal(fromMemory, fromDb);
+        Assert.Equal(6, JsonDocument.Parse(fromDb).RootElement.GetArrayLength());
+    }
+
     private static List<Guid> Ids(JsonElement page) =>
         [.. page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("id").GetGuid())];
 }

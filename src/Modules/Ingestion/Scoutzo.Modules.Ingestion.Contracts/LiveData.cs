@@ -17,6 +17,12 @@ public enum LiveDataCapability
 
     /// <summary>Ticket price ranges, as the provider reports them (never a guess; unknown is null, not zero).</summary>
     PriceRanges,
+
+    /// <summary>Travel time and distance between two points for a mode and departure time (traffic-aware where supported).</summary>
+    Routes,
+
+    /// <summary>Forecasts, sunrise/sunset and official alerts for a location.</summary>
+    Weather,
 }
 
 /// <summary>Whether one capability is available in a country, and from whom (shown as the source credit).</summary>

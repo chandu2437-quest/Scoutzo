@@ -6,7 +6,9 @@ import { AddToPlanSlot } from "@/components/add-to-plan-slot";
 import { IdeaPlaces } from "@/components/idea-places";
 import { RememberSearch } from "@/components/remember-search";
 import { SaveButton } from "@/components/save-button";
-import { getExperience, getExperienceTags, getOccasions } from "@/lib/api/experiences";
+import { ExperiencePlanner } from "@/components/experience-planner";
+import { getExperience, getExperienceTags, getOccasions, getTemplateForIdea } from "@/lib/api/experiences";
+import { getViewerTime } from "@/lib/local-time";
 import { getCurrentUser, sessionFetch, type CollectionMembership } from "@/lib/api/session";
 import { costLabel, durationLabel } from "@/lib/experience-format";
 import { getViewerLocation } from "@/lib/location";
@@ -34,6 +36,8 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
   const [details, occasions, tags] = await Promise.all([getExperience(id), getOccasions(), getExperienceTags()]);
   if (!details) notFound();
   const { experience: e } = details;
+  // Ideas with a planning template can be turned into real itineraries (experience engine).
+  const template = await getTemplateForIdea(e.slug);
 
   const from = occasions.find((o) => o.code === query.from);
   const names = new Map([...tags.categories, ...tags.goodFor, ...occasions].map((t) => [t.code, t.name]));
@@ -44,7 +48,9 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
 
   const signedIn = (await getCurrentUser()) !== null;
   // Restaurant ideas (the API narrows only searches that name a restaurant) offer cuisines, the viewer's favourites first.
-  const takesCuisine = [e.placeSearch ?? "", ...e.steps.map((s) => s.placeSearch)].some((s) => /\brestaurants?\b/i.test(s));
+  const templateTakesCuisine = !!template?.steps.some((s) => /\brestaurants?\b/i.test(s.placeSearch ?? ""));
+  const takesCuisine =
+    templateTakesCuisine || [e.placeSearch ?? "", ...e.steps.map((s) => s.placeSearch)].some((s) => /\brestaurants?\b/i.test(s));
   const [choices, preferences] = takesCuisine ? await Promise.all([getPreferenceChoices(), getMyPreferences()]) : [null, null];
 
   return (
@@ -71,6 +77,23 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
       </header>
 
       {signedIn && <RememberSearch kind="idea" value={e.id} label={e.title} />}
+      {template && location.city && (
+        <ExperiencePlanner
+          template={{
+            slug: template.slug,
+            name: template.name,
+            description: template.description,
+            takesCuisine: templateTakesCuisine,
+            atHome: template.setting === "atHome",
+          }}
+          country={location.country}
+          dates={await planDates(location.country)}
+          defaultPeople={2}
+          cuisines={choices?.cuisines ?? []}
+          favouriteCuisines={preferences?.cuisines ?? []}
+          signedIn={signedIn}
+        />
+      )}
       {e.placeSearch ? (
         <IdeaPlaces
           experienceId={e.id}
@@ -82,6 +105,7 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
           signedIn={signedIn}
           cuisines={choices?.cuisines ?? []}
           favouriteCuisines={preferences?.cuisines ?? []}
+          showPairings={!(template && location.city)}
         />
       ) : (
         <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
@@ -153,6 +177,23 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
       </section>
     </article>
   );
+}
+
+/** Today and the next 6 days (the forecast range) in the viewer's zone. */
+async function planDates(country: string): Promise<{ value: string; label: string }[]> {
+  const { timeZone } = await getViewerTime(country);
+  const now = Date.now();
+  return Array.from({ length: 7 }, (_, i) => {
+    const at = new Date(now + i * 86_400_000);
+    const value = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+    const label =
+      i === 0
+        ? "Today"
+        : i === 1
+          ? "Tomorrow"
+          : `${new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short" }).format(at)} ${Number(value.slice(8))}`;
+    return { value, label };
+  });
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {

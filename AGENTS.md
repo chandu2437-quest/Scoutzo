@@ -386,6 +386,25 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   2026-11-21): accounts work before the email is confirmed; a banner and the account page offer "Resend". Each kind of
   email goes to an account at most once a minute. Links use `App:PublicUrl` (`https://scoutzo.app`; dev
   `http://localhost:3000`) → web pages `/verify-email`, `/reset-password`, `/forgot-password`. Tests use `FakeEmailSender`.
+- **Dynamic experience engine** (spec *Dynamic Experience Discovery & AI Intelligence Engine* v1.0; record and decisions in
+  `docs/experience-engine-implementation.md`; current look kept).
+  - **Step 1:** Experiences holds versioned **templates** (`ExperienceTemplates` + steps / occasions / rules, seeded by
+    migration, served from memory; `IExperienceTemplates`, `GET /api/experiences/templates?occasion=`).
+  - **Planning context:** Discovery resolves it with `POST /api/discovery/context` (city id and centre via
+    `IPlacesProvider.FindCityAsync`, cached a day; zone from browser > US state > country; currency and distance unit).
+  - **Rule:** generations are not written to SQL; only saves are.
+  - **Step 2:** `POST /api/discovery/generate` (`ExperienceComposer`) composes up to three real plans.
+    - **Inputs:** Google venues open for their whole slot (structured hours), MovieGlu screenings as anchors (dinner timed
+      backwards), travel from **HERE** (`IRoutingProvider`; labelled estimate fallback) and **WeatherAPI** forecasts
+      (`IWeatherProvider`; outdoor warnings).
+    - **Output:** `ideaOnly` with `missing` capabilities when live data is absent.
+    - **Step 3:** idea pages with a template get **Plan it for real** (`ExperiencePlanner`): preferences → candidate tabs,
+      timeline and summary → "Customise & save" hands the candidate to the Plan Builder (`candidateToDraft`,
+      `/plans/new?handoff=1`). Generates only on request; nothing stored server-side.
+    - **Step 4:** "Change" a stop: `POST /api/discovery/replace-step` (stateless; other stops locked, never moved; the new
+      venue is timed between them with HERE travel and buffers, open throughout) and `applyAlternative` + Undo on the page.
+    - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
+    - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
   - **`robots.txt`** (`web/src/app/robots.ts`) allows only `/`.
   - **Rate limit:** `web/src/proxy.ts` limits each IP to 120 page or server-action requests a minute, or 20 for bots and

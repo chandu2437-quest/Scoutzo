@@ -13,6 +13,9 @@
   --accent: #f5b642;
   --accent-fg: #1a1203;
   --danger: #f87171;
+  --warn: #fdd28a;
+  --warn-bg: #3a2608;
+  --warn-border: #8a5a12;
   color-scheme: dark;
 }
 
@@ -27,6 +30,9 @@
     --accent: #b97800;
     --accent-fg: #ffffff;
     --danger: #b91c1c;
+  --warn: #7a3a00;
+  --warn-bg: #fff1d1;
+  --warn-border: #e8a33a;
     color-scheme: light;
   }
 }
@@ -41,6 +47,9 @@
   --accent: #b97800;
   --accent-fg: #ffffff;
   --danger: #b91c1c;
+  --warn: #7a3a00;
+  --warn-bg: #fff1d1;
+  --warn-border: #e8a33a;
   color-scheme: light;
 }
 
@@ -54,6 +63,9 @@
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
   --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-border: var(--warn-border);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

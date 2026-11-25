@@ -31,7 +31,7 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
     /// <summary>Fields for search results (list cards and combinations).</summary>
     internal const string SearchFieldMask =
         "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount," +
-        "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions," +
+        "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods," +
         "places.googleMapsUri,places.websiteUri,places.photos";
 
     /// <summary>
@@ -175,6 +175,40 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
         return [.. (result?.Places ?? []).Select(p => GooglePlacesMapper.ToCandidate(p, now)).OfType<PlaceCandidate>()];
     }
 
+    /// <summary>
+    /// Text Search for a city (type <c>locality</c>), asking only for id, name and location: the Text Search Pro tier, cheaper
+    /// than the place searches. Callers cache the answer (Google allows keeping place ids, and coordinates for 30 days).
+    /// </summary>
+    public async Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken)
+    {
+        if (!IsConfigured || string.IsNullOrWhiteSpace(city))
+        {
+            return null;
+        }
+
+        var text = string.Join(", ", new[] { city.Trim(), region?.Trim(), country.Trim().ToUpperInvariant() }.Where(x => !string.IsNullOrEmpty(x)));
+        var body = new Dictionary<string, object?>
+        {
+            ["textQuery"] = text,
+            ["includedType"] = "locality",
+            ["regionCode"] = country.Trim().ToUpperInvariant(),
+            ["languageCode"] = "en",
+            ["pageSize"] = 1,
+        };
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("./places:searchText", UriKind.Relative)) { Content = JsonContent.Create(body, options: Json) };
+        request.Headers.Add("X-Goog-Api-Key", options.Value.ApiKey!.Trim());
+        request.Headers.Add("X-Goog-FieldMask", CityFieldMask);
+        using var response = await http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var place = (await response.Content.ReadFromJsonAsync<GoogleSearchResponse>(Json, cancellationToken))?.Places?.FirstOrDefault();
+        return place is { Id: { } id, Location: { } at } && PlaceId.IsMatch(id)
+            ? new PlaceCity(id, place.DisplayName?.Text ?? city.Trim(), at.Latitude, at.Longitude)
+            : null;
+    }
+
+    /// <summary>Fields for a city lookup: id, name and location only (Text Search Pro).</summary>
+    internal const string CityFieldMask = "places.id,places.displayName,places.location";
+
     /// <summary>Place Details (New) with only the "More" fields, for one place the viewer opened.</summary>
     public async Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken)
     {
@@ -288,7 +322,21 @@ internal static class GooglePlacesMapper
             retrievedAt,
             p.Photos?.FirstOrDefault(ph => !string.IsNullOrWhiteSpace(ph.Name)) is { } photo
                 ? new PlacePhoto(photo.Name!, photo.AuthorAttributions?.FirstOrDefault()?.DisplayName, photo.AuthorAttributions?.FirstOrDefault()?.Uri)
-                : null);
+                : null,
+            Periods(p.RegularOpeningHours?.Periods));
+    }
+
+    /// <summary>Google's regular hours as spans; null when it gave none (hours unknown, never assumed open).</summary>
+    internal static IReadOnlyList<OpeningPeriod>? Periods(IReadOnlyList<GooglePeriod>? periods)
+    {
+        if (periods is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        static string Clock(GooglePoint t) => $"{Math.Clamp(t.Hour, 0, 23):00}:{Math.Clamp(t.Minute, 0, 59):00}";
+        return [.. periods.Where(x => x.Open is { Day: >= 0 and <= 6 })
+            .Select(x => new OpeningPeriod(x.Open!.Day, Clock(x.Open), x.Close?.Day, x.Close is null ? null : Clock(x.Close)))];
     }
 
     public static PlaceExtras ToExtras(GooglePlaceExtras p)

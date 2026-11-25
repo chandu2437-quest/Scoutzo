@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ExperienceCard } from "@/components/experience-card";
 import { ChooseCityButton } from "@/components/choose-city-button";
+import { WeatherAlertLoader, WeatherBadgeLoader } from "@/components/weather-line";
 import { HomeIdeas, type HomeIdea } from "@/components/home-ideas";
 import { HomePlaces } from "@/components/home-places";
 import { ItemCard } from "@/components/item-card";
@@ -94,6 +95,7 @@ async function Welcome() {
   const [time, user, occasions] = await Promise.all([getViewerTime(location.country), getCurrentUser(), getOccasions()]);
   const name = user?.firstName ?? user?.displayName;
   const where = location.city ?? location.countryName;
+  const weatherAt = { country: location.country, region: location.region, city: location.city, timeZone: time.browserZone };
   return (
     <section
       aria-labelledby="welcome"
@@ -101,11 +103,21 @@ async function Welcome() {
     >
       <TimeZoneSync current={time.browserZone} />
       <div className="space-y-1">
-        <p className="text-sm text-muted">
-          {greetingFor(time.hour)}
-          {name ? `, ${name}` : ""} · {time.label} · {where}
-          {time.browserZone ? "" : ` (assuming ${time.timeZone.replace(/_/g, " ")} time)`}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+          <span>
+            {greetingFor(time.hour)}
+            {name ? `, ${name}` : ""} · {time.label} · {where}
+            {time.browserZone ? "" : ` (assuming ${time.timeZone.replace(/_/g, " ")} time)`}
+          </span>
+          {/* Weather beside the city, details in a popover; loads on its own so it never holds up the panel. */}
+          <Suspense fallback={null}>
+            <WeatherBadgeLoader {...weatherAt} />
+          </Suspense>
+        </div>
+        {/* Official warnings (freeze, flood, heat…) highlighted under the greeting. */}
+        <Suspense fallback={null}>
+          <WeatherAlertLoader {...weatherAt} />
+        </Suspense>
         <h1 id="welcome" className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-4xl">
           Make your free time count.
         </h1>
