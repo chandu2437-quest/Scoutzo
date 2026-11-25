@@ -350,6 +350,10 @@ public class ShowtimesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoAp
             Task.FromResult<IReadOnlyList<Scoutzo.Modules.Catalog.Contracts.CatalogItemSummary>>(
             [.. ids.Select(id => new Scoutzo.Modules.Catalog.Contracts.CatalogItemSummary(id, "movie",
                 Titles.GetValueOrDefault(id, "?"), "?", "en", 2026, null, 7, []))]);
+
+        public Task<IReadOnlyList<Scoutzo.Modules.Catalog.Contracts.CatalogItemSummary>> GetPopularAsync(
+            Scoutzo.Modules.Catalog.Contracts.PopularTitlesQuery query, CancellationToken cancellationToken) =>
+            Task.FromResult<IReadOnlyList<Scoutzo.Modules.Catalog.Contracts.CatalogItemSummary>>([]);
     }
 
     private sealed class FakeImporter(Dictionary<string, Guid> importable, FakeCatalog catalog) : ITitleImporter

@@ -348,7 +348,9 @@ public sealed record GenerateRequestDto(
     decimal? Budget,
     TravelMode? Mode,
     string? Cuisine,
-    Guid? TitleId);
+    Guid? TitleId,
+    string? Language = null,
+    string? Genre = null);
 
 public enum CandidateStatusDto
 {
@@ -396,7 +398,15 @@ public sealed record CandidateStepDto(
     StepPlaceDto? Place,
     StepScreeningDto? Screening,
     IReadOnlyList<StepEvidenceDto> Evidence,
-    string? Note);
+    string? Note,
+    StepStreamingDto? Streaming = null);
+
+/// <summary>A film to watch at home and where it's streaming in the country (JustWatch via TMDB; no prices).</summary>
+public sealed record StepStreamingDto(Guid TitleId, string Title, int? Year, string? PosterPath, int? RuntimeMinutes, double Rating,
+    IReadOnlyList<StreamingOfferDto> Offers);
+
+/// <param name="Access">subscription | free | ads | rent | buy.</param>
+public sealed record StreamingOfferDto(string Provider, string? LogoPath, string Access, string Link);
 
 public sealed record PlanLegDto(
     string From,

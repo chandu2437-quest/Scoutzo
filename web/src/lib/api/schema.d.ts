@@ -1470,6 +1470,7 @@ export interface components {
             screening: null | components["schemas"]["StepScreening"];
             evidence: components["schemas"]["StepEvidence"][];
             note: null | string;
+            streaming?: null | components["schemas"]["StepStreaming"];
         };
         CatalogItemDetails: {
             /** Format: uuid */
@@ -1511,6 +1512,8 @@ export interface components {
             /** Format: double */
             voteAverage: number;
             genres: string[];
+            /** Format: int32 */
+            runtimeMinutes?: null | number;
         };
         CatalogItemTerm: {
             vocabulary: string;
@@ -1751,6 +1754,8 @@ export interface components {
             cuisine: null | string;
             /** Format: uuid */
             titleId: null | string;
+            language?: null | string;
+            genre?: null | string;
         };
         GenerateResponse: {
             context: components["schemas"]["ExperienceContext"];
@@ -2797,6 +2802,25 @@ export interface components {
             /** Format: uuid */
             titleId: null | string;
             title: string;
+        };
+        StepStreaming: {
+            /** Format: uuid */
+            titleId: string;
+            title: string;
+            /** Format: int32 */
+            year: null | number;
+            posterPath: null | string;
+            /** Format: int32 */
+            runtimeMinutes: null | number;
+            /** Format: double */
+            rating: number;
+            offers: components["schemas"]["StreamingOffer"][];
+        };
+        StreamingOffer: {
+            provider: string;
+            logoPath: null | string;
+            access: string;
+            link: string;
         };
         TagValue: {
             code: string;

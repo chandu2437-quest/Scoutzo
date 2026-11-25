@@ -11,7 +11,10 @@ namespace Scoutzo.Modules.Discovery.BusinessObjects;
 /// <param name="Start">Local "HH:mm" the plan may start; default: now (today) or the template's usual start.</param>
 /// <param name="End">Local "HH:mm" the plan should end by (may be after midnight, e.g. "00:30"); default: 6 hours after start.</param>
 /// <param name="Budget">Total for the party in the market's currency; providers rarely give prices, so it can't be guaranteed.</param>
-/// <param name="TitleId">Dinner &amp; a movie: the movie (catalog id); default: the most popular film showing nearby.</param>
+/// <param name="TitleId">Dinner &amp; a movie: the movie (catalog id); default: the most popular film showing nearby. At-home
+/// movie night: the film to watch; default: popular films streaming in the country.</param>
+/// <param name="Language">At-home movie night: the viewer's language (ISO 639-1), whose films come first (then English).</param>
+/// <param name="Genre">At-home movie night: a <c>genre</c> term code, e.g. <c>comedy</c>; default: any.</param>
 public sealed record GenerateRequest(
     string? TemplateSlug,
     string? Country,
@@ -27,7 +30,9 @@ public sealed record GenerateRequest(
     decimal? Budget,
     TravelMode? Mode,
     string? Cuisine,
-    Guid? TitleId);
+    Guid? TitleId,
+    string? Language = null,
+    string? Genre = null);
 
 public enum CandidateStatus
 {
@@ -59,6 +64,18 @@ public sealed record StepPlace(
 /// <summary>A screening from the showtimes provider (ids are the provider's, for its booking link).</summary>
 public sealed record StepScreening(string FilmId, string CinemaId, string Format, string Start, string? End, Guid? TitleId, string Title);
 
+/// <summary>
+/// A film to watch at home: the catalog title and the ways to watch it in the country, from the availability feed (TMDB's
+/// watch providers, powered by JustWatch). No prices: the feed has none.
+/// </summary>
+/// <param name="RuntimeMinutes">The provider's runtime; null when unknown (the step then uses the template's default length).</param>
+public sealed record StepStreaming(Guid TitleId, string Title, int? Year, string? PosterPath, int? RuntimeMinutes, double Rating,
+    IReadOnlyList<StreamingOffer> Offers);
+
+/// <param name="Access">subscription | free | ads | rent | buy.</param>
+/// <param name="Link">Where to watch (the feed's page for the title in the country).</param>
+public sealed record StreamingOffer(string Provider, string? LogoPath, string Access, string Link);
+
 /// <summary>Where a step's facts came from and when (spec §13 evidence envelope, trimmed to what we show).</summary>
 public sealed record StepEvidence(string Provider, ExperienceCapability Capability, DateTimeOffset ObservedAtUtc, string? SourceUrl);
 
@@ -75,7 +92,8 @@ public sealed record CandidateStep(
     StepPlace? Place,
     StepScreening? Screening,
     IReadOnlyList<StepEvidence> Evidence,
-    string? Note);
+    string? Note,
+    StepStreaming? Streaming = null);
 
 /// <summary>Travel between two steps.</summary>
 /// <param name="Source">The routing provider's name, or "estimate" (straight-line distance, labelled as such).</param>

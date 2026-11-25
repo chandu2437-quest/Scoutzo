@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Scoutzo.Modules.Availability.Contracts;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Discovery.BusinessObjects;
 using Scoutzo.Modules.Experiences.Contracts;
@@ -24,6 +25,7 @@ internal sealed partial class ExperienceComposer(
     IWeatherProvider weather,
     ILiveDataCoverage coverage,
     ICatalogQueries catalog,
+    IWatchOptions watchOptions,
     NowShowingManager nowShowing,
     TravelTimes travel,
     TimeProvider time,
@@ -66,6 +68,16 @@ internal sealed partial class ExperienceComposer(
             errors["budget"] = ["budget must be a positive amount."];
         }
 
+        if (r.Language is not null && (r.Language.Length != 2 || !r.Language.All(char.IsAsciiLetterLower)))
+        {
+            errors["language"] = ["language must be an ISO 639-1 code, e.g. en."];
+        }
+
+        if (r.Genre is not null && (r.Genre.Length is 0 or > 40 || !r.Genre.All(c => char.IsAsciiLetterLower(c) || c == '-')))
+        {
+            errors["genre"] = ["genre must be a genre code, e.g. comedy."];
+        }
+
         if (r.Cuisine is not null && CuisineSearch.Find(await experiences.GetVocabularyAsync(ct), r.Cuisine) is null)
         {
             errors["cuisine"] = [$"Unknown cuisine '{r.Cuisine}'."];
@@ -94,8 +106,10 @@ internal sealed partial class ExperienceComposer(
         var missing = await MissingAsync(template, context.Country, ct);
         if (template.Setting == ExperienceSetting.AtHome)
         {
-            return Result(CandidateStatus.IdeaOnly, [], missing,
-                "Streaming availability isn't connected to plans yet: open a movie's page for where to watch it.");
+            var (films, filmNote) = await AtHomeAsync(template, context, r, date, today, nowLocal, ct);
+            return Result(films.Count == 0 ? CandidateStatus.IdeaOnly
+                : films.Any(f => f.Status == CandidateStatus.Ready) ? CandidateStatus.Ready : CandidateStatus.Partial,
+                films, films.Count > 0 ? [] : [ExperienceCapability.Streaming], filmNote);
         }
 
         if (context.Latitude is not { } lat || context.Longitude is not { } lng)
@@ -391,7 +405,8 @@ internal sealed partial class ExperienceComposer(
                 ExperienceCapability.Events => !supported.Contains(LiveDataCapability.EventSearch),
                 ExperienceCapability.Routes => !supported.Contains(LiveDataCapability.Routes),
                 ExperienceCapability.Weather => !supported.Contains(LiveDataCapability.Weather),
-                _ => true, // Streaming: not connected to plans yet
+                ExperienceCapability.Streaming => false, // the availability feed; an empty answer says so
+                _ => true,
             })];
     }
 

@@ -20,7 +20,7 @@ internal sealed class AvailabilityManager(
     ICatalogQueries catalog,
     IMarkets markets,
     TimeProvider time,
-    ILogger<AvailabilityManager> logger)
+    ILogger<AvailabilityManager> logger) : IWatchOptions
 {
     /// <summary>How long a check stays fresh before the feed is asked again.</summary>
     public static readonly TimeSpan RefreshAfter = TimeSpan.FromHours(24);
@@ -68,6 +68,25 @@ internal sealed class AvailabilityManager(
         var offers = await store.GetCurrentAsync(itemId, country, cancellationToken);
         return new ItemAvailability(itemId, country, [.. offers.Select(ToOffer)]);
     }
+
+    public async Task<IReadOnlyList<WatchOption>> GetWatchOptionsAsync(IReadOnlyCollection<Guid> itemIds, string country, CancellationToken cancellationToken)
+    {
+        // One title at a time: the repository's context isn't shared across threads, and checks are cached for a day.
+        var options = new List<WatchOption>();
+        foreach (var id in itemIds.Distinct().Take(MaxWatchOptionTitles))
+        {
+            if (await GetItemAvailabilityAsync(id, country, cancellationToken) is { } availability)
+            {
+                options.AddRange(availability.Offers.Select(o =>
+                    new WatchOption(id, o.ProviderId, o.ProviderName, o.LogoPath, o.AccessType, o.DeepLink, o.LastVerifiedAt)));
+            }
+        }
+
+        return options;
+    }
+
+    /// <summary>At most this many titles per call (each may need one feed request when its daily check is due).</summary>
+    public const int MaxWatchOptionTitles = 20;
 
     public Task<IReadOnlyList<ProviderItem>> GetProvidersAsync(string country, CancellationToken cancellationToken) =>
         store.GetProvidersAsync(country, cancellationToken);

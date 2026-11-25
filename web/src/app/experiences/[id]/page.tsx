@@ -53,7 +53,8 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
   const templateTakesCuisine = !!template?.steps.some((s) => /\brestaurants?\b/i.test(s.placeSearch ?? ""));
   const takesCuisine =
     templateTakesCuisine || [e.placeSearch ?? "", ...e.steps.map((s) => s.placeSearch)].some((s) => /\brestaurants?\b/i.test(s));
-  const [choices, preferences] = takesCuisine ? await Promise.all([getPreferenceChoices(), getMyPreferences()]) : [null, null];
+  const atHome = template?.setting === "atHome";
+  const [choices, preferences] = takesCuisine || atHome ? await Promise.all([getPreferenceChoices(), getMyPreferences()]) : [null, null];
 
   return (
     <article className="space-y-5">
@@ -86,13 +87,20 @@ async function ExperienceContent({ params, searchParams }: Pick<Props, "params" 
             name: template.name,
             description: template.description,
             takesCuisine: templateTakesCuisine,
-            atHome: template.setting === "atHome",
+            atHome,
           }}
           country={location.country}
           dates={await planDates(location.country)}
           defaultPeople={2}
-          films={template.steps.some((s) => s.kind === "screening") ? await filmsFor(location.country, location.city, query.title) : []}
+          films={
+            template.steps.some((s) => s.kind === "screening")
+              ? await filmsFor(location.country, location.city, query.title)
+              : atHome
+                ? await wantedFilm(query.title)
+                : []
+          }
           initial={linkChoices(query)}
+          genres={atHome ? (choices?.movieGenres ?? []) : []}
           cuisines={choices?.cuisines ?? []}
           favouriteCuisines={preferences?.cuisines ?? []}
           signedIn={signedIn}
@@ -211,6 +219,14 @@ async function filmsFor(country: string, city: string, wanted: string | string[]
     if (item?.kind === "movie") showing.unshift({ id: item.id, title: item.title });
   }
   return showing;
+}
+
+/** At home: the film a link asked for (e.g. from its page), so the planner can show it and offer "any film" instead. */
+async function wantedFilm(wanted: string | string[] | undefined) {
+  const id = one(wanted);
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) return [];
+  const item = await getCatalogItem(id);
+  return item?.kind === "movie" ? [{ id: item.id, title: item.title }] : [];
 }
 
 /** Today and the next 6 days (the forecast range) in the viewer's zone. */

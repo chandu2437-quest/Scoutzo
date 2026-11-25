@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.Modules.Availability.Contracts;
 using Scoutzo.Modules.Availability.Endpoints;
 using Scoutzo.Modules.Availability.Managers;
 using Scoutzo.Modules.Availability.Repositories;
@@ -30,6 +31,7 @@ public sealed class AvailabilityModule : IModule
 
         // Managers
         services.AddScoped<AvailabilityManager>();
+        services.AddScoped<IWatchOptions>(sp => sp.GetRequiredService<AvailabilityManager>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

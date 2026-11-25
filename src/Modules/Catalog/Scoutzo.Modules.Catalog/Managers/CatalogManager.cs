@@ -35,6 +35,10 @@ internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider ti
     public Task<IReadOnlyList<CatalogItemSummary>> GetSummariesAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken) =>
         catalog.GetSummariesAsync(ids, cancellationToken);
 
+    public async Task<IReadOnlyList<CatalogItemSummary>> GetPopularAsync(PopularTitlesQuery query, CancellationToken cancellationToken) =>
+        (await catalog.SearchItemsAsync(new CatalogItemQuery(null, query.Kind, query.Language, query.Genre, null, null, null, null,
+            query.MinRating, CatalogSort.Popularity, 1, Math.Clamp(query.Take, 1, 50)), cancellationToken)).Items;
+
     public Task<CatalogImportResult> UpsertAsync(ImportedCatalogItem source, CancellationToken cancellationToken)
     {
         if (!source.ExternalIds.TryGetValue(source.Source, out var key) || string.IsNullOrWhiteSpace(key))

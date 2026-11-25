@@ -66,8 +66,8 @@ export async function getTemplateForIdea(ideaSlug: string): Promise<ExperienceTe
 export type PlannableIdea = { template: ExperienceTemplate; ideaId: string; title: string; summary: string };
 
 /**
- * Templates joined to the idea pages that plan them (by the idea's slug), for "Plan it now" links. At-home templates are
- * left out until streaming is connected (they can only be ideas).
+ * Templates joined to the idea pages that plan them (by the idea's slug), for "Plan it now" links (at-home movie night
+ * plans with films streaming in the country).
  */
 export async function getPlannableIdeas(country: string): Promise<PlannableIdea[]> {
   const [all, coverage] = await Promise.all([allPlannableIdeas(), getLiveData(country)]);
@@ -95,7 +95,7 @@ async function allPlannableIdeas(): Promise<PlannableIdea[]> {
   const bySlug = new Map((ideas?.items ?? []).map((i) => [i.slug, i]));
   return templates.flatMap((t) => {
     const idea = t.ideaSlug ? bySlug.get(t.ideaSlug) : undefined;
-    return idea && t.setting !== "atHome" ? [{ template: t, ideaId: idea.id, title: idea.title, summary: idea.summary }] : [];
+    return idea ? [{ template: t, ideaId: idea.id, title: idea.title, summary: idea.summary }] : [];
   });
 }
 
