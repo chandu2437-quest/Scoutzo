@@ -157,7 +157,7 @@ resource appsEnvironment 'Microsoft.App/managedEnvironments@2024-03-01' = {
 }
 
 // Key Vault secret references (the provisioning script stores the values).
-var secretNames = ['sql-connection-string', 'tmdb-token', 'google-places-key', 'admin-api-key', 'zeptomail-api-key', 'here-api-key', 'weatherapi-api-key']
+var secretNames = ['sql-connection-string', 'tmdb-token', 'google-places-key', 'admin-api-key', 'zeptomail-api-key', 'here-api-key', 'weatherapi-api-key', 'movieglu-client', 'movieglu-us-api-key', 'movieglu-us-authorization']
 var appSecrets = [
   for s in secretNames: {
     name: s
@@ -200,6 +200,11 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
             // Travel times (HERE) and weather (WeatherAPI.com) for composed plans and home's weather line.
             { name: 'Here__ApiKey', secretRef: 'here-api-key' }
             { name: 'WeatherApi__ApiKey', secretRef: 'weatherapi-api-key' }
+            // Showtimes and booking links (MovieGlu, US territory; quota-limited evaluation key until a paid plan).
+            { name: 'MovieGlu__Client', secretRef: 'movieglu-client' }
+            { name: 'MovieGlu__Territories__US__ApiKey', secretRef: 'movieglu-us-api-key' }
+            { name: 'MovieGlu__Territories__US__Authorization', secretRef: 'movieglu-us-authorization' }
+            { name: 'FeatureManagement__LiveData.movieglu', value: 'true' }
             // Links in account emails point here.
             { name: 'App__PublicUrl', value: publicUrl }
             // EF Core takes a lock while migrating, so replicas starting together are safe.

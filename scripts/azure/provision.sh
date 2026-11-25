@@ -88,10 +88,16 @@ HERE_KEY="$(secret_from_user_secrets 'Here:ApiKey')"
 put_secret here-api-key "${HERE_KEY:-not-configured}"
 WEATHER_KEY="$(secret_from_user_secrets 'WeatherApi:ApiKey')"
 put_secret weatherapi-api-key "${WEATHER_KEY:-not-configured}"
+MOVIEGLU_CLIENT="$(secret_from_user_secrets 'MovieGlu:Client')"
+put_secret movieglu-client "${MOVIEGLU_CLIENT:-not-configured}"
+MOVIEGLU_KEY="$(secret_from_user_secrets 'MovieGlu:Territories:US:ApiKey')"
+put_secret movieglu-us-api-key "${MOVIEGLU_KEY:-not-configured}"
+MOVIEGLU_AUTH="$(secret_from_user_secrets 'MovieGlu:Territories:US:Authorization')"
+put_secret movieglu-us-authorization "${MOVIEGLU_AUTH:-not-configured}"
 if ! az keyvault secret show --vault-name "$VAULT" --name admin-api-key --output none 2>/dev/null; then
   put_secret admin-api-key "$(openssl rand -hex 24)"
 fi
-unset SQL_PASSWORD TMDB GOOGLE ZEPTO HERE_KEY WEATHER_KEY
+unset SQL_PASSWORD TMDB GOOGLE ZEPTO HERE_KEY WEATHER_KEY MOVIEGLU_CLIENT MOVIEGLU_KEY MOVIEGLU_AUTH
 
 step "Building the first images locally (linux/amd64) and pushing them to the registry"
 # Built with local Docker rather than ACR Tasks (az acr build), which new and free-trial subscriptions don't allow.
