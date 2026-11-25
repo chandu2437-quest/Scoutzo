@@ -87,4 +87,5 @@ internal sealed record GooglePlace(
     bool? GoodForChildren,
     bool? Takeout,
     bool? Delivery,
-    IReadOnlyList<GooglePhoto>? Photos = null);
+    IReadOnlyList<GooglePhoto>? Photos = null,
+    string? BusinessStatus = null);

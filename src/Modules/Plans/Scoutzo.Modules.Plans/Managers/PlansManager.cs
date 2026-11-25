@@ -1208,6 +1208,7 @@ internal sealed class PlansManager(
                 : null;
             items[n] = items[n] with
             {
+                Check = PlaceCheck.Check(record, f, time.GetUtcNow()),
                 Place = new PlanStepPlace(record.PlaceName, record.PlaceKind ?? GuessKind(f?.Category) ?? GuessFoodFromWords($"{record.Title} {record.PlaceName}"), record.PlaceId,
                     PlaceUrl(record.PlaceId, record.PlaceName)!, DirectionsUrl(record.PlaceId, record.PlaceName), f, distance),
             };
@@ -1334,7 +1335,10 @@ internal sealed class PlansManager(
                         ? new PlanPlaceFacts(p.Category, p.Rating, p.RatingCount, p.PriceLevel, p.Latitude, p.Longitude, p.Address,
                             p.AvailabilityStatus switch { AvailabilityStatus.Open => true, AvailabilityStatus.Closed => false, _ => null },
                             p.Photo?.Name,
-                            p.WebsiteUrl)
+                            p.WebsiteUrl,
+                            p.Periods,
+                            p.WeekdayHours,
+                            p.BusinessStatus)
                         : null;
                 }
                 catch (Exception) when (!ct.IsCancellationRequested)

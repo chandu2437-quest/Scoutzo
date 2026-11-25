@@ -32,7 +32,7 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
     internal const string SearchFieldMask =
         "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount," +
         "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods," +
-        "places.googleMapsUri,places.websiteUri,places.photos";
+        "places.googleMapsUri,places.websiteUri,places.photos,places.businessStatus";
 
     /// <summary>
     /// Fields for one place's details dialog (Place Details). They are already billed at the Enterprise + Atmosphere tier,
@@ -323,7 +323,14 @@ internal static class GooglePlacesMapper
             p.Photos?.FirstOrDefault(ph => !string.IsNullOrWhiteSpace(ph.Name)) is { } photo
                 ? new PlacePhoto(photo.Name!, photo.AuthorAttributions?.FirstOrDefault()?.DisplayName, photo.AuthorAttributions?.FirstOrDefault()?.Uri)
                 : null,
-            Periods(p.RegularOpeningHours?.Periods));
+            Periods(p.RegularOpeningHours?.Periods),
+            p.BusinessStatus switch
+            {
+                "OPERATIONAL" => PlaceBusinessStatus.Operational,
+                "CLOSED_TEMPORARILY" => PlaceBusinessStatus.ClosedTemporarily,
+                "CLOSED_PERMANENTLY" => PlaceBusinessStatus.ClosedPermanently,
+                _ => PlaceBusinessStatus.Unknown,
+            });
     }
 
     /// <summary>Google's regular hours as spans; null when it gave none (hours unknown, never assumed open).</summary>

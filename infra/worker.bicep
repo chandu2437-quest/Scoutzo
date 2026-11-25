@@ -82,9 +82,9 @@ resource identityCanUseBlobs 'Microsoft.Authorization/roleAssignments@2022-04-01
 
 var wakeupBlobUri = '${storage.properties.primaryEndpoints.blob}worker/reminders.json'
 
-// Only what the Worker needs: the database and the email provider.
+// Only what the Worker needs: the database, the email provider, and Google Places (reminders re-check each stop's hours).
 var workerSecrets = [
-  for s in ['sql-connection-string', 'zeptomail-api-key']: {
+  for s in ['sql-connection-string', 'zeptomail-api-key', 'google-places-key']: {
     name: s
     keyVaultUrl: 'https://${names.vault}${environment().suffixes.keyvaultDns}/secrets/${s}'
     identity: identity.id
@@ -122,6 +122,7 @@ resource worker 'Microsoft.App/jobs@2024-03-01' = {
           env: [
             { name: 'ConnectionStrings__Scoutzo', secretRef: 'sql-connection-string' }
             { name: 'ZeptoMail__ApiKey', secretRef: 'zeptomail-api-key' }
+            { name: 'GooglePlaces__ApiKey', secretRef: 'google-places-key' }
             { name: 'App__PublicUrl', value: publicUrl }
             // Migrations are the API's job.
             { name: 'Database__MigrateOnStartup', value: 'false' }

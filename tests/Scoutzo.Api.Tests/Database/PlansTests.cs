@@ -360,6 +360,40 @@ public class PlansTests(SqlServerFixture db)
     }
 
     [Fact]
+    public async Task The_owner_sees_which_stops_have_closed_or_wont_be_open_at_their_time()
+    {
+        var provider = new HomePlacesTests.FakePlaces();
+        PlaceCandidate Place(string id, IReadOnlyList<OpeningPeriod>? periods, PlaceBusinessStatus status = PlaceBusinessStatus.Operational) =>
+            new("google", id, id, "Restaurant", null, 17.44, 78.37, 4.5, 100, null, AvailabilityStatus.Unknown, [], null, [], [],
+                "https://maps.example/" + id, null, DateTimeOffset.UtcNow, Periods: periods, BusinessStatus: status);
+        provider.Known["ChIJlunch"] = Place("ChIJlunch", [new OpeningPeriod(6, "11:00", 6, "15:00")]); // Saturday 11–3
+        provider.Known["ChIJlate"] = Place("ChIJlate", [new OpeningPeriod(5, "18:00", 6, "02:00")]); // Friday 6 pm – Saturday 2 am
+        provider.Known["ChIJshut"] = Place("ChIJshut", null, PlaceBusinessStatus.ClosedTemporarily);
+        provider.Known["ChIJnohours"] = Place("ChIJnohours", null);
+        using var app = db.Factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddScoped<IPlacesProvider>(_ => provider)));
+        var owner = await ApiClient.SignedInAsync(app);
+        var id = await NewPlan(owner, new { title = "Saturday", timeZone = "Asia/Kolkata", startDate = $"{Saturday:yyyy-MM-dd}" });
+        await AddItem(owner, id, new { itemType = "custom", title = "Lunch", startsAt = At(Saturday, 12), endsAt = At(Saturday, 13), placeId = "ChIJlunch", placeName = "Lunch Place" });
+        await AddItem(owner, id, new { itemType = "custom", title = "Coffee", startsAt = At(Saturday, 14, 30), endsAt = At(Saturday, 15, 30), placeId = "ChIJlunch", placeName = "Lunch Place" });
+        await AddItem(owner, id, new { itemType = "custom", title = "Late bite", startsAt = At(Saturday, 1), placeId = "ChIJlate", placeName = "Night Owl" });
+        await AddItem(owner, id, new { itemType = "custom", title = "Museum", startsAt = At(Saturday, 16), placeId = "ChIJshut", placeName = "City Museum" });
+        await AddItem(owner, id, new { itemType = "custom", title = "Walk", startsAt = At(Saturday, 18), placeId = "ChIJnohours", placeName = "Lake" });
+
+        var items = (await (await owner.GetAsync($"/api/plans/{id}")).Json()).GetProperty("items").EnumerateArray()
+            .ToDictionary(i => i.GetProperty("title").GetString()!, i => i.GetProperty("check"));
+        Assert.Equal(JsonValueKind.Null, items["Lunch"].ValueKind); // open throughout
+        Assert.Equal("closedAtTime", items["Coffee"].GetProperty("kind").GetString()); // closes at 3, mid-coffee
+        Assert.StartsWith("Lunch Place isn't open for 2:30 pm–3:30 pm on Saturday by its regular hours", items["Coffee"].GetProperty("message").GetString());
+        Assert.Equal(JsonValueKind.Null, items["Late bite"].ValueKind); // Friday's span runs past midnight
+        Assert.Equal("closedTemporarily", items["Museum"].GetProperty("kind").GetString());
+        Assert.Equal(JsonValueKind.Null, items["Walk"].ValueKind); // unknown hours: never assumed closed
+
+        var token = (await (await owner.PostAsync($"/api/plans/{id}/share", null)).Json()).GetProperty("token").GetString();
+        var shared = await (await app.CreateClient().GetAsync($"/api/shared/plans/{token}")).Json();
+        Assert.All(shared.GetProperty("items").EnumerateArray(), i => Assert.False(i.TryGetProperty("check", out _))); // owner only
+    }
+
+    [Fact]
     public async Task Creating_with_a_draft_id_and_an_itinerary_is_one_call_and_safe_to_repeat()
     {
         var owner = await ApiClient.SignedInAsync(db.Factory);

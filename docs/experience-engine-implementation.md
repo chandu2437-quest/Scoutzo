@@ -189,5 +189,30 @@ composition needs Discovery's providers.
 - **Checked:** headless Chrome (Lewisville): Tonight / Weekend rows and dates, Home links, the movie page link pre-picks
   the film (26 films listed), one tap from Tonight plans at once with the URL updated, late-night "Try tomorrow".
 
+## Step 6: plans that can be made here, and "changed since you planned"
+
+- **Only plannable plans are offered** (checked in production on 2026-11-25: without MovieGlu, Dinner & a movie came back
+  empty and offered "Try tomorrow", which couldn't help). `getPlannableIdeas(country)` leaves out templates with a
+  required screening or event step when no provider covers that capability in the country (`GET /api/discovery/live-data`;
+  screenings → showtimes, events → eventSearch); unknown coverage leaves the list as it is. The idea page still explains
+  the idea. An empty answer shows its reason once and offers Try tomorrow only when another day could help (not for
+  missing showtimes or events).
+- **Re-checks without polling** (spec: no frequent SQL polling on the serverless database; reuse the notification path):
+  - `PlaceCheck` (Plans) compares a saved step with the provider's live facts: Google's business status (closed for good /
+    for now, `PlaceBusinessStatus`, `businessStatus` added to the field mask; Pro tier, so no price change) and whether
+    the regular hours cover the step's local slot (same rule as the composer; unknown hours report nothing). Only
+    upcoming timed steps; holiday hours aren't known, so the wording says "regular hours".
+  - **Plan page** (owner only, never the shared view): `check` `{kind, message}` on each step, from the facts the page
+    already fetches (no extra provider calls). The web shows it on the step with "Find another place" (the step's place
+    search) and a "N stops need a look" line under Itinerary.
+  - **Reminder email**: before sending, each place step is looked up once (up to 8; failures leave the email as it was)
+    and problems become "Heads up: …" lines first, with "(check a stop)" in the subject. The Worker already reads the
+    plan for the reminder, so no extra database wake-ups. The Worker needs `GooglePlaces__ApiKey` (`infra/worker.bicep`;
+    applied by re-running `scripts/azure/add-worker.sh`).
+  - **Not checked yet:** showtimes (saved movie steps keep the film, not MovieGlu's cinema id) and events.
+- **Checked:** tests for the owner view (open, closed mid-step, a span past midnight, closed temporarily, unknown hours,
+  shared view without checks) and the reminder email; locally with real Google data (AMF Lewisville Lanes: Saturday
+  10:30 pm passes, open till midnight; Sunday 10:30 pm is flagged, closes 11 pm), plan page at 1440 and 390 px.
+
 ## Next steps
 6. Later: weather (NWS), live-event specials, optional AI naming and ranking.

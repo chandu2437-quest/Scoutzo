@@ -2083,6 +2083,11 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        /**
+         * @default unknown
+         * @enum {unknown}
+         */
+        PlaceBusinessStatus: "unknown" | "operational" | "closedTemporarily" | "closedPermanently";
         PlaceCandidate: {
             providerId: string;
             externalId: string;
@@ -2110,6 +2115,7 @@ export interface components {
             retrievedAtUtc: string;
             photo?: null | components["schemas"]["PlacePhoto"];
             periods?: null | components["schemas"]["OpeningPeriod"][];
+            businessStatus?: components["schemas"]["PlaceBusinessStatus"];
         };
         PlaceExtras: {
             summary: null | string;
@@ -2234,6 +2240,7 @@ export interface components {
             durationMinutes?: null | number;
             /** Format: double */
             groupCost?: null | number;
+            check?: null | components["schemas"]["PlanStepCheck"];
         };
         PlanLeg: {
             from: string;
@@ -2303,6 +2310,10 @@ export interface components {
         };
         /** @enum {unknown} */
         PlanStatus: "draft" | "scheduled" | "completed" | "cancelled";
+        PlanStepCheck: {
+            kind: string;
+            message: string;
+        };
         PlanStepPlace: {
             name: string;
             kind: null | string;
