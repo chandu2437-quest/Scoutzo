@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { PlanItNow } from "@/components/plan-it-now";
+import { getPlannableFor } from "@/lib/api/experiences";
+import { LateHour, localDate, tomorrow, weekendDate } from "@/lib/plan-link";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -219,6 +222,7 @@ async function Discover({
   ]);
   const occasion = occasions.find((o) => o.code === code);
   if (!occasion) notFound();
+  const plannable = await getPlannableFor(occasion.code);
 
   const config = configs[occasion.code] ?? defaultConfig;
   const offers = (f: Filter) => config.filters.includes(f);
@@ -516,6 +520,26 @@ async function Discover({
           </FilterMenu>
         </section>
       }
+
+      {/* One-tap real plans (experience engine) where the viewer has a city; the editorial ideas follow. */}
+      {location.city && !anyFilter && (
+        <PlanItNow
+          ideas={plannable}
+          occasion={occasion.code}
+          date={
+            occasion.code === "weekend"
+              ? weekendDate(time.timeZone, time.weekday)
+              : localDate(time.timeZone, time.hour >= LateHour ? tomorrow() : undefined)
+          }
+          note={
+            occasion.code === "weekend"
+              ? "For this weekend: real places that are open, with travel times."
+              : time.hour >= LateHour
+                ? "It's late, so these are for tomorrow: real places that are open, with travel times."
+                : undefined
+          }
+        />
+      )}
 
       {!result ? (
         <div className="rounded-xl border border-border bg-surface p-10 text-center">

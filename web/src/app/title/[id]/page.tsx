@@ -10,6 +10,8 @@ import { CinemasNearby } from "@/components/cinemas-nearby";
 import { ShowtimesPanel } from "@/components/showtimes-panel";
 import { getNowShowing, liveDataProvider } from "@/lib/api/discovery";
 import { listPlans } from "@/lib/api/plans";
+import { getPlannableIdeas } from "@/lib/api/experiences";
+import { planLink } from "@/lib/plan-link";
 import { SaveButton } from "@/components/save-button";
 import { OccasionIcon } from "@/components/occasion-icon";
 import { InfoDialog } from "@/components/info-dialog";
@@ -79,6 +81,9 @@ async function TitleContent({
   const upcoming = isFuture(item.releaseDate);
   const { country: viewerCountry } = await getViewerLocation();
   const attributes = (item.attributes ?? {}) as Record<string, unknown>;
+  // Dinner + movie with this film: straight into planning (real showtimes where available, else an idea).
+  const dinnerAndMovie =
+    item.kind === "movie" ? (await getPlannableIdeas()).find((p) => p.template.slug === "dinner-and-a-movie") : undefined;
   const cast = Array.isArray(attributes.cast)
     ? (attributes.cast as CastMember[])
     : [];
@@ -267,9 +272,11 @@ async function TitleContent({
               icon: "movie-night",
             },
             {
-              href: "/discover/movie-night?setting=out",
+              href: dinnerAndMovie
+                ? planLink(dinnerAndMovie.ideaId, { title: item.id, from: "movie-night" })
+                : "/discover/movie-night?setting=out",
               title: "Dinner + movie",
-              hint: "Dinner near a cinema, then the film",
+              hint: dinnerAndMovie ? "Dinner near a cinema, timed to this film" : "Dinner near a cinema, then the film",
               icon: "date-night",
             },
             {

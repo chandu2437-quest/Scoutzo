@@ -17,6 +17,8 @@ export type HomeIdea = {
   photo: string | null;
   /** True for the two-stop idea the first card plans with real places nearby. */
   planNearby: boolean;
+  /** A "Plan it" link (starts planning at once) for ideas the engine can plan; otherwise the idea page. */
+  href: string | null;
 };
 
 type Option = CombinationResponse["options"][number];
@@ -87,7 +89,7 @@ function IdeaCard({ idea, option }: { idea: HomeIdea; option: Option | null | "l
 
   return (
     <Link
-      href={`/experiences/${idea.id}?from=${encodeURIComponent(idea.occasion)}`}
+      href={idea.href ?? `/experiences/${idea.id}?from=${encodeURIComponent(idea.occasion)}`}
       className={`group flex h-full flex-col overflow-hidden rounded-2xl border bg-surface transition hover:border-accent focus-visible:border-accent ${
         planned ? "border-accent/40" : "border-border"
       }`}
@@ -129,7 +131,7 @@ function IdeaCard({ idea, option }: { idea: HomeIdea; option: Option | null | "l
         <p className="mt-auto flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pt-1.5 text-[13px] text-muted">
           <span>{idea.facts.join(" · ")}</span>
           {/* The whole card is the link; the words are a hint where there's room. */}
-          <span className="hidden font-semibold text-accent sm:inline">{planned ? "Plan this →" : "See places →"}</span>
+          <span className="hidden font-semibold text-accent sm:inline">{idea.href ? "Plan it →" : planned ? "Plan this →" : "See places →"}</span>
         </p>
       </div>
     </Link>

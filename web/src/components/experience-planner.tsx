@@ -71,7 +71,13 @@ export function ExperiencePlanner({
   cuisines,
   favouriteCuisines,
   signedIn,
+  films = [],
+  initial = {},
 }: {
+  /** Dinner & a movie: films showing nearby (the provider's now-showing list), plus one asked for by a link. */
+  films?: { id: string; title: string }[];
+  /** Choices from a link (`?plan=1&date=…&start=…&title=…&people=…`); `autoStart` plans at once. */
+  initial?: { date?: string | null; start?: string | null; titleId?: string | null; people?: number | null; autoStart?: boolean };
   template: PlannerTemplate;
   country: string;
   /** Today and the next 6 days in the viewer's zone (the forecast range): value "YYYY-MM-DD", label "Today", "Wed 26". */
@@ -85,12 +91,13 @@ export function ExperiencePlanner({
   const formId = useId();
   const [prefs, setPrefs] = useState<PlanPreferences>({
     templateSlug: template.slug,
-    date: dates[0]?.value ?? null,
-    start: null,
-    partySize: defaultPeople,
+    date: dates.some((d) => d.value === initial.date) ? initial.date! : (dates[0]?.value ?? null),
+    start: initial.start ?? null,
+    partySize: initial.people ?? defaultPeople,
     budget: null,
     mode: "car",
     cuisine: null,
+    titleId: initial.titleId ?? null,
   });
   const [budgetText, setBudgetText] = useState("");
   const [result, setResult] = useState<GenerateResponse | null>(null);
@@ -111,17 +118,6 @@ export function ExperiencePlanner({
   const [asked, setAsked] = useState<PlanPreferences | null>(null);
 
   const memoKey = JSON.stringify({ ...prefs, budgetText });
-  useEffect(() => {
-    const hit = memory.get(memoKey);
-    if (hit && Date.now() - hit.at < memoryMs && !result) {
-      // Restored from this tab's memory after Back; not derived state.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setResult(hit.data);
-      setAsked(JSON.parse(memoKey) as PlanPreferences);
-    }
-    // Only on mount: later changes wait for "Plan it".
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // Re-render each minute so "checked … ago" and the expiry stay honest.
   useEffect(() => {
     if (!result) return;
@@ -129,21 +125,38 @@ export function ExperiencePlanner({
     return () => clearInterval(t);
   }, [result]);
 
+  const sectionRef = useRef<HTMLElement>(null);
+  /** The choices in the address, so a plan can be shared or reloaded (replaceState: no new history entry, no server render). */
+  const syncUrl = (p: PlanPreferences) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("plan", "1");
+      const set = (k: string, v: string | null) => (v ? url.searchParams.set(k, v) : url.searchParams.delete(k));
+      set("date", p.date);
+      set("start", p.start);
+      set("title", p.titleId);
+      set("people", String(p.partySize));
+      url.hash = "plan";
+      window.history.replaceState(window.history.state, "", url);
+    } catch {}
+  };
   const budgetInvalid = budgetText.trim() !== "" && !(Number(budgetText) > 0);
   const currencySymbol = country === "IN" ? "₹" : "$";
 
-  const generate = () => {
+  const generate = (next: PlanPreferences = prefs) => {
     if (budgetInvalid) return;
     const id = ++request.current;
     setError(null);
     setWaiting(true);
-    const body = { ...prefs, budget: budgetText.trim() === "" ? null : Number(budgetText) };
+    const body = { ...next, budget: budgetText.trim() === "" ? null : Number(budgetText) };
+    const key = JSON.stringify({ ...next, budgetText });
+    syncUrl(next);
     start(async () => {
       const answer = await generateExperience(body);
       if (id !== request.current) return; // cancelled or superseded
       setWaiting(false);
       if (answer.ok) {
-        memory.set(memoKey, { at: Date.now(), data: answer.data });
+        memory.set(key, { at: Date.now(), data: answer.data });
         setResult(answer.data);
         setAsked(body);
         setEdits({});
@@ -155,6 +168,22 @@ export function ExperiencePlanner({
       }
     });
   };
+
+  useEffect(() => {
+    const hit = memory.get(memoKey);
+    if (hit && Date.now() - hit.at < memoryMs && !result) {
+      // Restored from this tab's memory after Back; not derived state.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setResult(hit.data);
+      setAsked(JSON.parse(memoKey) as PlanPreferences);
+    } else if (initial.autoStart) {
+      // Opened from a "Plan it" link: the tap was the request.
+      generate();
+    }
+    if (initial.autoStart) sectionRef.current?.scrollIntoView({ block: "start" });
+    // Only on mount: later changes wait for "Plan it".
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cancel = () => {
     request.current++;
@@ -196,7 +225,12 @@ export function ExperiencePlanner({
   const others = cuisines.filter((c) => !favouriteCuisines.includes(c.code));
 
   return (
-    <section aria-labelledby={`${formId}-title`} className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+    <section
+      ref={sectionRef}
+      id="plan"
+      aria-labelledby={`${formId}-title`}
+      className="scroll-mt-20 space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5"
+    >
       <div>
         <h2 id={`${formId}-title`} className="text-lg font-semibold tracking-tight">
           Plan it for real
@@ -263,6 +297,22 @@ export function ExperiencePlanner({
             className="h-11 w-full rounded-lg border border-border bg-bg px-3 text-sm"
           />
         </Field>
+        {films.length > 0 && (
+          <Field label="Movie">
+            <select
+              value={prefs.titleId ?? ""}
+              onChange={(e) => setPrefs({ ...prefs, titleId: e.target.value || null })}
+              className="h-11 w-full rounded-lg border border-border bg-bg px-2 text-sm"
+            >
+              <option value="">Most popular nearby</option>
+              {films.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.title}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         {template.takesCuisine && cuisines.length > 0 && (
           <Field label="Cuisine">
             <select
@@ -330,7 +380,7 @@ export function ExperiencePlanner({
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm">
           <span>{error.text}</span>
           {error.retry && (
-            <button type="button" onClick={generate} className="h-11 rounded-lg border border-border px-3 font-semibold">
+            <button type="button" onClick={() => generate()} className="h-11 rounded-lg border border-border px-3 font-semibold">
               Try again
             </button>
           )}
@@ -347,7 +397,16 @@ export function ExperiencePlanner({
           budget={budgetText.trim() === "" ? null : Number(budgetText)}
           signedIn={signedIn}
           onSave={save}
-          onRefresh={generate}
+          onRefresh={() => generate()}
+          onTomorrow={
+            dates[1] && prefs.date === dates[0]?.value
+              ? () => {
+                  const next = { ...prefs, date: dates[1].value, start: null };
+                  setPrefs(next);
+                  generate(next);
+                }
+              : null
+          }
           now={now}
           asked={asked}
           onApply={apply}
@@ -402,7 +461,10 @@ function Results({
   onApply,
   undo,
   onUndo,
+  onTomorrow,
 }: {
+  /** Set when the answer is for today and tomorrow is in range: one tap to plan tomorrow instead. */
+  onTomorrow: (() => void) | null;
   asked: PlanPreferences | null;
   onApply: (a: StepAlternative) => void;
   undo: { before: ExperienceCandidate; text: string } | null;
@@ -425,6 +487,11 @@ function Results({
         <p className="font-semibold">No itinerary fits right now.</p>
         <p className="text-muted">{result.note ?? "Try another day or a later start, or walk/drive instead."}</p>
         <MissingList missing={result.missing} />
+        {onTomorrow && (
+          <button type="button" onClick={onTomorrow} className="h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg hover:opacity-90">
+            Try tomorrow
+          </button>
+        )}
       </div>
     );
   }
