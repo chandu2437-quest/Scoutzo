@@ -236,5 +236,23 @@ composition needs Discovery's providers.
   genre, a bad language); locally with real data in Lewisville (Project Hail Mary on Prime Video and others, a comedy
   pick on Netflix, builder hand-off, 390 px).
 
+## Step 8: your streaming services
+
+- **Saved** in Users preferences (`users.Preferences.StreamingServices`, migration `AddStreamingServices`): the feed's
+  provider ids (TMDB's, e.g. "8" Netflix), up to 30. `PUT /api/users/me/preferences` without `streamingServices` keeps
+  what's saved (forms that don't show it); an empty list clears it. `UserPreferencesSnapshot.StreamingServices` for other
+  modules; `maxStreamingServices` in the options.
+- **Preferences page and onboarding:** "Streaming services you have", one chip per service the feed lists in the
+  viewer's country (subscription, free or with ads, from `GET /api/availability/providers`), up to 10. A chip carries
+  the service's ids with its plans and store copies ("Netflix" = Netflix + Netflix Standard with Ads; "HBO Max" + HBO Max
+  Amazon Channel), so any of them counts.
+- **Night in:** signed in, films included on your services come first, then other included ones, then rent/buy; your
+  services lead each film's list and are marked "yours" (`StreamingOffer.Yours`); the reason says "On your Netflix".
+- **Limit:** the film pool is still the popular films for the language (and genre); films on your services outside it
+  aren't searched for.
+- **Checked:** composer test (a viewer with Netflix gets the Netflix film first, marked yours), database test (save, kept
+  by forms that don't send it, clear, bad id), browser (pick Disney Plus and Netflix, saved after reload, a comedy night in
+  shows Netflix "· yours").
+
 ## Next steps
 6. Later: weather (NWS), live-event specials, optional AI naming and ranking.

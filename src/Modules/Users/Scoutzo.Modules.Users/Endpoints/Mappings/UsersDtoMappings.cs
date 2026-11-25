@@ -54,7 +54,8 @@ internal static class UsersDtoMappings
         x.MovieLanguages,
         x.MaxInterests,
         x.MaxCuisines,
-        x.MaxMovieGenres);
+        x.MaxMovieGenres,
+        x.MaxStreamingServices);
 
     public static PreferenceOptionsResponse ToModel(this PreferenceOptionsResponseDto x) => new(
         [.. x.Interests.Select(i => i.ToModel())],
@@ -62,21 +63,24 @@ internal static class UsersDtoMappings
         x.MovieLanguages,
         x.MaxInterests,
         x.MaxCuisines,
-        x.MaxMovieGenres);
+        x.MaxMovieGenres,
+        x.MaxStreamingServices);
 
     public static PreferencesResponseDto ToDto(this PreferencesResponse x) => new(
         x.Interests,
         x.Cuisines,
         x.MovieGenres,
         x.MovieLanguages,
-        x.UpdatedAt);
+        x.UpdatedAt,
+        x.StreamingServices ?? []);
 
     public static PreferencesResponse ToModel(this PreferencesResponseDto x) => new(
         x.Interests,
         x.Cuisines,
         x.MovieGenres,
         x.MovieLanguages,
-        x.UpdatedAt);
+        x.UpdatedAt,
+        x.StreamingServices);
 
     public static RecentSearchesResponseDto ToDto(this RecentSearchesResponse x) => new(
         [.. x.Items.Select(i => i.ToDto())]);
@@ -142,13 +146,15 @@ internal static class UsersDtoMappings
         x.Interests,
         x.Cuisines,
         x.MovieGenres,
-        x.MovieLanguages);
+        x.MovieLanguages,
+        x.StreamingServices);
 
     public static UpdatePreferencesRequest ToModel(this UpdatePreferencesRequestDto x) => new(
         x.Interests,
         x.Cuisines,
         x.MovieGenres,
-        x.MovieLanguages);
+        x.MovieLanguages,
+        x.StreamingServices);
 
     public static VerifyEmailRequestDto ToDto(this VerifyEmailRequest x) => new(
         x.UserId,

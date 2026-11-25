@@ -9,7 +9,7 @@ internal sealed class PreferencesRepository(UsersDbContext db) : IPreferencesRep
 {
     public async Task<PreferencesRecord?> GetAsync(Guid userId, CancellationToken cancellationToken) =>
         await db.Preferences.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken) is { } p
-            ? new PreferencesRecord(p.Interests, p.Cuisines, p.MovieGenres, p.MovieLanguages, p.UpdatedAt)
+            ? new PreferencesRecord(p.Interests, p.Cuisines, p.MovieGenres, p.MovieLanguages, p.UpdatedAt, p.StreamingServices)
             : null;
 
     public async Task SaveAsync(Guid userId, PreferencesRecord preferences, CancellationToken cancellationToken)
@@ -21,7 +21,8 @@ internal sealed class PreferencesRepository(UsersDbContext db) : IPreferencesRep
             db.Preferences.Add(row);
         }
 
-        row.Replace(preferences.Interests, preferences.Cuisines, preferences.MovieGenres, preferences.MovieLanguages, preferences.UpdatedAt);
+        row.Replace(preferences.Interests, preferences.Cuisines, preferences.MovieGenres, preferences.MovieLanguages,
+            preferences.StreamingServices ?? [], preferences.UpdatedAt);
         await db.SaveChangesAsync(cancellationToken);
     }
 }

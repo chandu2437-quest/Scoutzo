@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { LogoMark } from "@/components/logo";
 import { PreferencesForm } from "@/components/preferences-form";
 import { preferenceGroups } from "@/components/preferences-groups";
+import { getProviders } from "@/lib/api/availability";
+import { getViewerLocation } from "@/lib/location";
 import { getMyPreferences, getPreferenceChoices } from "@/lib/api/preferences";
 import { getCurrentUser } from "@/lib/api/session";
 
@@ -26,7 +28,8 @@ async function Welcome({ searchParams }: { searchParams: Promise<Record<string, 
   const user = await getCurrentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
 
-  const [choices, saved] = await Promise.all([getPreferenceChoices(), getMyPreferences()]);
+  const { country } = await getViewerLocation();
+  const [choices, saved, providers] = await Promise.all([getPreferenceChoices(), getMyPreferences(), getProviders(country)]);
   if (!choices) redirect(next);
 
   return (
@@ -39,7 +42,7 @@ async function Welcome({ searchParams }: { searchParams: Promise<Record<string, 
           Preferences.
         </p>
       </div>
-      <PreferencesForm groups={preferenceGroups(choices, saved)} onboarding next={next} />
+      <PreferencesForm groups={preferenceGroups(choices, saved, providers)} onboarding next={next} />
     </>
   );
 }

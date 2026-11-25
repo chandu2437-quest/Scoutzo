@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
+using Scoutzo.BuildingBlocks.Security;
 using Scoutzo.Modules.Availability.Contracts;
+using Scoutzo.Modules.Users.Contracts;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Discovery.BusinessObjects;
 using Scoutzo.Modules.Experiences.Contracts;
@@ -26,6 +28,8 @@ internal sealed partial class ExperienceComposer(
     ILiveDataCoverage coverage,
     ICatalogQueries catalog,
     IWatchOptions watchOptions,
+    ICurrentUser currentUser,
+    IUserPreferencesQueries userPreferences,
     NowShowingManager nowShowing,
     TravelTimes travel,
     TimeProvider time,

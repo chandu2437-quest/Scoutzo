@@ -31,14 +31,16 @@ public sealed record PreferenceOptionsResponseDto(
     IReadOnlyList<string> MovieLanguages,
     int MaxInterests,
     int MaxCuisines,
-    int MaxMovieGenres);
+    int MaxMovieGenres,
+    int MaxStreamingServices);
 
 public sealed record PreferencesResponseDto(
     IReadOnlyList<string> Interests,
     IReadOnlyList<string> Cuisines,
     IReadOnlyList<string> MovieGenres,
     IReadOnlyList<string> MovieLanguages,
-    DateTimeOffset? UpdatedAt);
+    DateTimeOffset? UpdatedAt,
+    IReadOnlyList<string> StreamingServices);
 
 public sealed record RecentSearchesResponseDto(
     IReadOnlyList<RecentSearchItemDto> Items);
@@ -74,7 +76,8 @@ public sealed record UpdatePreferencesRequestDto(
     IReadOnlyList<string>? Interests,
     IReadOnlyList<string>? Cuisines,
     IReadOnlyList<string>? MovieGenres,
-    IReadOnlyList<string>? MovieLanguages);
+    IReadOnlyList<string>? MovieLanguages,
+    IReadOnlyList<string>? StreamingServices = null);
 
 public sealed record VerifyEmailRequestDto(
     Guid? UserId,

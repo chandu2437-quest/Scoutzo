@@ -22,6 +22,9 @@ public sealed class UserPreferences
 
     public List<string> MovieLanguages { get; private set; } = [];
 
+    /// <summary>The availability feed's provider ids of services the user has.</summary>
+    public List<string> StreamingServices { get; private set; } = [];
+
     public DateTimeOffset UpdatedAt { get; private set; }
 
     public void Replace(
@@ -29,12 +32,14 @@ public sealed class UserPreferences
         IReadOnlyList<string> cuisines,
         IReadOnlyList<string> movieGenres,
         IReadOnlyList<string> movieLanguages,
+        IReadOnlyList<string> streamingServices,
         DateTimeOffset now)
     {
         Interests = [.. interests];
         Cuisines = [.. cuisines];
         MovieGenres = [.. movieGenres];
         MovieLanguages = [.. movieLanguages];
+        StreamingServices = [.. streamingServices];
         UpdatedAt = now;
     }
 }

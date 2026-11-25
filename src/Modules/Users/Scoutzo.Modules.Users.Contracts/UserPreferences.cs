@@ -5,11 +5,13 @@ namespace Scoutzo.Modules.Users.Contracts;
 /// <param name="Cuisines">Cuisine codes from the Users module's list, e.g. "south-indian".</param>
 /// <param name="MovieGenres">Catalog genre codes, e.g. "thriller".</param>
 /// <param name="MovieLanguages">ISO 639-1 codes, e.g. "te".</param>
+/// <param name="StreamingServices">The availability feed's provider ids of services the user has, e.g. "8" (Netflix); null = none saved.</param>
 public sealed record UserPreferencesSnapshot(
     IReadOnlyList<string> Interests,
     IReadOnlyList<string> Cuisines,
     IReadOnlyList<string> MovieGenres,
-    IReadOnlyList<string> MovieLanguages);
+    IReadOnlyList<string> MovieLanguages,
+    IReadOnlyList<string>? StreamingServices = null);
 
 /// <summary>Read side of a user's preferences for other modules (e.g. Discovery ranks ideas by interests).</summary>
 public interface IUserPreferencesQueries

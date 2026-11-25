@@ -2404,6 +2404,8 @@ export interface components {
             maxCuisines: number;
             /** Format: int32 */
             maxMovieGenres: number;
+            /** Format: int32 */
+            maxStreamingServices: number;
         };
         PreferencesResponse: {
             interests: string[];
@@ -2412,6 +2414,7 @@ export interface components {
             movieLanguages: string[];
             /** Format: date-time */
             updatedAt: null | string;
+            streamingServices: string[];
         };
         PriceRange: {
             /** Format: double */
@@ -2821,6 +2824,7 @@ export interface components {
             logoPath: null | string;
             access: string;
             link: string;
+            yours: boolean;
         };
         TagValue: {
             code: string;
@@ -2971,6 +2975,7 @@ export interface components {
             cuisines: null | string[];
             movieGenres: null | string[];
             movieLanguages: null | string[];
+            streamingServices?: null | string[];
         };
         UpdateRsvpSettingsRequest: {
             allowExtras: null | boolean;

@@ -17,7 +17,15 @@ export async function savePreferences(_: PreferencesFormState, form: FormData): 
   const list = (name: string) => form.getAll(name).map(String);
   const result = await sessionFetch<Preferences>("/api/users/me/preferences", {
     method: "PUT",
-    body: { interests: list("interests"), cuisines: list("cuisines"), movieGenres: list("movieGenres"), movieLanguages: list("movieLanguages") },
+    body: {
+      interests: list("interests"),
+      cuisines: list("cuisines"),
+      movieGenres: list("movieGenres"),
+      movieLanguages: list("movieLanguages"),
+      // Each chip carries a service's ids ("8,1796"); null keeps what's saved when the form didn't show services.
+      streamingServices:
+        form.get("hasStreamingServices") === "1" ? [...new Set(list("streamingServices").flatMap((v) => v.split(",")))].slice(0, 30) : null,
+    },
   });
   if (!result.ok) {
     if (result.status === 401) redirect(`/login?next=${encodeURIComponent("/preferences")}`);

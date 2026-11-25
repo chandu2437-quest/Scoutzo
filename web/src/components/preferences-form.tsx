@@ -8,7 +8,7 @@ type Choice = { code: string; name: string };
 
 export type PreferenceGroup = {
   /** Form field name, matching the API (interests, cuisines, movieGenres, movieLanguages). */
-  name: "interests" | "cuisines" | "movieGenres" | "movieLanguages";
+  name: "interests" | "cuisines" | "movieGenres" | "movieLanguages" | "streamingServices";
   title: string;
   description: string;
   choices: Choice[];
@@ -40,6 +40,8 @@ export function PreferencesForm({ groups, onboarding, next }: { groups: Preferen
     <form action={action} onSubmit={() => setDirty(false)} className="space-y-6">
       {onboarding && <input type="hidden" name="onboarding" value="1" />}
       {next && <input type="hidden" name="next" value={next} />}
+      {/* Services are saved only by forms that show them (others leave them as they are). */}
+      {groups.some((g) => g.name === "streamingServices") && <input type="hidden" name="hasStreamingServices" value="1" />}
 
       {groups.map((group) => {
         const list = picked[group.name] ?? [];

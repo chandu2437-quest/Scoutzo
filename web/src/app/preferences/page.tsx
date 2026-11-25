@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PreferencesForm } from "@/components/preferences-form";
 import { preferenceGroups } from "@/components/preferences-groups";
+import { getProviders } from "@/lib/api/availability";
+import { getViewerLocation } from "@/lib/location";
 import { getMyPreferences, getPreferenceChoices } from "@/lib/api/preferences";
 import { getCurrentUser, sessionFetch } from "@/lib/api/session";
 import { RecentSearches, type RecentSearchItem } from "@/components/recent-searches";
@@ -38,9 +40,10 @@ export default function PreferencesPage() {
 
 async function Form() {
   if (!(await getCurrentUser())) redirect("/login?next=/preferences");
-  const [choices, saved] = await Promise.all([getPreferenceChoices(), getMyPreferences()]);
+  const { country } = await getViewerLocation();
+  const [choices, saved, providers] = await Promise.all([getPreferenceChoices(), getMyPreferences(), getProviders(country)]);
   if (!choices) return <p className="text-sm text-muted">Preferences aren&apos;t available right now. Please try again later.</p>;
-  return <PreferencesForm groups={preferenceGroups(choices, saved)} />;
+  return <PreferencesForm groups={preferenceGroups(choices, saved, providers)} />;
 }
 
 async function Recent() {

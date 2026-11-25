@@ -421,7 +421,7 @@ internal static class DiscoveryDtoMappings
         [.. s.Evidence.Select(e => new StepEvidenceDto(e.Provider, e.Capability, e.ObservedAtUtc, e.SourceUrl))],
         s.Note,
         s.Streaming is { } st ? new StepStreamingDto(st.TitleId, st.Title, st.Year, st.PosterPath, st.RuntimeMinutes, st.Rating,
-            [.. st.Offers.Select(o => new StreamingOfferDto(o.Provider, o.LogoPath, o.Access, o.Link))]) : null);
+            [.. st.Offers.Select(o => new StreamingOfferDto(o.Provider, o.LogoPath, o.Access, o.Link, o.Yours))]) : null);
 
     public static PlanLegDto ToDto(this PlanLeg l) => new(l.From, l.To, l.Mode, l.DistanceMeters, l.Minutes, l.BufferMinutes, l.Source, l.TrafficAware);
 

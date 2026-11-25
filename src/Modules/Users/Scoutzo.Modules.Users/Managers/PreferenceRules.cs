@@ -17,6 +17,12 @@ internal static partial class PreferenceRules
     public const int MaxCuisines = 12;
     public const int MaxMovieGenres = 12;
 
+    /// <summary>Provider ids (a service and its plans, e.g. Netflix and Netflix with ads, are separate ids).</summary>
+    public const int MaxStreamingServices = 30;
+
+    /// <summary>The availability feed's provider ids are numbers (TMDB's).</summary>
+    public static bool IsProviderId(string id) => id.Length is > 0 and <= 10 && id.All(char.IsAsciiDigit);
+
     public static IReadOnlyList<PreferenceOption> Cuisines(ExperienceVocabulary vocabulary) =>
         [.. vocabulary.Cuisines.Select(c => new PreferenceOption(c.Code, c.Name))];
 

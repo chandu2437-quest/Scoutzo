@@ -45,6 +45,7 @@ internal sealed class UsersDbContext(DbContextOptions<UsersDbContext> options)
             e.PrimitiveCollection(p => p.Cuisines).HasMaxLength(1000);
             e.PrimitiveCollection(p => p.MovieGenres).HasMaxLength(1000);
             e.PrimitiveCollection(p => p.MovieLanguages).HasMaxLength(200);
+            e.PrimitiveCollection(p => p.StreamingServices).HasMaxLength(400);
         });
         builder.Entity<SearchHistoryEntry>(e =>
         {

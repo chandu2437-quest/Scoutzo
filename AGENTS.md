@@ -413,6 +413,8 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     - **Step 7:** at-home movie night: films streaming in the viewer's country (Catalog `GetPopularAsync` + Availability
       `IWatchOptions`, TMDB/JustWatch), language first, optional genre or a film from its page ("Watch it at home");
       Snacks then the film for its runtime; included before rent/buy; no prices.
+    - **Step 8:** streaming services you have (Users preferences, provider ids; one chip per service with its plans);
+      a night in puts films on your services first and marks them "yours".
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
