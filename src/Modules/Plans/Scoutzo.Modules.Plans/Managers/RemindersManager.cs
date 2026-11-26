@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Scoutzo.Modules.Ingestion.Contracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -19,9 +20,11 @@ internal sealed class ReminderOptions
     /// How early a reminder may go out, matching how often the Worker runs (hourly in Azure: a "2 hours before" reminder
     /// arrives 2–3 hours before). Never later than its due time while the Worker is running.
     /// </summary>
+    [Range(0, 240)]
     public int SendAheadMinutes { get; set; } = 60;
 
     /// <summary>Delivery attempts per plan start before giving up (dead-lettered).</summary>
+    [Range(1, 20)]
     public int MaxAttempts { get; set; } = 4;
 
     /// <summary>The web app's address for the email's link (shared with account emails: <c>App:PublicUrl</c>).</summary>
@@ -34,6 +37,7 @@ internal sealed class ReminderOptions
     public Uri? WakeupBlobUri { get; set; }
 
     /// <summary>The Worker checks the database at least this often even when the note says nothing is due.</summary>
+    [Range(1, 168)]
     public int FullCheckHours { get; set; } = 24;
 }
 

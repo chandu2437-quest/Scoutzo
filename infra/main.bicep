@@ -19,6 +19,10 @@ param deployApps bool = false
 param apiImage string = ''
 param webImage string = ''
 
+@description('Which settings the apps load (config/appsettings.{name}.json): Production, or Staging for UAT.')
+@allowed(['Production', 'Staging'])
+param appEnvironment string = 'Production'
+
 @description('The web app\'s public address, used for links in emails.')
 param publicUrl string = 'https://scoutzo.app'
 
@@ -204,11 +208,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = if (deployApps) {
             { name: 'MovieGlu__Client', secretRef: 'movieglu-client' }
             { name: 'MovieGlu__Territories__US__ApiKey', secretRef: 'movieglu-us-api-key' }
             { name: 'MovieGlu__Territories__US__Authorization', secretRef: 'movieglu-us-authorization' }
-            { name: 'FeatureManagement__LiveData.movieglu', value: 'true' }
             // Links in account emails point here.
             { name: 'App__PublicUrl', value: publicUrl }
-            // EF Core takes a lock while migrating, so replicas starting together are safe.
-            { name: 'Database__MigrateOnStartup', value: 'true' }
+            // Other settings (flags, providers' countries, migrations on startup) come from config/ and the host's appsettings.
+            { name: 'ASPNETCORE_ENVIRONMENT', value: appEnvironment }
           ]
           probes: [
             {

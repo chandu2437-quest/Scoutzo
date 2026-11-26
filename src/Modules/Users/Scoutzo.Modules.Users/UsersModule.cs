@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Users.Contracts;
 using Scoutzo.Modules.Users.DataObjects;
 using Scoutzo.Modules.Users.Endpoints;
@@ -76,7 +77,7 @@ public sealed class UsersModule : IModule
         services.Configure<EmailConfirmationTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromDays(AccountEmails.VerificationLinkDays));
 
         services.AddMemoryCache();
-        services.AddOptions<AppLinkOptions>().Bind(configuration.GetSection(AppLinkOptions.Section));
+        services.AddSettings<AppLinkOptions>(configuration, AppLinkOptions.Section);
         // Repositories: preferences in SQL Server when a database is configured (signing in needs one anyway).
         services.AddSingleton<EmptyPreferencesRepository>();
         services.AddScoped<PreferencesRepository>();

@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Collections.Contracts;
 using Scoutzo.Modules.Collections.Endpoints;
 using Scoutzo.Modules.Collections.Managers;
@@ -25,7 +26,7 @@ public sealed class CollectionsModule : IModule
         services.AddScoped<ICollectionsRepository, CollectionsRepository>();
 
         // Managers (the saved-items contract is answered by the manager)
-        services.AddOptions<Limits>().Bind(configuration.GetSection("Collections:Limits"));
+        services.AddSettings<Limits>(configuration, Limits.Section);
         services.AddScoped<CollectionsManager>();
         services.AddScoped<ISavedItemsQueries>(sp => sp.GetRequiredService<CollectionsManager>());
     }

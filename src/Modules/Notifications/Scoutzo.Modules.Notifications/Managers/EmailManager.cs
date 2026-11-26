@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Scoutzo.Modules.Notifications.BusinessObjects;
 using Scoutzo.Modules.Notifications.Contracts;
 using Scoutzo.Modules.Notifications.ExternalServices;
@@ -11,8 +12,10 @@ internal sealed class EmailOptions
     public const string Section = "Email";
 
     /// <summary>Must be an address allowed in the ZeptoMail Mail Agent, on a verified domain.</summary>
+    [Required, EmailAddress]
     public string FromAddress { get; set; } = "noreply@scoutzo.app";
 
+    [Required]
     public string FromName { get; set; } = "Scoutzo";
 }
 

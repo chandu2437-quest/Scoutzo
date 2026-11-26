@@ -87,8 +87,9 @@ to be recorded here.
   - **Small print:** "Ticket prices and payment are on the booking site", the source and checked time, "Test data" in the
     sandbox. Countries without a provider keep "Cinemas near you".
 - **Switches:**
-  - **Development:** `appsettings.Development.json` turns the flag on for US + IN with `Sandbox: true`.
-  - **Production:** `appsettings.json` keeps `FeatureManagement:LiveData.movieglu` false and has no keys.
+  - **Production (and UAT):** `config/appsettings.json` turns `FeatureManagement:LiveData.movieglu` on for US; the keys
+    come from Key Vault.
+  - **Development:** `config/appsettings.Development.json` adds IN with `Sandbox: true`.
   - **Real data locally:** `MovieGlu__Sandbox=false` (spends the evaluation quota).
 
 ## Combined "In cinemas" list (TMDB + MovieGlu)

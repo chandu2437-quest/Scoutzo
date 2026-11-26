@@ -104,4 +104,7 @@ The workflow reads these repository **variables** (not secrets), set by `provisi
   ```
   DNS for sending: ZeptoMail's DKIM `TXT` and bounce `CNAME` records, plus `_dmarc` `TXT`, in Cloudflare (proxy off).
 - **App settings** (env vars) are set by `infra/main.bicep` on first provisioning and re-applied by the deploy workflow
-  with each new image, so a renamed setting ships together with the code that reads it.
+  with each new image, so a renamed setting ships together with the code that reads it. They carry only secrets
+  (Key Vault references), per-deployment addresses and `ASPNETCORE_ENVIRONMENT` / `DOTNET_ENVIRONMENT` (bicep
+  `appEnvironment`: `Production`, or `Staging` for a UAT deployment). Everything else, feature flags included, is in
+  `config/appsettings*.json` (see AGENTS.md → Settings).

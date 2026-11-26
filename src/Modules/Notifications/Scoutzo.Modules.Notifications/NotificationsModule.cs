@@ -1,4 +1,5 @@
 using Scoutzo.BuildingBlocks.Modules;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Notifications.Contracts;
 using Scoutzo.Modules.Notifications.ExternalServices;
 using Scoutzo.Modules.Notifications.ExternalServices.ZeptoMail;
@@ -18,12 +19,12 @@ public sealed class NotificationsModule : IModule
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
         // Managers
-        services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.Section));
+        services.AddSettings<EmailOptions>(configuration, EmailOptions.Section);
         services.AddScoped<IEmailSender, EmailManager>();
 
         // External services: ZeptoMail when ZeptoMail:ApiKey is set (user-secrets / Key Vault), otherwise one that only logs.
         // Read at resolve time so test hosts can override it.
-        services.AddOptions<ZeptoMailOptions>().Bind(configuration.GetSection(ZeptoMailOptions.Section));
+        services.AddSettings<ZeptoMailOptions>(configuration, ZeptoMailOptions.Section);
         services.AddHttpClient<ZeptoMailClient>((sp, http) =>
         {
             http.BaseAddress = sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.BaseUrl;

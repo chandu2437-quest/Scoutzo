@@ -13,6 +13,10 @@ param location string = resourceGroup().location
 @description('The Worker image, e.g. questacr….azurecr.io/worker:<sha>.')
 param workerImage string
 
+@description('Which settings the Worker loads (config/appsettings.{name}.json): Production, or Staging for UAT.')
+@allowed(['Production', 'Staging'])
+param appEnvironment string = 'Production'
+
 @description('The web app\'s public address, for the link in reminder emails.')
 param publicUrl string = 'https://scoutzo.app'
 
@@ -124,8 +128,7 @@ resource worker 'Microsoft.App/jobs@2024-03-01' = {
             { name: 'ZeptoMail__ApiKey', secretRef: 'zeptomail-api-key' }
             { name: 'GooglePlaces__ApiKey', secretRef: 'google-places-key' }
             { name: 'App__PublicUrl', value: publicUrl }
-            // Migrations are the API's job.
-            { name: 'Database__MigrateOnStartup', value: 'false' }
+            { name: 'DOTNET_ENVIRONMENT', value: appEnvironment }
             { name: 'Reminders__WakeupBlobUri', value: wakeupBlobUri }
             // Which managed identity DefaultAzureCredential uses (the apps' user-assigned one).
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }

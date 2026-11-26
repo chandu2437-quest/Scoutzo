@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Scoutzo.Modules.Ingestion.Contracts;
@@ -10,8 +12,10 @@ internal sealed class GooglePlacesOptions
 {
     public const string Section = "GooglePlaces";
 
+    [Secret]
     public string? ApiKey { get; set; }
 
+    [Required]
     public Uri BaseUrl { get; set; } = new("https://places.googleapis.com/v1/");
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);

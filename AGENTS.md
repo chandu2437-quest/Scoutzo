@@ -351,6 +351,18 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 - NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
 - Create new modules only with `scripts/new-module.sh <PascalName> "<purpose>"` (run it from Git Bash on Windows).
 - Secrets (TMDB token, Anthropic key, connection strings) go in user-secrets or environment variables, never in git.
+- **Settings** (`BuildingBlocks/Settings/ScoutzoSettings`):
+  - **Where:** `config/appsettings.json` holds the settings the API and Worker share, with production's values;
+    `config/appsettings.{Development|Staging|Production}.json` only what differs (Staging = UAT; it matches production
+    for now, so it's empty). Both hosts copy `config/` next to the app as `shared/` and load it before their own
+    `appsettings*.json`, which hold only what that host alone needs (API: CORS, migrations on; Worker: migrations off).
+  - **Checked:** bind options with `services.AddSettings<T>(configuration, T.Section)`: unknown keys are errors, data
+    annotations (`[Required]`, `[Range]`, …) run when the app starts (it won't start with a bad setting). Mark secrets
+    `[Secret]`.
+  - **Build checks** (`SettingsTests`): each host starts in each environment from the files alone; no file holds a
+    secret; every section in a file is one the code reads; host files don't repeat shared settings; every secret is
+    passed on by `infra/main.bicep` and `infra/worker.bicep` (or listed with why that host doesn't need it); every country
+    MovieGlu is on for in production has its keys in the template.
 - **Auth & security** (do not weaken): ASP.NET Core Identity with the HTTP-only, SameSite=Lax `scoutzo.auth` cookie;
   personal endpoints use `.RequireAuthorization()` and `ICurrentUser.RequiredUserId`, and every query filters by that
   user id (another user's data is a 404). Every state-changing `/api` request needs header `X-Scoutzo-Csrf: 1`

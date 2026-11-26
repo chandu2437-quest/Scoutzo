@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Security;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Availability;
 using Scoutzo.Modules.Catalog;
 using Scoutzo.Modules.Collections;
@@ -17,7 +18,7 @@ using Scoutzo.Modules.Plans;
 using Scoutzo.Modules.Releases;
 using Scoutzo.Modules.Users;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args).AddScoutzoSharedSettings();
 
 // Modules are registered here. scripts/new-module.sh adds new ones between the markers.
 IModule[] modules =

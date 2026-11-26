@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Scoutzo.Modules.Ingestion.Contracts;
 
 namespace Scoutzo.Modules.Ingestion.ExternalServices.LiveData;
@@ -59,6 +60,33 @@ internal sealed class LiveDataOptions
     public const string Section = "LiveData";
 
     public Dictionary<string, LiveDataProviderOptions> Providers { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public const string InvalidMessage =
+        "LiveData settings are incomplete: each provider needs countries (ISO 3166-1 alpha-2, e.g. US), and each flag "
+        + "FeatureManagement:LiveData.{id} that is on needs LiveData:Providers:{id}.";
+
+    /// <summary>What's wrong with the settings (empty when nothing is): checked when the app starts.</summary>
+    public static IReadOnlyList<string> Problems(LiveDataOptions options, IConfiguration configuration)
+    {
+        var problems = new List<string>();
+        foreach (var (id, provider) in options.Providers)
+        {
+            if (provider.Countries.Length == 0 || provider.Countries.Any(c => c is not { Length: 2 } || !c.All(char.IsAsciiLetterUpper)))
+            {
+                problems.Add($"LiveData:Providers:{id}:Countries");
+            }
+        }
+
+        foreach (var flag in configuration.GetSection("FeatureManagement").GetChildren().Where(f => f.Key.StartsWith("LiveData.", StringComparison.Ordinal)))
+        {
+            if (bool.TryParse(flag.Value, out var on) && on && !options.Providers.ContainsKey(flag.Key["LiveData.".Length..]))
+            {
+                problems.Add($"LiveData:Providers:{flag.Key["LiveData.".Length..]}");
+            }
+        }
+
+        return problems;
+    }
 }
 
 internal sealed class LiveDataProviderOptions

@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
 using Scoutzo.Modules.Notifications.BusinessObjects;
@@ -13,16 +15,20 @@ internal sealed class ZeptoMailOptions
     public const string Section = "ZeptoMail";
 
     /// <summary>The Mail Agent's Send Mail token, with or without its "Zoho-enczapikey " prefix.</summary>
+    [Secret]
     public string? ApiKey { get; set; }
 
     /// <summary>The account's data centre: api.zeptomail.com (global), .in (India) or .eu.</summary>
+    [Required]
     public Uri BaseUrl { get; set; } = new("https://api.zeptomail.com/");
 
     /// <summary>provision.sh stores "not-configured" in Key Vault when there is no key yet.</summary>
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey) && ApiKey.Trim() != "not-configured";
 
     public string AuthorizationHeader =>
-        ApiKey!.Trim().StartsWith("Zoho-enczapikey ", StringComparison.Ordinal) ? ApiKey.Trim() : $"Zoho-enczapikey {ApiKey!.Trim()}";
+        ApiKey?.Trim() is not { Length: > 0 } key ? ""
+        : key.StartsWith("Zoho-enczapikey ", StringComparison.Ordinal) ? key
+        : $"Zoho-enczapikey {key}";
 }
 
 /// <summary>

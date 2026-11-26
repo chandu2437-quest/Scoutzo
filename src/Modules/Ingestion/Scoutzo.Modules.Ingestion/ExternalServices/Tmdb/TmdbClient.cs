@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -12,14 +14,18 @@ internal sealed class TmdbOptions
     public const string Section = "Tmdb";
 
     /// <summary>TMDB "API Read Access Token" (v4 bearer token, preferred). A 32-character v3 "API Key" here also works.</summary>
+    [Secret]
     public string? ReadAccessToken { get; set; }
 
     /// <summary>TMDB v3 "API Key", sent as the <c>api_key</c> query parameter. Used only when no read token is set.</summary>
+    [Secret]
     public string? ApiKey { get; set; }
 
+    [Required]
     public Uri BaseUrl { get; set; } = new("https://api.themoviedb.org/3/");
 
     /// <summary>TMDB language for titles and overviews. Original titles always come back as well.</summary>
+    [Required, RegularExpression("^[a-z]{2}-[A-Z]{2}$")]
     public string Language { get; set; } = "en-US";
 
     public bool IsConfigured => BearerToken is not null || V3ApiKey is not null;
