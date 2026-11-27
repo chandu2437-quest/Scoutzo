@@ -429,6 +429,17 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       a night in puts films on your services first and marks them "yours".
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
+- **Scoutzo V3** (spec *Context-aware discovery & connected travel planning*; record and tracker in
+  `docs/scoutzo-v3-implementation.md`, flags `V3.*` served by `GET /api/context/features`):
+  - **Context module:** `GET /api/context/season` (holidays from Nager.Date for the US, India's fixed national holidays,
+    verified extras in `Context:Holidays` with their source; long weekends; the campaign whose window, 14 days before
+    to the end of the long weekend, includes today in the viewer's zone).
+  - **Occasion workspaces** (`V3.Workspaces`): `/discover/[occasion]` opens on results (`OccasionWorkspace`, sections in
+    `lib/workspaces.ts`, logic in `lib/workspace.ts`): picking a place re-centres the other sections; a new explore area
+    re-centres everything; locks and far-pick warnings; picks kept on the device a day; "Make it a plan" → Plan Builder.
+  - **Seasonal home** (`V3.SeasonalHome`): category shortcuts and the holiday banner above the welcome panel.
+  - **Tests:** `npm test` (Vitest), `npm run e2e` (Playwright against running apps; screenshots in
+    `docs/screenshots/v3/`).
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
   - **`robots.txt`** (`web/src/app/robots.ts`) allows only `/`.
   - **Rate limit:** `web/src/proxy.ts` limits each IP to 120 page or server-action requests a minute, or 20 for bots and

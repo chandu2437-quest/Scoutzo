@@ -9,6 +9,7 @@ using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Availability;
 using Scoutzo.Modules.Catalog;
 using Scoutzo.Modules.Collections;
+using Scoutzo.Modules.Context;
 using Scoutzo.Modules.Discovery;
 using Scoutzo.Modules.Enrichment;
 using Scoutzo.Modules.Experiences;
@@ -35,6 +36,7 @@ IModule[] modules =
     new CollectionsModule(),
     new ExperiencesModule(),
     new PlansModule(),
+    new ContextModule(),
     // </modules>
 ];
 builder.Services.AddScoutzoMarkets(builder.Configuration);

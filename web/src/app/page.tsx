@@ -13,6 +13,7 @@ import { ScrollRow } from "@/components/scroll-row";
 import { TimeZoneSync } from "@/components/time-zone-sync";
 import { TitleRowSkeleton } from "@/components/title-row";
 import { PosterPanel } from "@/components/poster-panel";
+import { SeasonalHome } from "@/components/seasonal-home";
 import { getNowShowing, recommend } from "@/lib/api/discovery";
 import { getOccasions, getPlannableIdeas, listExperiences, type ExperienceSummary } from "@/lib/api/experiences";
 import { listPlans } from "@/lib/api/plans";
@@ -40,6 +41,9 @@ const newOnOttDays = 60;
 export default function HomePage() {
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
+      <Suspense fallback={null}>
+        <SeasonalHome />
+      </Suspense>
       <Suspense fallback={<div className="h-52 animate-pulse rounded-2xl bg-surface" />}>
         <Welcome />
       </Suspense>

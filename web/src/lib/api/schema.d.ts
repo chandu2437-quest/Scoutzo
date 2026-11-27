@@ -1352,6 +1352,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/context/season": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upcoming holidays, long weekends and today's seasonal campaign for a country and state, in the viewer's time zone.
+         * @description country: ISO 3166-1 alpha-2. region: state code without the country (TX, TG). timeZone: IANA zone that decides today (default: the country's main zone). Every holiday names its source.
+         */
+        get: operations["Context_GetSeason"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/context/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which V3 screens are switched on (FeatureManagement:V3.*), so the web shows new screens only when ready. */
+        get: operations["Context_GetFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1730,6 +1767,11 @@ export interface components {
         ExtrasDecisionRequest: {
             approve: null | boolean;
         };
+        Features: {
+            workspaces: boolean;
+            seasonalHome: boolean;
+            trips: boolean;
+        };
         ForgotPasswordRequest: {
             email: null | string;
         };
@@ -1785,6 +1827,13 @@ export interface components {
             capacity: null | number;
             /** Format: int32 */
             spotsLeft: null | number;
+        };
+        Holiday: {
+            /** Format: date */
+            date: string;
+            name: string;
+            regions: string[];
+            source: string;
         };
         /** @enum {unknown} */
         HomePlacesKind: "food" | "activity" | null;
@@ -1912,6 +1961,16 @@ export interface components {
         LoginRequest: {
             email: null | string;
             password: null | string;
+        };
+        LongWeekend: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            bridgeDays: number;
         };
         Market: {
             country: string;
@@ -2638,6 +2697,27 @@ export interface components {
         SchedulePlanRequest: {
             acknowledgedWarnings?: null | string[];
             timeChoices?: null | components["schemas"]["PlanTimeChoice"][];
+        };
+        SeasonalCampaign: {
+            key: string;
+            title: string;
+            subtitle: string;
+            holiday: components["schemas"]["Holiday"];
+            longWeekend: null | components["schemas"]["LongWeekend"];
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            occasions: string[];
+        };
+        SeasonResponse: {
+            /** Format: date */
+            today: string;
+            timeZone: string;
+            campaign: null | components["schemas"]["SeasonalCampaign"];
+            upcoming: components["schemas"]["Holiday"][];
+            longWeekends: components["schemas"]["LongWeekend"][];
+            notes: string[];
         };
         SetPlanItemPlaceRequest: {
             placeId: null | string;
@@ -6000,6 +6080,59 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Context_GetSeason: {
+        parameters: {
+            query?: {
+                country?: string;
+                region?: string;
+                timeZone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Context_GetFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Features"];
+                };
             };
         };
     };
