@@ -201,6 +201,8 @@ export async function browsePlaces(input: {
   longitude: number | null;
   /** Free text from the header search, e.g. "pizza"; replaces the kind. */
   query?: string | null;
+  /** The city the area is in; default the viewer's. Null for an area somewhere else (a trip's destination). */
+  city?: string | null;
 }): Promise<BrowsePlacesResponse | null> {
   if ((input.category !== "restaurants" && input.category !== "activities") || (input.kind && !cuisineCode.test(input.kind))) return null;
   const query = input.query?.replace(/\s+/g, " ").trim().slice(0, 60) || null;
@@ -214,7 +216,7 @@ export async function browsePlaces(input: {
         kind: query ? null : input.kind,
         query,
         country: location.country,
-        city: location.city ?? null,
+        city: input.city !== undefined ? input.city?.trim().slice(0, 100) || null : (location.city ?? null),
         area: input.area?.trim() || null,
         latitude: input.latitude,
         longitude: input.longitude,

@@ -9,7 +9,7 @@ import { getPlannableFor } from "@/lib/api/experiences";
 import { LateHour, localDate, tomorrow, weekendDate } from "@/lib/plan-link";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import {
@@ -230,6 +230,8 @@ async function Discover({
   const plannable = await getPlannableFor(occasion.code, location.country);
 
   const features = await getFeatures();
+  // Vacation is trip discovery once it is on (flag V3.Trips): destinations for your days and budget, not an idea grid.
+  if (occasion.code === "vacation" && features.trips) redirect("/trips");
   const sections = features.workspaces ? workspaceSections[occasion.code] : undefined;
   if (sections) {
     return (

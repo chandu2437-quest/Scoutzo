@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { HeaderSearch } from "@/components/header-search";
+import { HeaderSearchSlot } from "@/components/header-search-slot";
 import { LocationSlot, LocationSlotFallback } from "@/components/location-slot";
 import { LogoMark } from "@/components/logo";
 import { UserMenuFallback, UserMenuSlot } from "@/components/user-menu-slot";
@@ -56,7 +57,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <Suspense fallback={<LocationSlotFallback />}>
                 <LocationSlot />
               </Suspense>
-              <HeaderSearch />
+              {/* Trips join the search once the flag is on; until the flag is read, the search works without them. */}
+              <Suspense fallback={<HeaderSearch />}>
+                <HeaderSearchSlot />
+              </Suspense>
             </div>
             <Suspense fallback={<UserMenuFallback />}>
               <UserMenuSlot />

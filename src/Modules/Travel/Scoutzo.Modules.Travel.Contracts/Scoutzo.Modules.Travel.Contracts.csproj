@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Public surface of the Travel module: interfaces, DTOs and integration events.
+       Other modules may reference ONLY this project, never Scoutzo.Modules.Travel itself. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.SharedKernel\Scoutzo.SharedKernel.csproj" />
+  </ItemGroup>
+</Project>

@@ -11,7 +11,9 @@ const categories = [
   { href: "/restaurants", label: "Dining", icon: "🍽️" },
   { href: "/activities", label: "Activities", icon: "🎳" },
   { href: "/discover/vacation", label: "Trips", icon: "🧳" },
-] as const;
+];
+
+const vacation = "/discover/vacation";
 
 const occasionActions: Record<string, { label: string; href: string }> = {
   vacation: { label: "Plan a getaway", href: "/discover/vacation" },
@@ -43,7 +45,7 @@ export async function SeasonalHome() {
         {categories.map((c) => (
           <Link
             key={c.href}
-            href={c.href}
+            href={features.trips && c.href === vacation ? "/trips" : c.href}
             className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-medium hover:border-accent hover:text-accent sm:rounded-xl"
           >
             <span aria-hidden>{c.icon}</span>
@@ -51,12 +53,12 @@ export async function SeasonalHome() {
           </Link>
         ))}
       </nav>
-      {season && <SeasonBanner season={season} />}
+      {season && <SeasonBanner season={season} trips={features.trips} />}
     </div>
   );
 }
 
-function SeasonBanner({ season }: { season: Season }) {
+function SeasonBanner({ season, trips }: { season: Season; trips: boolean }) {
   const campaign = season.campaign;
   const next = season.upcoming.filter((h) => h.date !== campaign?.holiday.date).slice(0, 3);
   if (!campaign && next.length === 0) return null;
@@ -97,7 +99,7 @@ function SeasonBanner({ season }: { season: Season }) {
             .map((a, i) => (
               <Link
                 key={a.href}
-                href={a.href}
+                href={trips && a.href === vacation ? "/trips" : a.href}
                 className={`inline-flex h-11 items-center rounded-lg px-4 text-sm font-medium ${i === 0 ? "bg-accent text-accent-fg" : "border border-border bg-surface hover:border-accent hover:text-accent"}`}
               >
                 {a.label}

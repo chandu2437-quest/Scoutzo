@@ -30,7 +30,13 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
 | `POST /api/discovery/related` | Client-side: each section re-searches `places/browse` around the anchor | Stateless; the request revision is the section's search key (stale answers dropped) |
 | DiscoverySession / DiscoverySelection | Browser state + `localStorage` (`scoutzo-workspace-{occasion}`, 24 h expiry) | Signed-in persistence = saving the plan |
 | SeasonalFeed, ContextHeader | `web/src/components/seasonal-home.tsx` (category shortcuts + campaign banner) | |
-| Trips (`/api/trips/*`), BudgetSlider, TripPreferenceBar, DestinationGrid | Not built yet (P0 slice 2, flag `V3.Trips` off) | |
+| Trips module | `src/Modules/Travel` (new, `scripts/new-module.sh`; schema `travel`) | Destination catalogue, spatial search, trip discovery |
+| Destination | `travel.Destinations` (editorial seed, 47 US + 46 India): name, region, `geography` point, trip styles, usual nights, best months, summary | Seeded by migration; the same list is served from memory without a database |
+| `POST /api/trips/discover` | `TripsManager` | origin, optional destination, days, people, mode, budget, styles, start date, max drive hours, sort → candidates, near misses, widen suggestions, assumptions; with a destination also its outline and search area |
+| `GET /api/trips/options`, `GET /api/trips/destinations` | `TripsManager` | Currency, budget slider bounds, styles and modes per country; the catalogue for the From / To pickers |
+| `POST /api/trips/itinerary`, `/replace` | Not built (P1) | Slice 2 returns a day-by-day **outline** (kinds of things, no venues or times) |
+| TripPreferenceBar, BudgetSlider, DestinationGrid, useTripPreferences | `web/src/components/trip-workspace.tsx`, `budget-slider.tsx`; logic in `web/src/lib/trips.ts` (pure, unit-tested); page `/trips` | Preferences live in the URL |
+| UniversalSearch (destinations) | `HeaderSearch` gains "Trips" (`/trips?q=` opens the destination of that name) | Only when `V3.Trips` is on |
 
 ## 3. Decisions and conflicts
 
@@ -50,6 +56,29 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
   (5.3–5.6:1) site-wide; the dark theme is unchanged.
 - **Rate limit:** `/place-photo` no longer counts toward the 120 pages-a-minute limit (a workspace shows dozens of photos).
 - **Spec palette** (forest/green) not adopted: the spec says to use existing tokens after inspection.
+- **Trip costs (slice 2):** no licensed price source exists for stays, food, activities, flights or trains, so none is
+  shown as a number. The only figures are for driving: time from straight-line distance (`Travel:Countries:*:RoadFactor`,
+  `DriveKmPerHour`) and fuel as a range (`FuelCostPer100Km`, with `FuelAssumption` shown to the traveller). Both are
+  labelled estimates. Everything else is listed as "Not priced yet". Budget fit (25% of the spec's ranking) is left out of
+  the score until stays are priced; the budget only excludes a drive whose fuel alone exceeds it (shown as a near miss).
+  **The fuel and speed assumptions are editorial settings: owner to review** (`config/appsettings.json` → `Travel`).
+- **Drive limit:** one way, 1 + 1.5 h per day of the trip (2.5 h for a day trip, 7 h for 4 days), at most 10 h; the
+  traveller can set their own. Up to 35% over is a near miss with the trade-off stated; further is left out. Nothing is
+  relaxed without a tap ("Widen one thing").
+- **Flights and trains:** no times or fares. Flying is offered beyond 300 km for trips of 2+ days, with a Google Flights
+  search link. Destinations without an airport (national parks) can appear under "Fly": the catalogue has no airport
+  links yet (P1).
+- **Spatial filtering:** `geography::STDistance` through EF Core + NetTopologySuite (LINQ, no SQL strings), with a spatial
+  index created in the migration. Answers are cached in memory (`Travel:CacheMinutes`, 60) so searches don't keep the
+  serverless database awake. The starting city is matched to the catalogue first; otherwise one places-provider city
+  lookup, cached a day.
+- **Destination photos:** none yet (cards show a style tile). Unsplash photos need the pick-and-credit pass
+  (`scripts/photos`). **Owner task / P1.**
+- **Trip → plan:** not in slice 2. Plans hold one date; a multi-day plan comes with the P1 itinerary.
+- **Vacation occasion:** `/discover/vacation` redirects to `/trips` when `V3.Trips` is on.
+- **Known accessibility issue (existing, site-wide):** `PlaceCard` is a button that contains links, with small map
+  links (axe: nested-interactive, target-size). It predates V3 and is excluded from the trips page check; fix in P1.
+  Its "Open" label's contrast was fixed (emerald-700).
 - **Showtimes quota:** never fetched automatically; one request per "Showtimes" tap, cached 30 min by the API.
 
 ## 4. Feature flags (`config/appsettings.json` → `FeatureManagement`)
@@ -58,7 +87,7 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
 |---|---|---|
 | `V3.Workspaces` | on | Occasion pages open on results (Tonight, Weekend, Date night, Movie night, Stay in) |
 | `V3.SeasonalHome` | on | Home's category shortcuts and holiday banner |
-| `V3.Trips` | off | Trip discovery (slice 2) |
+| `V3.Trips` | off (on in Development) | `/trips`, Trips in the header search, Home's Trips links and the vacation redirect. The `/api/trips/*` endpoints answer either way |
 
 The web reads them from `GET /api/context/features` (cached minutes); if the API can't answer, everything stays off and
 the existing screens show.
@@ -72,18 +101,19 @@ the existing screens show.
 | P0.1 | Inspect repo, inventory routes/providers, feature flags | ✅ (this file, `V3.*` flags) |
 | P0.2 | Direct occasion workspaces (no second occasion page) | ✅ Tonight, Weekend, Date night, Movie night, Stay in. Vacation → slice 2; Surprise me unchanged |
 | P0.3 | Location override (explore city / near me / area) | ✅ per workspace; per-section scope and radius slider: P1 |
-| P0.4 | Contextual search | 🟡 header search already covers movies, restaurants, activities; destinations come with trips |
+| P0.4 | Contextual search | ✅ header search covers movies, restaurants, activities and (with `V3.Trips`) destinations |
 | P0.5 | Seasonal feed (holidays, long weekends, campaigns) | ✅ US (Nager.Date) + India fixed national; regional India pending verified calendar |
-| P0.6 | Budget slider + numeric input, optional destination, compact preferences | ⬜ slice 2 |
+| P0.6 | Budget slider + numeric input, optional destination, compact preferences | ✅ `/trips` behind `V3.Trips`: slider with keyboard steps, typed amount (also outside the range), group / per person on one canonical total, USD and INR; To is optional; days, people, mode, styles, More filters |
 | P0.7 | Expandable results | ✅ Show more within loaded results; cursor paging P1 |
 | P0.8 | Connected selection state | ✅ anchor, lock, conflicts, stale-answer guard, device persistence |
-| P0.9 | Spatial filtering (SQL geography) | ⬜ slice 2 (destination catalogue); places come live from Google |
+| P0.9 | Spatial filtering (SQL geography) | ✅ destinations by `STDistance` with a spatial index; places still come live from Google |
 
 ### P1 / P2
 
 | Item | Status |
 |---|---|
-| Destination catalogue, route matrix, estimated budgets, multi-day itinerary, replace/lock, save/share | ⬜ |
+| Destination catalogue | ✅ seeded in slice 2 (no airports, attractions or photos yet) |
+| Route matrix (HERE) for the shortlist, estimated budgets for stays and food, multi-day itinerary with times, replace/lock, save/share as a plan | ⬜ |
 | Partner submissions/moderation, provider health, weather/departure reminders, analytics | ⬜ |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
@@ -111,3 +141,15 @@ providers, a few Google searches per run, no showtimes requests). Unit tests: `n
 
 Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.48 s; Movie Night 0.95–1.13 s; Date night
 0.97–1.46 s. Dev mode is unoptimised; production should be faster. Target < 2 s cached: met locally.
+
+## 7. Slice 2 checks (2026-11-27)
+
+- .NET: API tests cover trips in memory (`TripsTests`: options, catalogue, candidates and honest costs, per person = group,
+  near misses and widening, a chosen destination by road and by air, styles, INR, sorting, unknown starting city,
+  validation) and in SQL Server (`TravelDatabaseTests`: same catalogue; SQL distances within 0.5% of the in-memory ones).
+  `ApiShapeTests.No_two_dtos_share_a_name` is new: two modules' DTOs of one name would share an OpenAPI schema.
+- Web unit (`npm test`): `trips.test.ts` (budget arithmetic, URL round trip, newest-answer guard, widening).
+- Playwright (`npm run e2e`, 1440 px and 390 px): D (budget by keyboard, typing, per person, USD/INR, last search wins),
+  E (blank destination → several; a destination → outline and places; Back returns; far → by air, no invented fare),
+  nothing-fits widening, reaching trips from Home / vacation / header search, accessibility.
+- Screenshots: `docs/screenshots/v3/trips-*`, `trips-destination-*`, `trips-india-*`.

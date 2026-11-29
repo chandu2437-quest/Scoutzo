@@ -17,6 +17,7 @@ using Scoutzo.Modules.Ingestion;
 using Scoutzo.Modules.Notifications;
 using Scoutzo.Modules.Plans;
 using Scoutzo.Modules.Releases;
+using Scoutzo.Modules.Travel;
 using Scoutzo.Modules.Users;
 
 var builder = WebApplication.CreateBuilder(args).AddScoutzoSharedSettings();
@@ -37,6 +38,7 @@ IModule[] modules =
     new ExperiencesModule(),
     new PlansModule(),
     new ContextModule(),
+    new TravelModule(),
     // </modules>
 ];
 builder.Services.AddScoutzoMarkets(builder.Configuration);

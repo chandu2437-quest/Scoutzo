@@ -42,6 +42,29 @@ public class ApiShapeTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApi
         Assert.True(leaks.Count == 0, "Use a DTO from Endpoints/Dtos instead:\n" + string.Join("\n", leaks));
     }
 
+    /// <summary>
+    /// The published schema is named after the DTO without its module, so two modules' DTOs with the same name would
+    /// share one schema and the web's generated types would silently get the wrong shape.
+    /// </summary>
+    [Fact]
+    public void No_two_dtos_share_a_name()
+    {
+        factory.CreateClient().Dispose();
+        var endpoints = factory.Services.GetRequiredService<EndpointDataSource>().Endpoints;
+        var seen = new HashSet<Type>();
+        var dtos = endpoints
+            .SelectMany(e => e.Metadata.OfType<IProducesResponseTypeMetadata>().Select(m => m.Type)
+                .Concat(e.Metadata.OfType<IAcceptsMetadata>().Select(m => m.RequestType)).OfType<Type>())
+            .SelectMany(t => Walk(t, seen))
+            .Where(t => !t.IsGenericType && t.Namespace?.StartsWith("Scoutzo", StringComparison.Ordinal) == true)
+            .ToList();
+
+        var clashes = dtos.GroupBy(t => t.Name).Where(g => g.Count() > 1)
+            .Select(g => $"{g.Key}: {string.Join(", ", g.Select(t => t.Namespace))}").ToList();
+
+        Assert.True(clashes.Count == 0, "Give each DTO its own name:\n" + string.Join("\n", clashes));
+    }
+
     /// <summary>The type, its generic arguments and element types, and its public properties' types, recursively.</summary>
     private static IEnumerable<Type> Walk(Type type, HashSet<Type> seen)
     {

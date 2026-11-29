@@ -26,13 +26,19 @@ public static class ModuleDatabase
         !string.IsNullOrWhiteSpace(configuration.GetConnectionString(ConnectionStringName));
 
     /// <summary>Registers a module's DbContext against the shared database, keeping its migrations history in its own schema.</summary>
-    public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema)
+    /// <param name="configureSqlServer">Extra provider settings a module needs (Travel: spatial types).</param>
+    public static IServiceCollection AddModuleDbContext<TContext>(this IServiceCollection services, string schema,
+        Action<Microsoft.EntityFrameworkCore.Infrastructure.SqlServerDbContextOptionsBuilder>? configureSqlServer = null)
         where TContext : DbContext
     {
         services.AddDbContext<TContext>((sp, options) =>
         {
             var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionStringName);
-            options.UseSqlServer(connectionString, sql => ConfigureSqlServer(sql, schema));
+            options.UseSqlServer(connectionString, sql =>
+            {
+                ConfigureSqlServer(sql, schema);
+                configureSqlServer?.Invoke(sql);
+            });
         });
         return services;
     }

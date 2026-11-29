@@ -684,7 +684,7 @@ export function PlaceCard({
               <span
                 className={
                   status === "Open"
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-emerald-700 dark:text-emerald-400"
                     : "text-muted"
                 }
               >
@@ -828,7 +828,7 @@ function PlaceDialog({
             </p>
             {openLine && (
               <p
-                className={`text-xs ${openLine.startsWith("Open") ? "text-emerald-600 dark:text-emerald-400" : "text-muted"}`}
+                className={`text-xs ${openLine.startsWith("Open") ? "text-emerald-700 dark:text-emerald-400" : "text-muted"}`}
               >
                 {openLine}
               </p>

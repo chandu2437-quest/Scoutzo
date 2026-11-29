@@ -104,8 +104,10 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Plans | `plans` | Plans with ordered items (ideas, titles, custom), local times + UTC instants, budget, status |
 | Experiences | `experiences` | Things to do (editorial ideas now; places/events from licensed providers later) tagged by occasion, category and who they suit; the occasion list |
 | Notifications | `notifications` | Alert rules and delivery |
+| Context | `context` | Regional holidays, long weekends, seasonal campaigns; the V3 feature flags |
+| Travel | `travel` | Destination catalogue (spatial), trip discovery from a starting city |
 
-Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
+Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Analytics`, `Concierge` (conversational assistant), `Monetization`.
 A second host, `src/Host/Scoutzo.Worker`, runs the modules' `IScheduledJob`s (BuildingBlocks `Jobs/`: `JobRunner` runs
 each job in its own scope; `--once` runs them once and exits, for a scheduled Azure Container Apps Job; otherwise every
 `Worker:IntervalMinutes`). It registers the same modules as the API (both `Program.cs` files have the module markers;
@@ -438,6 +440,17 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     `lib/workspaces.ts`, logic in `lib/workspace.ts`): picking a place re-centres the other sections; a new explore area
     re-centres everything; locks and far-pick warnings; picks kept on the device a day; "Make it a plan" → Plan Builder.
   - **Seasonal home** (`V3.SeasonalHome`): category shortcuts and the holiday banner above the welcome panel.
+  - **Trips** (`V3.Trips`, off in production, on in Development): the `Travel` module (`travel.Destinations`, an editorial
+    catalogue with a `geography` point per destination; EF Core + NetTopologySuite, spatial index in the migration;
+    answers cached `Travel:CacheMinutes`). `POST /api/trips/discover` (`TripsManager`): from a starting city (catalogue
+    match, else one cached places-provider lookup) → ranked candidates, near misses with their trade-off, one-tap widen
+    suggestions; with a destination, a day-by-day outline (kinds of things only). `GET /api/trips/options|destinations`.
+    **Only driving has numbers** (time from distance, fuel as a range from `Travel:Countries:*`, both labelled estimates);
+    stays, food, activities, airfare and train fares are listed as "not priced yet", never zero, and nothing claims to fit
+    the budget. Web: `/trips` (`TripWorkspace`, `BudgetSlider`, logic in `lib/trips.ts`): the budget is one group total
+    shown per group or per person; preferences live in the URL; only the newest search's answer is shown; a
+    destination's places come from `places/browse` with `city: null` (one search per tab). `/discover/vacation`
+    redirects to `/trips`; the header search offers Trips.
   - **Tests:** `npm test` (Vitest), `npm run e2e` (Playwright against running apps; screenshots in
     `docs/screenshots/v3/`).
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
