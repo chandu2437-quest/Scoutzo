@@ -114,7 +114,9 @@ export function TripItineraryPanel({
   const last = days[days.length - 1];
   const missing = unpriced(itinerary.costs);
   const known = itinerary.knownLow != null && itinerary.knownHigh != null ? { low: Number(itinerary.knownLow), high: Number(itinerary.knownHigh) } : null;
-  const overBudget = known && known.high > prefs.budget;
+  // Only what is known can be compared: above for certain when even the low end is, possibly when only the high end is.
+  const overBudget = known && known.low > prefs.budget;
+  const mayBeOver = known && !overBudget && known.high > prefs.budget;
 
   return (
     <section aria-labelledby="trip-itinerary" aria-busy={state === "loading"} className="space-y-3">
@@ -262,10 +264,12 @@ export function TripItineraryPanel({
               ) : (
                 <p className="text-muted">Nothing here is priced yet.</p>
               )}
-              <p className={overBudget ? "text-warn" : "text-muted"}>
+              <p className={overBudget || mayBeOver ? "text-warn" : "text-muted"}>
                 {overBudget
                   ? `That is already above your ${formatMoney(prefs.budget, itinerary.currency)} budget.`
-                  : `Your budget is ${formatMoney(prefs.budget, itinerary.currency)}. This isn't a total, so it can't say whether the trip fits.`}
+                  : mayBeOver
+                    ? `The upper end is already above your ${formatMoney(prefs.budget, itinerary.currency)} budget, with more still to add.`
+                    : `Your budget is ${formatMoney(prefs.budget, itinerary.currency)}. This isn't a total, so it can't say whether the trip fits.`}
               </p>
             </div>
           </div>

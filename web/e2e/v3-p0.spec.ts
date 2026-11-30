@@ -126,6 +126,42 @@ test("J: keyboard picks work and the workspace has no serious accessibility viol
   expect(serious.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")} — ${v.help}`)).toEqual([]);
 });
 
+test("K: a section loads more a page at a time and can look within its own distance", async ({ page }, info) => {
+  await page.goto("/discover/tonight");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  const food = page.locator("section", { has: page.getByRole("heading", { name: /^Food/ }) });
+  const fun = page.locator("section", { has: page.getByRole("heading", { name: /^Things to do/ }) });
+  const picks = food.getByRole("button", { name: "Pick", exact: true });
+  await expect(picks.first()).toBeVisible();
+
+  // First the rest of what is loaded, then one more page from the provider: nothing twice, and the count grows.
+  await food.getByRole("button", { name: /^Show \d+ more$/ }).click();
+  const loaded = await picks.count();
+  await food.getByRole("button", { name: "Load more", exact: true }).click();
+  await expect(async () => expect(await picks.count()).toBeGreaterThan(loaded)).toPass();
+  const names = await food.locator("p.font-medium").allInnerTexts();
+  expect(new Set(names).size).toBe(names.length);
+
+  // Food within a mile of the centre; the other sections keep looking where they did.
+  await food.getByRole("button", { name: /Where Food looks/ }).click();
+  const slider = food.getByLabel("Distance");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Any distance");
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Within 1 mi");
+  await expect(food.getByRole("button", { name: /Where Food looks/ })).toContainText("within 1 mi");
+  await expect(food).toHaveAttribute("aria-busy", "false");
+  await expect(picks.first().or(food.getByText(/Nothing found within 1 mi/))).toBeVisible();
+  await expect(fun.getByRole("button", { name: /Where Things to do looks/ })).not.toContainText("within");
+  await shot(page, "section-where", info.project.name);
+  await noHorizontalOverflow(page);
+
+  const results = await new AxeBuilder({ page: page as never }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).include("main").analyze();
+  const serious = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")} — ${v.help}`)).toEqual([]);
+});
+
 test("Seasonal home: the holiday campaign shows with its source", async ({ page }, info) => {
   await page.goto("/");
   const season = page.getByRole("region", { name: /long weekend|coming up|day/i }).first();

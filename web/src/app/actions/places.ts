@@ -203,8 +203,14 @@ export async function browsePlaces(input: {
   query?: string | null;
   /** The city the area is in; default the viewer's. Null for an area somewhere else (a trip's destination). */
   city?: string | null;
+  /** Only places within this distance of the centre (1–50 km); the answer's `radiusKm` says whether it was applied. */
+  radiusKm?: number | null;
+  /** The previous answer's `nextCursor`, with the same input, for the next page (one more provider search). */
+  cursor?: string | null;
 }): Promise<BrowsePlacesResponse | null> {
   if ((input.category !== "restaurants" && input.category !== "activities") || (input.kind && !cuisineCode.test(input.kind))) return null;
+  if (input.radiusKm != null && !(input.radiusKm >= 1 && input.radiusKm <= 50)) return null;
+  if (input.cursor != null && !/^[\x21-\x7e]{3,2000}$/.test(input.cursor)) return null;
   const query = input.query?.replace(/\s+/g, " ").trim().slice(0, 60) || null;
   try {
     const location = await getViewerLocation();
@@ -221,6 +227,8 @@ export async function browsePlaces(input: {
         latitude: input.latitude,
         longitude: input.longitude,
         timeZone: time.browserZone ?? null,
+        radiusKm: input.radiusKm ?? null,
+        cursor: input.cursor ?? null,
       },
     });
     return result.ok ? result.data : null;

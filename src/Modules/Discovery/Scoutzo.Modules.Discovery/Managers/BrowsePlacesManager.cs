@@ -15,12 +15,16 @@ internal sealed class BrowsePlacesManager(
     IExperienceQueries experiences,
     IMarkets markets,
     SearchMemory searchMemory,
+    CityPoints cityPoints,
     TimeProvider time,
     ILogger<BrowsePlacesManager> logger)
 {
     public const int Limit = 20;
     public const int MaxQueryLength = 60;
+    public const double MinRadiusKm = 1;
+    public const double MaxRadiusKm = 50;
     private const int RadiusMeters = 10_000;
+    private const int MaxCursorLength = 2000;
 
     public async Task<PlaceKindsResponse> GetKindsAsync(CancellationToken ct)
     {
@@ -72,6 +76,16 @@ internal sealed class BrowsePlacesManager(
             errors["query"] = [$"query must be 1–{MaxQueryLength} characters."];
         }
 
+        if (request.RadiusKm is { } km && !(km >= MinRadiusKm && km <= MaxRadiusKm))
+        {
+            errors["radiusKm"] = [$"radiusKm must be between {MinRadiusKm:0} and {MaxRadiusKm:0}."];
+        }
+
+        if (request.Cursor is { } cursor && (cursor.Length is < 3 or > MaxCursorLength || cursor.Any(c => c > 126 || c < 33)))
+        {
+            errors["cursor"] = ["cursor must be the nextCursor of the previous answer."];
+        }
+
         if (request.TimeZone is not null && LocalClock.FindTimeZone(request.TimeZone) is null)
         {
             errors["timeZone"] = ["timeZone must be an IANA time zone, e.g. Asia/Kolkata."];
@@ -120,7 +134,10 @@ internal sealed class BrowsePlacesManager(
 
         var city = string.IsNullOrWhiteSpace(request.City) ? null : request.City.Trim();
         var area = string.IsNullOrWhiteSpace(request.Area) ? null : request.Area.Trim();
-        await searchMemory.RememberPlaceSearchAsync(cuisine, area, ct);
+        if (request.Cursor is null)
+        {
+            await searchMemory.RememberPlaceSearchAsync(cuisine, area, ct);
+        }
 
         // About 100 m of precision is plenty for distances; nothing finer leaves this method.
         var lat = request.Latitude is { } la ? Math.Round(la, 3) : (double?)null;
@@ -133,22 +150,33 @@ internal sealed class BrowsePlacesManager(
             return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, null, [], "Share your location or pick an area to see places.");
         }
 
-        IReadOnlyList<PlaceCandidate> found;
+        // A chosen distance needs a centre: the position, else the city's (one cached lookup a day). A typed area has
+        // none, so the distance isn't applied there and the answer says so (RadiusKm = null).
+        var centre = nearViewer ? (Latitude: lat!.Value, Longitude: lng!.Value) : ((double Latitude, double Longitude)?)null;
+        if (request.RadiusKm is not null && centre is null && area is null && city is not null)
+        {
+            centre = await cityPoints.FindAsync(market.Country, city, ct);
+        }
+
+        var radiusKm = centre is null ? null : request.RadiusKm;
+        var near = nearViewer ? "near you" : $"in {where}";
+        PlacePage found;
         try
         {
-            found = await places.SearchAsync(
-                new PlaceQuery(phrase, market.Country, nearViewer ? null : where, nearViewer ? lat : null, nearViewer ? lng : null,
-                    RadiusMeters, "en", Limit, false, null, null), ct);
+            found = await places.SearchPageAsync(
+                new PlaceQuery(phrase, market.Country, centre is null ? where : null, centre?.Latitude, centre?.Longitude,
+                    radiusKm is { } km ? (int)Math.Round(km * 1000) : RadiusMeters, "en", Limit, false, null, null, radiusKm is not null),
+                request.Cursor, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Places provider {Provider} failed while browsing {Category}.", provider.ProviderName, request.Category);
             // Say where we searched, so the page can offer Retry (a missing "near" means "no location yet").
-            return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, nearViewer ? "near you" : $"in {where}", [],
-                "Places couldn't be loaded right now. Please try again shortly.");
+            return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, near, [],
+                "Places couldn't be loaded right now. Please try again shortly.", null, radiusKm);
         }
 
-        var results = found
+        var results = found.Places
             .Select((p, index) => (Place: new NearbyPlace(p, lat is not null && p.Latitude is { } plat && p.Longitude is { } plng
                 ? (int)Math.Round(NearbyPlacesManager.DistanceMeters(lat.Value, lng!.Value, plat, plng))
                 : null), Index: index))
@@ -156,9 +184,12 @@ internal sealed class BrowsePlacesManager(
             .Select(x => x.Place)
             .ToList();
 
-        var near = nearViewer ? "near you" : $"in {where}";
-        return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, near, results,
-            results.Count == 0 ? "Nothing found here. Try another area or kind." : lat is null ? "Share your location to see distances." : null);
+        var note = results.Count > 0
+            ? lat is null ? "Share your location to see distances." : null
+            : request.Cursor is not null ? null
+            : radiusKm is not null ? "Nothing found within this distance. Try a wider one."
+            : "Nothing found here. Try another area or kind.";
+        return new BrowsePlacesResponse(true, provider.ProviderName, title, kind, phrase, near, results, note, found.NextCursor, radiusKm);
     }
 
     /// <summary>"pizza" → "pizza restaurant"; "irani cafe" and "bakery" stay as typed.</summary>

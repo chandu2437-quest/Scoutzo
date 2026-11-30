@@ -273,7 +273,9 @@ internal static class DiscoveryDtoMappings
         x.Latitude,
         x.Longitude,
         x.TimeZone,
-        x.Query);
+        x.Query,
+        x.RadiusKm,
+        x.Cursor);
 
     public static BrowsePlacesResponseDto ToDto(this BrowsePlacesResponse x) => new(
         x.Available,
@@ -283,7 +285,9 @@ internal static class DiscoveryDtoMappings
         x.Query,
         x.Near,
         [.. x.Places.Select(i => i.ToDto())],
-        x.Note);
+        x.Note,
+        x.NextCursor,
+        x.RadiusKm);
 
     public static PlaceKindsResponseDto ToDto(this PlaceKindsResponse x) => new(
         [.. x.Cuisines.Select(c => new PlaceKindOptionDto(c.Code, c.Name))],

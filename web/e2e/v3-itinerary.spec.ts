@@ -75,7 +75,9 @@ test("F: a four-day trip has the journeys, three nights, meals, sights, hops and
   await expect(side.getByRole("list", { name: "Costs" })).not.toContainText(/\$0(?![\d,.])/);
   await expect(side.getByText(/Known so far: \$[\d,]+/)).toBeVisible();
   await expect(side.getByText(/not included: .*stay/)).toBeVisible();
-  await expect(side.getByText(/This isn't a total, so it can't say whether the trip fits\./)).toBeVisible();
+  // Live prices decide which of the three honest lines shows: never "fits your budget".
+  await expect(side.getByText(/This isn't a total, so it can't say whether the trip fits\.|already above your \$[\d,]+ budget/)).toBeVisible();
+  await expect(side.getByText(/fits your budget|within your budget/i)).toHaveCount(0);
   await shot(page, "trip-itinerary", info.project.name);
   await shot(page, "trip-itinerary-full", info.project.name, true);
   await noHorizontalOverflow(page);

@@ -155,7 +155,9 @@ public sealed record BrowsePlacesRequestDto(
     double? Latitude,
     double? Longitude,
     string? TimeZone,
-    string? Query = null);
+    string? Query = null,
+    double? RadiusKm = null,
+    string? Cursor = null);
 
 public sealed record BrowsePlacesResponseDto(
     bool Available,
@@ -165,7 +167,9 @@ public sealed record BrowsePlacesResponseDto(
     string? Query,
     string? Near,
     IReadOnlyList<NearbyPlaceDto> Places,
-    string? Note);
+    string? Note,
+    string? NextCursor = null,
+    double? RadiusKm = null);
 
 public sealed record PlaceKindOptionDto(
     string Code,

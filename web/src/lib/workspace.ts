@@ -52,14 +52,29 @@ export type Explore =
   | { mode: "me"; label: string; point: Point }
   | { mode: "area"; label: string };
 
-/** `exploreAt`: when the explore location was last chosen; picks made before it no longer centre the other sections. */
-export type WorkspaceState = { picks: Pick[]; explore: Explore; exploreAt: number; revision: number };
+/**
+ * Where one section looks, when the traveller sets it apart from the rest (spec V3 §7):
+ * - `auto`: around the anchor, else the explore location (the default);
+ * - `explore`: the explore location even when something is picked;
+ * - `area`: its own typed area.
+ * `radiusKm` limits how far from the centre; null leaves it to the provider's "nearby".
+ */
+export type SectionScope = { where: "auto" | "explore" | "area"; area: string | null; radiusKm: number | null };
+
+export const defaultScope: SectionScope = { where: "auto", area: null, radiusKm: null };
+
+/**
+ * `exploreAt`: when the explore location was last chosen; picks made before it no longer centre the other sections.
+ * `scopes`: per section id, only for sections that differ from the default.
+ */
+export type WorkspaceState = { picks: Pick[]; explore: Explore; exploreAt: number; revision: number; scopes: Record<string, SectionScope> };
 
 export type WorkspaceAction =
   | { type: "toggle"; pick: Omit<Pick, "locked" | "at">; now: number }
   | { type: "lock"; id: string }
   | { type: "remove"; id: string }
   | { type: "explore"; explore: Explore; now: number }
+  | { type: "scope"; sectionId: string; scope: SectionScope }
   | { type: "restore"; picks: Pick[] };
 
 /** One pick per section: picking another place in the same section replaces it, unless that pick is locked. */
@@ -83,6 +98,14 @@ export function workspaceReducer(state: WorkspaceState, action: WorkspaceAction)
     }
     case "explore":
       return bump({ ...state, explore: action.explore, exploreAt: action.now });
+    case "scope": {
+      // Only that section searches again (its search key changes); picks and the anchor stay as they are.
+      const scopes = { ...state.scopes };
+      const s = action.scope;
+      if (s.where === "auto" && s.radiusKm == null) delete scopes[action.sectionId];
+      else scopes[action.sectionId] = s.where === "area" && !s.area?.trim() ? { ...s, where: "auto", area: null } : s;
+      return { ...state, scopes };
+    }
     case "restore":
       return bump({ ...state, picks: action.picks });
   }
@@ -103,26 +126,46 @@ export function anchorOf(picks: Pick[], since = 0): Pick | null {
 
 /**
  * Where a section searches: around the anchor unless the anchor is in this section (then the explore location, so the
- * section can still offer alternatives to its own pick).
+ * section can still offer alternatives to its own pick). A section's own scope overrides that. `radiusKm` is the limit
+ * to send; a typed area has no centre to measure from, so it never carries one.
  */
 export function searchPointFor(
   section: SectionSpec,
   picks: Pick[],
   explore: Explore,
   since = 0,
-): { point: Point | null; area: string | null; near: string } {
-  const anchor = anchorOf(picks, since);
-  if (anchor && anchor.sectionId !== section.id) return { point: anchor.point, area: null, near: anchor.title };
-  if (explore.mode === "me") return { point: explore.point, area: null, near: "you" };
-  if (explore.mode === "area") return { point: null, area: explore.label, near: explore.label };
-  return { point: null, area: null, near: explore.label };
+  scope: SectionScope = defaultScope,
+): { point: Point | null; area: string | null; near: string; radiusKm: number | null } {
+  if (scope.where === "area" && scope.area) return { point: null, area: scope.area, near: scope.area, radiusKm: null };
+  const radiusKm = scope.radiusKm;
+  const anchor = scope.where === "auto" ? anchorOf(picks, since) : null;
+  if (anchor && anchor.sectionId !== section.id) return { point: anchor.point, area: null, near: anchor.title, radiusKm };
+  if (explore.mode === "me") return { point: explore.point, area: null, near: "you", radiusKm };
+  if (explore.mode === "area") return { point: null, area: explore.label, near: explore.label, radiusKm: null };
+  return { point: null, area: null, near: explore.label, radiusKm };
 }
 
-/** The key a section's results are cached and refreshed by: it changes only when that section's search point changes. */
-export function searchKey(section: SectionSpec, picks: Pick[], explore: Explore, since = 0): string {
-  const s = searchPointFor(section, picks, explore, since);
+/** The key a section's results are cached and refreshed by: it changes only when that section's search changes. */
+export function searchKey(section: SectionSpec, picks: Pick[], explore: Explore, since = 0, scope: SectionScope = defaultScope): string {
+  const s = searchPointFor(section, picks, explore, since, scope);
   const at = s.point ? `${s.point.latitude.toFixed(3)},${s.point.longitude.toFixed(3)}` : `area:${s.area ?? explore.label}`;
-  return `${section.category}|${section.activityKind ?? ""}|${section.query ?? ""}|${at}`;
+  return `${section.category}|${section.activityKind ?? ""}|${section.query ?? ""}|${at}${s.radiusKm ? `|r${s.radiusKm}` : ""}`;
+}
+
+/**
+ * The distances the radius slider stops at, in the viewer's unit (miles in the US, km in India), each with the km sent to
+ * the API. The stop after the last one is "Any distance" (no limit).
+ */
+export function radiusStops(unit: "miles" | "km"): { label: string; km: number }[] {
+  return unit === "miles"
+    ? [1, 2, 5, 10, 25].map((mi) => ({ label: `${mi} mi`, km: Math.round(mi * 16.09344) / 10 }))
+    : [2, 5, 10, 25, 40].map((km) => ({ label: `${km} km`, km }));
+}
+
+/** Merge a further page into the loaded places: provider pages can repeat a place, which must not show twice. */
+export function appendPage<T>(loaded: T[], page: T[], idOf: (item: T) => string): T[] {
+  const seen = new Set(loaded.map(idOf));
+  return loaded.concat(page.filter((item) => !seen.has(idOf(item)) && (seen.add(idOf(item)), true)));
 }
 
 /** Straight-line distance in meters (not road distance; labelled as such where shown). */

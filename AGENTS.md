@@ -439,6 +439,9 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   - **Occasion workspaces** (`V3.Workspaces`): `/discover/[occasion]` opens on results (`OccasionWorkspace`, sections in
     `lib/workspaces.ts`, logic in `lib/workspace.ts`): picking a place re-centres the other sections; a new explore area
     re-centres everything; locks and far-pick warnings; picks kept on the device a day; "Make it a plan" → Plan Builder.
+    Each places section has its own "Near … ▾" control (`SectionScope`: around the picks, the explore location or a typed
+    area; a distance slider in mi/km sent as `radiusKm`, a hard limit) and "Load more" (`cursor`/`nextCursor` on
+    `places/browse`: one more billed search per tap, only on that tap).
   - **Seasonal home** (`V3.SeasonalHome`): category shortcuts and the holiday banner above the welcome panel.
   - **Trips** (`V3.Trips`, off in production, on in Development): the `Travel` module (`travel.Destinations`, an editorial
     catalogue with a `geography` point per destination; EF Core + NetTopologySuite, spatial index in the migration;

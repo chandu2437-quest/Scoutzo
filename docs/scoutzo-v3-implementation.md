@@ -54,7 +54,19 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
   removed; far picks (> 8 km straight line) get "N mi from X (straight line)".
 - **Explore location** (city, near me for this visit, typed area) never writes the location cookie or profile.
 - **Expandable results:** sections show 6 (films 12) and "Show N more" from the loaded results (up to 20 from one
-  provider call). Cursor paging needs provider page tokens in `places/browse`: P1.
+  provider call). **Cursor paging (P1, done):** after the loaded results, "Load more" asks the provider for the next page
+  (`cursor` / `nextCursor` on `places/browse`; Google gives up to 60 places in three pages). Each page is one billed
+  search, made only on that tap; places already shown are never repeated. The cursor is Google's page token with a
+  prefix for which search produced it (typed "t." or plain "p."), because a token only works with the request it came from.
+- **Per-section scope and radius (P1, done):** each places section has a "Near … ▾" control: around the picks (default),
+  the explore location even when something is picked, or its own typed area; and a distance slider (1, 2, 5, 10, 25 mi
+  in the US; 2, 5, 10, 25, 40 km in India; "Any distance" by default). A chosen distance is a limit, not a preference
+  (`radiusKm`, 1–50: Google is asked for the box around the circle and places beyond the radius are dropped). It is
+  measured from the anchor or position, else the city's centre (the cached city lookup). A typed area has no centre, so
+  no distance applies there and the page says so. Only that section searches again. "Along route" and max travel time
+  from the spec are not built (need a route for the evening, which the workspace doesn't have).
+- **Budget line on the itinerary:** "already above your budget" only when even the low end of what's known is; when only
+  the high end is, it says the upper end is above. (A live run showed the old wording overclaiming.)
 - **Accessibility:** the light theme's accent `#b97800` failed WCAG AA contrast (3.4–3.65:1). Changed to `#8f5d00`
   (5.3–5.6:1) site-wide; the dark theme is unchanged.
 - **Rate limit:** `/place-photo` no longer counts toward the 120 pages-a-minute limit (a workspace shows dozens of photos).
@@ -140,11 +152,11 @@ the existing screens show.
 |---|---|---|
 | P0.1 | Inspect repo, inventory routes/providers, feature flags | ✅ (this file, `V3.*` flags) |
 | P0.2 | Direct occasion workspaces (no second occasion page) | ✅ Tonight, Weekend, Date night, Movie night, Stay in. Vacation → slice 2; Surprise me unchanged |
-| P0.3 | Location override (explore city / near me / area) | ✅ per workspace; per-section scope and radius slider: P1 |
+| P0.3 | Location override (explore city / near me / area) | ✅ per workspace; per-section scope and radius slider ✅ (P1, 2026-11-30) |
 | P0.4 | Contextual search | ✅ header search covers movies, restaurants, activities and (with `V3.Trips`) destinations |
 | P0.5 | Seasonal feed (holidays, long weekends, campaigns) | ✅ US (Nager.Date) + India fixed national; regional India pending verified calendar |
 | P0.6 | Budget slider + numeric input, optional destination, compact preferences | ✅ `/trips` behind `V3.Trips`: slider with keyboard steps, typed amount (also outside the range), group / per person on one canonical total, USD and INR; To is optional; days, people, mode, styles, More filters |
-| P0.7 | Expandable results | ✅ Show more within loaded results; cursor paging P1 |
+| P0.7 | Expandable results | ✅ Show more within loaded results; then Load more by cursor ✅ (P1, 2026-11-30) |
 | P0.8 | Connected selection state | ✅ anchor, lock, conflicts, stale-answer guard, device persistence |
 | P0.9 | Spatial filtering (SQL geography) | ✅ destinations by `STDistance` with a spatial index; places still come live from Google |
 
@@ -158,7 +170,8 @@ the existing screens show.
 | Estimated budgets | 🟡 fuel (estimate) and food (provider price ranges); stays, activities, tolls not priced: no licensed source |
 | Save/share as a plan | ✅ multi-day draft in the Plan Builder; sharing, RSVP and reminders are the plan's own |
 | Airports in the catalogue, sights matched to trip styles, PlaceCard accessibility | ✅ (2026-11-30) |
-| Destination photos (owner picks and credits), cursor paging, per-section scope and radius | ⬜ |
+| Cursor paging, per-section scope and radius | ✅ 2026-11-30 (occasion workspaces) |
+| Destination photos (owner picks and credits) | ⬜ owner task |
 | Partner submissions/moderation, provider health, weather/departure reminders, analytics | ⬜ |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
@@ -224,3 +237,14 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
   The occasion workspace check on mobile timed out once in a full run and passed on six re-runs (slow provider answer).
 - Live check, Houston → Galveston, 3 days: mornings at beaches and Bishop's Palace, afternoons at the Pleasure Pier and
   the Seawall; no tour operators.
+
+## 10. P1 paging and section scope (2026-11-30)
+
+- API: `GooglePlacesClient.SearchPageAsync` (page tokens, strict radius), `BrowsePlacesManager` (`radiusKm`, `cursor`,
+  `nextCursor`, the applied `radiusKm`). Tests: `PlacesTests.Paged_searches_…`, `BrowsePlacesTests.More_places_…`,
+  `A_chosen_radius_…`, four more invalid-request cases.
+- Web: `lib/workspace.ts` (`SectionScope`, `radiusStops`, `appendPage`), `SectionWhere` in `occasion-workspace.tsx`.
+  Vitest 28 pass. Playwright "K" (Load more, then Food within 1 mi of Dallas; other sections unchanged; axe; no sideways
+  scroll) passes on desktop and mobile; screenshots `section-where-*`.
+- Arrow keys on the slider search once the keys rest (450 ms), a drag on release.
+- Not done: Load more on `/restaurants` and `/activities` (the API supports it; those pages still show one page).

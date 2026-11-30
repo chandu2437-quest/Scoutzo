@@ -113,6 +113,56 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
     }
 
     [Fact]
+    public async Task Paged_searches_continue_the_same_search_and_a_chosen_radius_is_a_limit()
+    {
+        var withToken = GoogleResponse.TrimEnd()[..^1] + """, "nextPageToken": "tok-1" }""";
+        var handler = new RecordingHandler(withToken);
+        var provider = new GooglePlacesClient(
+            new HttpClient(handler) { BaseAddress = new Uri("https://places.googleapis.com/v1/") },
+            Options.Create(new GooglePlacesOptions { ApiKey = "test-key" }),
+            TimeProvider.System);
+
+        // A plain search: the cursor remembers it was the plain one.
+        var food = new PlaceQuery("street food", "IN", null, 17.4, 78.45, 10_000, "en", 20);
+        var first = await provider.SearchPageAsync(food, null, CancellationToken.None);
+        Assert.Equal("p.tok-1", first.NextCursor);
+        Assert.EndsWith(",nextPageToken", handler.Last!.Headers.GetValues("X-Goog-FieldMask").Single());
+        Assert.False(handler.LastBody!.Value.TryGetProperty("pageToken", out _));
+
+        await provider.SearchPageAsync(food, first.NextCursor, CancellationToken.None);
+        Assert.Equal("tok-1", handler.LastBody!.Value.GetProperty("pageToken").GetString());
+        Assert.Equal("street food", handler.LastBody.Value.GetProperty("textQuery").GetString());
+        Assert.Equal(2, handler.Count); // one request a page
+
+        // A typed search continues typed, in one request (no plain fallback for a later page).
+        var parks = new PlaceQuery("park", "IN", null, 17.4, 78.45, 10_000, "en", 20);
+        var typed = await provider.SearchPageAsync(parks, null, CancellationToken.None);
+        Assert.Equal("t.tok-1", typed.NextCursor);
+        await provider.SearchPageAsync(parks, typed.NextCursor, CancellationToken.None);
+        Assert.Equal("park", handler.LastBody!.Value.GetProperty("includedType").GetString());
+        Assert.Equal("tok-1", handler.LastBody.Value.GetProperty("pageToken").GetString());
+        Assert.Equal(4, handler.Count);
+
+        // A cursor that isn't ours costs nothing.
+        Assert.Empty((await provider.SearchPageAsync(food, "x.tok", CancellationToken.None)).Places);
+        Assert.Empty((await provider.SearchPageAsync(food, "t.tok", CancellationToken.None)).Places); // "street food" has no typed search
+        Assert.Equal(4, handler.Count);
+
+        // Searches that can't be continued don't ask for a token.
+        await provider.SearchAsync(food, CancellationToken.None);
+        Assert.DoesNotContain("nextPageToken", handler.Last!.Headers.GetValues("X-Goog-FieldMask").Single());
+
+        // A chosen radius restricts the search to the box around it and drops what's beyond the radius.
+        var within = await provider.SearchPageAsync(food with { RadiusMeters = 2_000, WithinRadiusOnly = true }, null, CancellationToken.None);
+        var box = handler.LastBody!.Value.GetProperty("locationRestriction").GetProperty("rectangle");
+        Assert.InRange(box.GetProperty("low").GetProperty("latitude").GetDouble(), 17.38, 17.39);
+        Assert.InRange(box.GetProperty("high").GetProperty("longitude").GetDouble(), 78.46, 78.47);
+        Assert.False(handler.LastBody.Value.TryGetProperty("locationBias", out _));
+        Assert.Single(within.Places); // Chai Point is 1.4 km away
+        Assert.Empty((await provider.SearchPageAsync(food with { RadiusMeters = 1_000, WithinRadiusOnly = true }, null, CancellationToken.None)).Places);
+    }
+
+    [Fact]
     public void Far_away_places_are_dropped_around_a_point()
     {
         var near = new PlaceCandidate("google", "a", "Near", null, null, 17.45, 78.38, null, null, null, AvailabilityStatus.Unknown, [], null, [], [], "u", null, DateTimeOffset.UtcNow);
@@ -438,6 +488,9 @@ public class PlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApiFa
 
         public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new PlacesProviderStatus(true, "Fake Maps"));
+
+        public async Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) =>
+            new(await SearchAsync(query, cancellationToken), null);
 
         public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken)
         {

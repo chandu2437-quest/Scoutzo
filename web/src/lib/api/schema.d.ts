@@ -1559,6 +1559,9 @@ export interface components {
             longitude: null | number;
             timeZone: null | string;
             query?: null | string;
+            /** Format: double */
+            radiusKm?: null | number;
+            cursor?: null | string;
         };
         BrowsePlacesResponse: {
             available: boolean;
@@ -1569,6 +1572,9 @@ export interface components {
             near: null | string;
             places: components["schemas"]["NearbyPlace"][];
             note: null | string;
+            nextCursor?: null | string;
+            /** Format: double */
+            radiusKm?: null | number;
         };
         /** @enum {unknown} */
         BudgetBasis: "group" | "perPerson";

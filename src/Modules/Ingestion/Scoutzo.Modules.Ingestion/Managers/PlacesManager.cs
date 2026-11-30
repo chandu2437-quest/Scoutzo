@@ -15,6 +15,9 @@ internal sealed class PlacesManager(IPlacesClient client) : IPlacesProvider
     public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) =>
         client.SearchAsync(query, cancellationToken);
 
+    public Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) =>
+        client.SearchPageAsync(query, cursor, cancellationToken);
+
     public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) =>
         client.GetExtrasAsync(externalId, cancellationToken);
 

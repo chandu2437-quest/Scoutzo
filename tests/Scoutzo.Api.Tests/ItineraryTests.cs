@@ -341,6 +341,9 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
 
         public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(new PlacesProviderStatus(true, "Fake Maps"));
 
+        public async Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) =>
+            new(await SearchAsync(query, cancellationToken), null);
+
         public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken)
         {
             var (lat, lng) = (query.Latitude!.Value, query.Longitude!.Value);

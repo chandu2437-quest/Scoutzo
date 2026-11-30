@@ -11,16 +11,20 @@ import { Poster } from "@/components/poster";
 import { handoffKey } from "@/lib/experience-plan";
 import {
   anchorOf,
+  appendPage,
   conflicts,
+  defaultScope,
   distanceText,
   picksStorageKey,
   picksToDraft,
+  radiusStops,
   readSavedPicks,
   searchKey,
   searchPointFor,
   workspaceReducer,
   type Explore,
   type Pick,
+  type SectionScope,
   type SectionSpec,
   type WorkspaceState,
 } from "@/lib/workspace";
@@ -30,7 +34,7 @@ export type WorkspaceFilm = { id: string; title: string; posterPath: string | nu
 type Place = BrowsePlacesResponse["places"][number];
 type Unit = "miles" | "km";
 
-/** Places shown per section before "Show more" (the rest of the loaded results; no new provider call). */
+/** Places shown per section before "Show more" (the rest of the loaded results; then "Load more" asks the provider for the next page). */
 const FirstPlaces = 6;
 /** Films shown before "Show more". */
 const FirstFilms = 12;
@@ -69,6 +73,7 @@ export function OccasionWorkspace({
     explore: { mode: "city", label: city },
     exploreAt: 0,
     revision: 0,
+    scopes: {},
   }));
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -142,6 +147,7 @@ export function OccasionWorkspace({
                 unit={unit}
                 warnings={warnings}
                 onToggle={toggle}
+                onScope={(scope) => dispatch({ type: "scope", sectionId: section.id, scope })}
               />
             ),
           )}
@@ -325,6 +331,7 @@ function PlaceSection({
   unit,
   warnings,
   onToggle,
+  onScope,
 }: {
   section: SectionSpec;
   state: WorkspaceState;
@@ -332,27 +339,38 @@ function PlaceSection({
   unit: Unit;
   warnings: Map<string, string>;
   onToggle: (p: Omit<Pick, "locked" | "at">) => void;
+  onScope: (scope: SectionScope) => void;
 }) {
-  const key = searchKey(section, state.picks, state.explore, state.exploreAt);
-  const where = searchPointFor(section, state.picks, state.explore, state.exploreAt);
+  const scope = state.scopes[section.id] ?? defaultScope;
+  const key = searchKey(section, state.picks, state.explore, state.exploreAt, scope);
+  const where = searchPointFor(section, state.picks, state.explore, state.exploreAt, scope);
   const [loaded, setLoaded] = useState<Loaded>({ key: "", status: "loading" });
   const [retry, setRetry] = useState(0);
   const [all, setAll] = useState(false);
+  const [whereOpen, setWhereOpen] = useState(false);
+  // Further pages for this search, asked for one at a time ("Load more"): each is one more provider search.
+  const [more, setMore] = useState<{ key: string; places: Place[]; cursor: string | null; status: "idle" | "busy" | "failed" }>({
+    key: "",
+    places: [],
+    cursor: null,
+    status: "idle",
+  });
   const latest = useRef(key);
+  const input = {
+    category: section.category ?? ("restaurants" as const),
+    kind: section.query ? null : (section.activityKind ?? null),
+    query: section.query ?? null,
+    area: where.area,
+    latitude: where.point?.latitude ?? null,
+    longitude: where.point?.longitude ?? null,
+    radiusKm: where.radiusKm,
+  };
 
   // Refresh only when this section's own search point changes; an answer for an older point is thrown away.
   useEffect(() => {
     latest.current = key;
     let live = true;
-    const search = () =>
-      browsePlaces({
-        category: section.category ?? "restaurants",
-        kind: section.query ? null : (section.activityKind ?? null),
-        query: section.query ?? null,
-        area: where.area,
-        latitude: where.point?.latitude ?? null,
-        longitude: where.point?.longitude ?? null,
-      });
+    const search = () => browsePlaces(input);
     Promise.resolve().then(() => live && setLoaded({ key, status: "loading" }));
     (retry > 0 ? search() : cached(`ws:${key}`, search)).then((result) => {
       if (live && latest.current === key) {
@@ -363,19 +381,74 @@ function PlaceSection({
     return () => {
       live = false;
     };
-    // where is derived from key
+    // input is derived from key
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, retry]);
 
   const picked = state.picks.find((p) => p.sectionId === section.id);
   const result = loaded.key === key && loaded.status === "done" ? loaded.result : undefined;
-  const places = result?.places ?? [];
-  // Keep the pick visible even when the new search around another anchor doesn't return it.
+  const further = more.key === key ? more : null;
+  const places = useMemo(
+    () => appendPage(result?.places ?? [], further?.places ?? [], (p) => p.place.externalId),
+    [result, further],
+  );
+  const nextCursor = further ? further.cursor : (result?.nextCursor ?? null);
   const shown = all ? places : places.slice(0, FirstPlaces);
+
+  const loadMore = () => {
+    if (!nextCursor || further?.status === "busy") return;
+    const before = further?.places ?? [];
+    setMore({ key, places: before, cursor: nextCursor, status: "busy" });
+    browsePlaces({ ...input, cursor: nextCursor }).then((page) => {
+      if (latest.current !== key) return; // the section moved on: this page belongs to an older search
+      setMore(
+        page
+          ? { key, places: appendPage(before, page.places, (p) => p.place.externalId), cursor: page.nextCursor ?? null, status: "idle" }
+          : { key, places: before, cursor: nextCursor, status: "failed" },
+      );
+    });
+  };
+
+  const stops = radiusStops(unit);
+  const radiusLabel = where.radiusKm ? (stops.find((s) => s.km === where.radiusKm)?.label ?? `${where.radiusKm} km`) : null;
+  // The API says when a distance couldn't be applied (no centre to measure from).
+  const radiusIgnored = result != null && where.radiusKm != null && result.radiusKm == null && result.available;
 
   return (
     <section aria-labelledby={`s-${section.id}`} aria-busy={result === undefined} className="min-w-0 space-y-2">
-      <SectionHead id={section.id} title={section.title} hint={`Near ${where.near}`} count={places.length || null} />
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={`s-${section.id}`} className="text-lg font-semibold tracking-tight">
+          {section.title} {places.length ? <span className="text-sm font-normal text-muted">{places.length}</span> : null}
+        </h2>
+        <button
+          type="button"
+          aria-expanded={whereOpen}
+          aria-controls={`w-${section.id}`}
+          onClick={() => setWhereOpen((o) => !o)}
+          className="flex h-11 min-w-0 items-center gap-1 rounded-lg px-2 text-xs text-muted hover:text-accent sm:h-9"
+        >
+          <span className="sr-only">Where {section.title} looks: </span>
+          <span className="truncate">
+            Near {where.near}
+            {radiusLabel ? ` · within ${radiusLabel}` : ""}
+          </span>
+          <span aria-hidden>{whereOpen ? "▴" : "▾"}</span>
+        </button>
+      </div>
+      {whereOpen && (
+        <SectionWhere
+          id={`w-${section.id}`}
+          title={section.title}
+          scope={scope}
+          explore={state.explore}
+          anchor={anchorOf(state.picks, state.exploreAt)}
+          ownAnchor={anchorOf(state.picks, state.exploreAt)?.sectionId === section.id}
+          stops={stops}
+          radiusUsable={where.area === null}
+          onChange={onScope}
+        />
+      )}
+      {radiusIgnored && <p className="text-xs text-muted">The distance couldn&apos;t be applied here; showing places in {where.near}.</p>}
       {picked && !places.some((p) => p.place.externalId === picked.id) && (
         <p className="rounded-lg border border-accent/40 bg-accent/5 px-3 py-2 text-sm">
           Picked: <span className="font-medium">{picked.title}</span>
@@ -398,7 +471,11 @@ function PlaceSection({
       ) : !result.available ? (
         <Empty>{result.note ?? "Places aren't available right now."}</Empty>
       ) : places.length === 0 ? (
-        <Empty>Nothing found near {where.near}. Try another area.</Empty>
+        <Empty>
+          {result.radiusKm != null && radiusLabel
+            ? `Nothing found within ${radiusLabel} of ${where.near}. Try a wider distance.`
+            : `Nothing found near ${where.near}. Try another area.`}
+        </Empty>
       ) : (
         <>
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
@@ -426,11 +503,138 @@ function PlaceSection({
               </li>
             ))}
           </ul>
-          {places.length > shown.length && <MoreButton onClick={() => setAll(true)} count={places.length - shown.length} />}
+          {places.length > shown.length ? (
+            <MoreButton onClick={() => setAll(true)} count={places.length - shown.length} />
+          ) : nextCursor ? (
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={further?.status === "busy"}
+              className="h-11 rounded-lg border border-border px-4 text-sm hover:border-accent hover:text-accent disabled:opacity-60"
+            >
+              {further?.status === "busy" ? "Loading more…" : further?.status === "failed" ? "Couldn't load more. Try again" : "Load more"}
+            </button>
+          ) : places.length > FirstPlaces ? (
+            <p className="text-xs text-muted">That&apos;s everything {result.provider ?? "the provider"} has for this search.</p>
+          ) : null}
           {result.provider && <p className="text-[11px] text-muted">Results from {result.provider}</p>}
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Where one section looks, apart from the rest (spec V3 §7): around the picks (the default), the explore location, or its
+ * own area; and how far, in the viewer's unit. Changing it searches that section again and nothing else.
+ */
+function SectionWhere({
+  id,
+  title,
+  scope,
+  explore,
+  anchor,
+  ownAnchor,
+  stops,
+  radiusUsable,
+  onChange,
+}: {
+  id: string;
+  title: string;
+  scope: SectionScope;
+  explore: Explore;
+  anchor: Pick | null;
+  /** The centre pick is in this section, so "around my picks" already means the explore location here. */
+  ownAnchor: boolean;
+  stops: { label: string; km: number }[];
+  /** False when the section searches a typed area by name: there is no centre to measure from. */
+  radiusUsable: boolean;
+  onChange: (scope: SectionScope) => void;
+}) {
+  const [text, setText] = useState(scope.area ?? "");
+  const committed = scope.radiusKm == null ? stops.length : Math.max(0, stops.findIndex((s) => s.km === scope.radiusKm));
+  const [drag, setDrag] = useState<number | null>(null);
+  const at = drag ?? committed;
+  const label = at >= stops.length ? "Any distance" : `Within ${stops[at].label}`;
+  const commit = (value: number | null = drag) => {
+    clearTimeout(keyTimer.current);
+    if (value === null) return;
+    if (value !== committed) onChange({ ...scope, radiusKm: value >= stops.length ? null : stops[value].km });
+    setDrag(null);
+  };
+  // Arrow keys move one stop at a time: search once the keys rest, not at every stop on the way.
+  const keyTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const commitSoon = (value: number) => {
+    clearTimeout(keyTimer.current);
+    keyTimer.current = setTimeout(() => commit(value), 450);
+  };
+  useEffect(() => () => clearTimeout(keyTimer.current), []);
+  const chip = (on: boolean) =>
+    `inline-flex h-11 max-w-full items-center rounded-full border px-4 text-sm transition sm:h-9 ${on ? "border-accent bg-accent text-accent-fg" : "border-border bg-bg hover:border-accent hover:text-accent"}`;
+  const exploreLabel = explore.mode === "me" ? "Near me" : explore.label;
+
+  return (
+    <div id={id} role="group" aria-label={`Where ${title} looks`} className="space-y-3 rounded-xl border border-border bg-surface p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" aria-pressed={scope.where === "auto"} onClick={() => onChange({ ...scope, where: "auto", area: null })} className={chip(scope.where === "auto")}>
+          <span className="truncate">{anchor && !ownAnchor ? `Around ${anchor.title}` : "Around my picks"}</span>
+        </button>
+        {anchor && !ownAnchor && (
+          <button type="button" aria-pressed={scope.where === "explore"} onClick={() => onChange({ ...scope, where: "explore", area: null })} className={chip(scope.where === "explore")}>
+            <span className="truncate">{exploreLabel}</span>
+          </button>
+        )}
+        <form
+          className="flex min-w-0 items-center gap-1"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const area = text.replace(/\s+/g, " ").trim().slice(0, 60);
+            if (area) onChange({ ...scope, where: "area", area });
+          }}
+        >
+          <label className="sr-only" htmlFor={`${id}-area`}>
+            Another area for {title}
+          </label>
+          <input
+            id={`${id}-area`}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Another area"
+            className={`h-11 w-36 min-w-0 rounded-full border bg-bg px-4 text-sm sm:h-9 ${scope.where === "area" ? "border-accent" : "border-border"}`}
+          />
+          <button type="submit" className="h-11 rounded-full border border-border px-3 text-sm hover:border-accent hover:text-accent sm:h-9">
+            Go
+          </button>
+        </form>
+      </div>
+      {radiusUsable ? (
+        <div className="flex items-center gap-3">
+          <label htmlFor={`${id}-radius`} className="shrink-0 text-sm text-muted">
+            Distance
+          </label>
+          <input
+            id={`${id}-radius`}
+            type="range"
+            min={0}
+            max={stops.length}
+            step={1}
+            value={at}
+            aria-valuetext={label}
+            onChange={(e) => setDrag(Number(e.target.value))}
+            onPointerUp={() => commit()}
+            onKeyUp={(e) => commitSoon(Number(e.currentTarget.value))}
+            onBlur={() => commit()}
+            className="h-11 min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
+          />
+          <output htmlFor={`${id}-radius`} className="w-24 shrink-0 text-right text-sm font-medium">
+            {label}
+          </output>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">A typed area is searched by name, so a distance isn&apos;t used. Pick &ldquo;Around my picks&rdquo; to set one.</p>
+      )}
+      <p className="text-[11px] text-muted">Only this section changes. Distances are straight-line.</p>
+    </div>
   );
 }
 
