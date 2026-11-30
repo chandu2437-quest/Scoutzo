@@ -468,6 +468,9 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   - **Airports:** each destination names the airport to fly into (`DestinationAirportData`, an editorial choice checked
     against OurAirports; code, name, straight-line km), shown when flying and used in the flight search link; over
     250 km away is a trade-off. Never airlines, routes, times or fares.
+  - **Provider health:** add `.TrackProviderHealth(id, name, isConfigured)` (before the resilience handler) to every new
+    provider's typed HttpClient; `GET /api/admin/providers/health` (admin key) reports status, counts and timings per
+    provider since the process started. In memory per process; never URLs, keys, queries or positions.
   - **Tests:** `npm test` (Vitest), `npm run e2e` (Playwright against running apps; screenshots in
     `docs/screenshots/v3/`).
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

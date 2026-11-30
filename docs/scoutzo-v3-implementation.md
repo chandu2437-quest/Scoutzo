@@ -172,7 +172,8 @@ the existing screens show.
 | Airports in the catalogue, sights matched to trip styles, PlaceCard accessibility | ✅ (2026-11-30) |
 | Cursor paging, per-section scope and radius | ✅ 2026-11-30 (occasion workspaces) |
 | Destination photos (owner picks and credits) | ⬜ owner task |
-| Partner submissions/moderation, provider health, weather/departure reminders, analytics | ⬜ |
+| Provider health | ✅ 2026-11-30 (`GET /api/admin/providers/health`) |
+| Partner submissions/moderation, weather/departure reminders, analytics | ⬜ |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
 ## 6. Acceptance tests
@@ -247,4 +248,26 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
   Vitest 28 pass. Playwright "K" (Load more, then Food within 1 mi of Dallas; other sections unchanged; axe; no sideways
   scroll) passes on desktop and mobile; screenshots `section-where-*`.
 - Arrow keys on the slider search once the keys rest (450 ms), a drag on release.
-- Not done: Load more on `/restaurants` and `/activities` (the API supports it; those pages still show one page).
+- Load more on `/restaurants` and `/activities`: added with provider health (§11).
+
+## 11. P1 provider health (2026-11-30)
+
+- **What:** every call to an outside provider is timed and recorded as answered or failed
+  (`BuildingBlocks/Http/ProviderHealth.cs`: `ProviderHealthHandler` on each typed HttpClient via
+  `.TrackProviderHealth(id, name, isConfigured)`, outside the retry handler so a retried call counts once). Tracked:
+  Google Places, HERE, WeatherAPI, MovieGlu, TMDB, Nager.Date, ZeptoMail.
+- **Failure** = timeout, network error, 5xx, 429 or a rejected key (401/403). A 404 or 400 is the provider answering.
+  A visitor leaving (request cancelled) is not recorded.
+- **Status** from the latest 50 calls: `notConfigured`, `noCallsYet`, `healthy`, `degraded` (the latest call failed, or a
+  fifth or more of the latest did), `down` (three failures in a row).
+- **Read it:** `GET /api/admin/providers/health` with `X-Admin-Key`: per provider status, calls, failures, median and
+  95th-percentile time of recent successful calls, last success, last failure and its kind. A failure is also logged
+  (provider, kind, ms).
+- **Privacy:** counts and timings only: never a URL, key, search words or position (tested).
+- **Limits:** in memory per process. A restart or scale-to-zero starts from zero, each replica has its own, and the
+  Worker's calls are logged but not readable from the API. No alerting, quota or cost figures, and no admin page yet.
+  Nothing changes for visitors: the existing "couldn't be loaded · Retry" fallbacks are unchanged.
+- **Tests:** `ProviderHealthTests` (4). Live locally: Google Places healthy after 72 calls.
+- **Also:** `/restaurants` and `/activities` got "Load more" (`ShowMoreList` `after`); Playwright "K2".
+- **Browser run:** 27 of 28 passed in the full run; "C" (locked pick, mobile) failed once and passed 6 of 6 when
+  re-run alone (3 per screen size). Cause not found: the second mobile flake seen in full runs (see §9).

@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Ingestion.Contracts;
@@ -38,6 +39,7 @@ public sealed class IngestionModule : IModule
                     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 }
             })
+            .TrackProviderHealth("tmdb", "TMDB", sp => sp.GetRequiredService<IOptions<TmdbOptions>>().Value.IsConfigured)
             .AddStandardResilienceHandler();
         services.AddScoped<TmdbImportManager>();
         services.AddScoped<ITitleImporter>(sp => sp.GetRequiredService<TmdbImportManager>());
@@ -51,6 +53,7 @@ public sealed class IngestionModule : IModule
                 http.BaseAddress = sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.BaseUrl;
                 http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
+            .TrackProviderHealth("google-places", "Google Places", sp => sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.IsConfigured)
             .AddStandardResilienceHandler();
         services.AddSingleton<NotConfiguredPlacesClient>();
         services.AddScoped<IPlacesClient>(sp => sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.IsConfigured
@@ -80,6 +83,7 @@ public sealed class IngestionModule : IModule
                 http.BaseAddress = sp.GetRequiredService<IOptions<MovieGluOptions>>().Value.BaseUrl;
                 http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
+            .TrackProviderHealth("movieglu", "MovieGlu", sp => sp.GetRequiredService<IOptions<MovieGluOptions>>().Value is { } m && m.Territories.Keys.Any(c => m.CredentialsFor(c) is not null))
             .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<MovieGluClient>());
 
@@ -88,10 +92,14 @@ public sealed class IngestionModule : IModule
         services.AddScoped<IRoutingProvider, RoutingManager>();
         services.AddScoped<IWeatherProvider, WeatherManager>();
         services.AddSettings<HereOptions>(configuration, HereOptions.Section);
-        services.AddHttpClient<HereClient>().AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddHttpClient<HereClient>()
+            .TrackProviderHealth("here", "HERE", sp => sp.GetRequiredService<IOptions<HereOptions>>().Value.IsConfigured)
+            .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<HereClient>());
         services.AddSettings<WeatherApiOptions>(configuration, WeatherApiOptions.Section);
-        services.AddHttpClient<WeatherApiClient>().AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddHttpClient<WeatherApiClient>()
+            .TrackProviderHealth("weatherapi", "WeatherAPI", sp => sp.GetRequiredService<IOptions<WeatherApiOptions>>().Value.IsConfigured)
+            .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<WeatherApiClient>());
     }
 

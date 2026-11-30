@@ -1,3 +1,4 @@
+using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Notifications.Contracts;
@@ -29,7 +30,8 @@ public sealed class NotificationsModule : IModule
         {
             http.BaseAddress = sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.BaseUrl;
             http.Timeout = TimeSpan.FromSeconds(15);
-        });
+        })
+            .TrackProviderHealth("zeptomail", "ZeptoMail", sp => sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.IsConfigured);
         services.AddSingleton<NotConfiguredEmailDelivery>();
         services.AddScoped<IEmailDeliveryService>(sp => sp.GetRequiredService<IOptions<ZeptoMailOptions>>().Value.IsConfigured
             ? sp.GetRequiredService<ZeptoMailClient>()

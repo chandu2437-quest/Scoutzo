@@ -1,3 +1,4 @@
+using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Context.BusinessObjects;
@@ -32,6 +33,7 @@ public sealed class ContextModule : IModule
                 http.BaseAddress = sp.GetRequiredService<IOptions<NagerDateOptions>>().Value.BaseUrl;
                 http.Timeout = TimeSpan.FromSeconds(5);
             })
+            .TrackProviderHealth("nager-date", "Nager.Date holidays", _ => true) // a public feed: no key
             .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
 
         // Feature flags (FeatureManagement:V3.*), shared with the web so new screens ship switched off until ready.

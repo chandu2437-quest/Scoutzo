@@ -162,6 +162,17 @@ test("K: a section loads more a page at a time and can look within its own dista
   expect(serious.map((v) => `${v.id}: ${v.nodes.length} × ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")} — ${v.help}`)).toEqual([]);
 });
 
+test("K2: the Restaurants page loads another page of places on request", async ({ page }) => {
+  await page.goto("/restaurants");
+  const cards = page.locator("main article");
+  await expect(cards.first()).toBeVisible();
+  await page.getByRole("button", { name: /^Show \d+ more$/ }).click();
+  const loaded = await cards.count();
+  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  await expect(async () => expect(await cards.count()).toBeGreaterThan(loaded)).toPass();
+  await noHorizontalOverflow(page);
+});
+
 test("Seasonal home: the holiday campaign shows with its source", async ({ page }, info) => {
   await page.goto("/");
   const season = page.getByRole("region", { name: /long weekend|coming up|day/i }).first();

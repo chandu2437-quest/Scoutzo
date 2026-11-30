@@ -2,8 +2,11 @@
 
 import { Children, useState } from "react";
 
-/** Shows the first `initial` items, then "Show N more" reveals the rest (already loaded: no new request). */
-export function ShowMoreList({ initial, className, children }: { initial: number; className?: string; children: React.ReactNode }) {
+/**
+ * Shows the first `initial` items, then "Show N more" reveals the rest (already loaded: no new request). `after` is shown
+ * once everything loaded is on the page (e.g. a "Load more" that asks for the next page).
+ */
+export function ShowMoreList({ initial, className, children, after }: { initial: number; className?: string; children: React.ReactNode; after?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const items = Children.toArray(children);
   const hidden = items.length - initial;
@@ -19,6 +22,7 @@ export function ShowMoreList({ initial, className, children }: { initial: number
           Show {hidden} more
         </button>
       )}
+      {(open || hidden <= 0) && after}
     </>
   );
 }

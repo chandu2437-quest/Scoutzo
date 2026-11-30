@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.OpenApi;
 using System.Text.Json.Serialization;
+using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Security;
@@ -87,6 +88,7 @@ await app.InitializeScoutzoModulesAsync();
 
 app.MapHealthChecks("/health");
 app.MapMarketsEndpoint();
+app.MapProviderHealthEndpoint();
 app.MapScoutzoModules();
 
 app.Run();
