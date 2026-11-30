@@ -39,6 +39,7 @@ public sealed class TravelModule : IModule
 
         // Managers
         services.AddScoped<TripsManager>();
+        services.AddScoped<ItineraryManager>();
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

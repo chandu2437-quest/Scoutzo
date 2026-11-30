@@ -11,13 +11,15 @@ namespace Scoutzo.Modules.Travel.Managers;
 /// <summary>
 /// Trip discovery (spec V3 §4–5): from a starting city, which catalogue destinations fit the days, the way of travelling,
 /// the trip styles and the budget. Deterministic: a straight-line prefilter in the repository, hard constraints, then a
-/// weighted score. Only what can be worked out is shown as a number (driving time and fuel, both labelled estimates);
+/// weighted score; the best few drives (and a chosen destination) then get a real road route from the routing provider.
+/// Only what can be worked out is shown as a number (driving time and fuel, labelled as a route or an estimate);
 /// stay, food, activities, airfare and train fares have no licensed source yet, so they are listed as missing, never as
 /// zero, and nothing claims to fit the budget.
 /// </summary>
 internal sealed class TripsManager(
     IDestinationsRepository destinations,
     IPlacesProvider places,
+    IRoutingProvider routing,
     IMemoryCache cache,
     IOptions<TravelOptions> options,
     TimeProvider clock,
@@ -147,12 +149,29 @@ internal sealed class TripsManager(
         var month = q.StartDate?.Month ?? clock.GetUtcNow().Month;
         var context = new Scope(q, country, origin, budget, maxHours, month);
 
-        var all = near
+        var inScope = near
             .Where(n => n.DistanceMeters >= SamePlaceMeters)
             .Where(n => q.Styles.Count == 0 || n.Destination.Styles.Intersect(q.Styles).Any())
-            .Select(n => Evaluate(context, n, required: false))
-            .OfType<TripCandidate>()
             .ToList();
+        var all = inScope.Select(n => Evaluate(context, n, required: false)).OfType<TripCandidate>().ToList();
+
+        // Route the shortlist (spec: spatial prefilter, then routes for the top few): the best drives that fit get the
+        // provider's road time and distance, and are judged again on those.
+        var shortlist = Sort(all.Where(c => c.TradeOffs.Count == 0 && c.Travel.Mode == TripMode.Drive), q.Sort)
+            .Take(options.Value.RouteTop).Select(c => c.Destination.Slug).ToHashSet();
+        if (shortlist.Count > 0)
+        {
+            var routed = await Task.WhenAll(inScope.Where(n => shortlist.Contains(n.Destination.Slug))
+                .Select(async n => (Near: n, Route: await RouteAsync(context, n.Destination, ct))));
+            foreach (var (n, route) in routed.Where(r => r.Route is not null))
+            {
+                all.RemoveAll(c => c.Destination.Slug == n.Destination.Slug);
+                if (Evaluate(context, n, required: false, route) is { } again)
+                {
+                    all.Add(again);
+                }
+            }
+        }
 
         var candidates = Sort(all.Where(c => c.TradeOffs.Count == 0), q.Sort).Take(MaxCandidates).ToList();
         var nearMisses = Sort(all.Where(c => c.TradeOffs.Count > 0), q.Sort).Take(MaxNearMisses).ToList();
@@ -161,12 +180,16 @@ internal sealed class TripsManager(
         if (q.Destination is { } slug && catalogue.FirstOrDefault(d => d.Slug == slug) is { } destination)
         {
             var meters = SeedDestinationsRepository.GreatCircleMeters(origin.Latitude, origin.Longitude, destination.Latitude, destination.Longitude);
-            var candidate = Evaluate(context, new DestinationNear(destination, meters), required: true)!;
+            var estimated = Evaluate(context, new DestinationNear(destination, meters), required: true)!;
+            var road = estimated.Travel.Mode == TripMode.Drive ? await RouteAsync(context, destination, ct) : null;
+            var candidate = road is null ? estimated : Evaluate(context, new DestinationNear(destination, meters), required: true, road)!;
             chosen = new TripDestinationPlan(candidate, Outline(candidate, q.Days), $"{destination.Name}, {destination.Region}");
         }
 
         return new TripDiscovery(origin, budget, q.Days, q.People, candidates, nearMisses, chosen,
-            candidates.Count == 0 ? Widen(context, nearMisses) : [], Assumptions(context), country.DistanceUnit);
+            candidates.Count == 0 ? Widen(context, nearMisses) : [],
+            Assumptions(context, candidates.Concat(nearMisses).Append(chosen?.Candidate).Any(c => c is { Travel: { Mode: TripMode.Drive, IsEstimate: false } })),
+            country.DistanceUnit);
     }
 
     /// <summary>How far one way is reasonable for the trip's length: 2.5 h for a day trip, 4 h for two days, up to 10 h.</summary>
@@ -179,13 +202,13 @@ internal sealed class TripsManager(
     /// otherwise a candidate whose <c>TradeOffs</c> say what doesn't fit. <paramref name="required"/> = the traveller
     /// chose this destination, so it is always evaluated, by the nearest sensible way of travelling.
     /// </summary>
-    private static TripCandidate? Evaluate(Scope s, DestinationNear near, bool required)
+    private static TripCandidate? Evaluate(Scope s, DestinationNear near, bool required, RoadRoute? route = null)
     {
         var q = s.Query;
         var d = near.Destination;
         var nights = q.Days - 1;
-        var roadKm = near.DistanceMeters / 1000 * s.Country.RoadFactor;
-        var driveMinutes = (int)Math.Round(roadKm / s.Country.DriveKmPerHour * 60 / 5) * 5;
+        var roadKm = route?.Km ?? near.DistanceMeters / 1000 * s.Country.RoadFactor;
+        var driveMinutes = (int)Math.Round((route?.Minutes ?? roadKm / s.Country.DriveKmPerHour * 60) / 5) * 5;
         var withinDrive = driveMinutes <= s.MaxHours * 60;
         var canFly = near.DistanceMeters >= FlyFromMeters && q.Days >= 2;
 
@@ -209,8 +232,8 @@ internal sealed class TripsManager(
 
         if (mode == TripMode.Drive)
         {
-            travel = new TripTravel(TripMode.Drive, distanceKm, driveMinutes, IsEstimate: true,
-                $"About {Duration(driveMinutes)} drive each way", null);
+            travel = new TripTravel(TripMode.Drive, distanceKm, driveMinutes, IsEstimate: route is null,
+                $"About {Duration(driveMinutes)} drive each way", null, route is null ? null : (int)Math.Round(route.Km), route?.Provider);
             if (!withinDrive)
             {
                 if (!required && driveMinutes > s.MaxHours * 60 * NearMissFactor)
@@ -228,7 +251,7 @@ internal sealed class TripsManager(
             var low = RoundTo(mid * 0.85m, step);
             var high = Math.Max(low, RoundTo(mid * 1.15m, step));
             costs.Add(new CostEstimate("fuel", low, high, s.Country.Currency,
-                $"Round trip, {(cars == 1 ? "one car" : $"{cars} cars")}; {s.Country.FuelAssumption}."));
+                $"Round trip{(route is null ? "" : $" of about {Distance(roadKm * 2, s.Country.DistanceUnit)} by road")}, {(cars == 1 ? "one car" : $"{cars} cars")}; {s.Country.FuelAssumption}."));
             knownMid = RoundTo(mid, step);
             missing.Add("tolls and parking");
             if (s.Budget is { } b && high > b.GroupTotal)
@@ -299,7 +322,7 @@ internal sealed class TripsManager(
         }
 
         parts.Add((15, inSeason ? 1 : 0.3));
-        parts.Add((10, travel.IsEstimate ? 0.6 : 0.2));
+        parts.Add((10, travel.Mode != TripMode.Drive ? 0.2 : travel.IsEstimate ? 0.6 : 1));
         return (int)Math.Round(parts.Sum(p => p.Weight * p.Value) / parts.Sum(p => p.Weight) * 100);
     }
 
@@ -342,11 +365,13 @@ internal sealed class TripsManager(
         return list;
     }
 
-    private static List<string> Assumptions(Scope s)
+    private static List<string> Assumptions(Scope s, bool anyRouted)
     {
         var list = new List<string>
         {
-            "Drive times and fuel are estimates from straight-line distance, not routes or quotes.",
+            anyRouted
+                ? "Drives marked as a route use the routing provider's road time for a typical morning; the rest, and all fuel costs, are estimates, not quotes."
+                : "Drive times and fuel are estimates from straight-line distance, not routes or quotes.",
             "Stay, food and activity prices aren't available yet, so nothing here claims to fit your budget.",
             "\"Usually good in\" is editorial guidance on the season, not a forecast.",
         };
@@ -444,10 +469,50 @@ internal sealed class TripsManager(
         }
     }
 
+    /// <summary>A road route from the routing provider: distance and typical duration one way.</summary>
+    private sealed record RoadRoute(double Km, double Minutes, string Provider);
+
+    /// <summary>
+    /// The provider's road route from the starting point to a destination, for a morning departure, kept in memory
+    /// (<c>Travel:CacheMinutes</c>). Null when no provider covers the country or it fails: callers keep the labelled estimate.
+    /// </summary>
+    private async Task<RoadRoute?> RouteAsync(Scope s, Destination d, CancellationToken ct)
+    {
+        var key = string.Create(CultureInfo.InvariantCulture, $"travel:route:{s.Query.Country}:{s.Origin.Latitude:0.00},{s.Origin.Longitude:0.00}:{d.Slug}");
+        if (cache.TryGetValue(key, out RoadRoute? cached))
+        {
+            return cached;
+        }
+
+        RoadRoute? route = null;
+        try
+        {
+            // About 8 am local on the day after tomorrow (a typical morning; the answer is reused for other dates).
+            var day = clock.GetUtcNow().UtcDateTime.Date.AddDays(2);
+            var departure = new DateTimeOffset(day, TimeSpan.Zero).Add(s.Query.Country == "IN" ? TimeSpan.FromHours(2.5) : TimeSpan.FromHours(14));
+            var found = await routing.RouteAsync(
+                new RouteQuery(s.Query.Country, s.Origin.Latitude, s.Origin.Longitude, d.Latitude, d.Longitude, TravelMode.Car, departure), ct);
+            if (found is { DistanceMeters: > 0 })
+            {
+                route = new RoadRoute(found.DistanceMeters / 1000.0, (found.TypicalDurationSeconds ?? found.DurationSeconds) / 60.0, found.ProviderName);
+            }
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Couldn't route a trip; using the estimate.");
+        }
+
+        cache.Set(key, route, TimeSpan.FromMinutes(route is null ? 10 : Math.Max(10, options.Value.CacheMinutes)));
+        return route;
+    }
+
     private static decimal RoundTo(decimal value, decimal step) => Math.Max(step, Math.Round(value / step, MidpointRounding.AwayFromZero) * step);
 
     private static string Duration(int minutes) =>
         minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60} min";
+
+    private static string Distance(double km, string unit) =>
+        unit == "mi" ? $"{Math.Round(km / 1.609344 / 5) * 5:0} mi" : $"{Math.Round(km / 5) * 5:0} km";
 
     private static string Hours(double hours) => hours.ToString("0.#", CultureInfo.InvariantCulture) + " h";
 

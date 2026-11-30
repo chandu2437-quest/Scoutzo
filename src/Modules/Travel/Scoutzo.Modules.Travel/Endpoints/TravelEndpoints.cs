@@ -33,7 +33,32 @@ internal static class TravelEndpoints
                              "The starting city is matched to the catalogue, otherwise looked up with the places provider (cached a day). Rate limited.")
             .RequireRateLimiting(RateLimitPolicies.Places);
 
+        group.MapPost("/itinerary", Itinerary)
+            .WithName("Trips_Itinerary")
+            .WithSummary("A day-by-day itinerary for one destination: the journey out and back, a stay, meals and things to see with times, and a cost breakdown.")
+            .WithDescription("Real places from the places provider (four searches per destination, kept in memory a few minutes), placed only where " +
+                             "their regular hours cover the slot; unknown hours are marked unverified. The traveller's picks (choices: slot → place id) " +
+                             "are never moved; send them again to replace or lock a stop, or to change the stay. Nothing is stored. Costs: fuel is an " +
+                             "estimate, meals use the provider's published price ranges, everything else is notPriced (never zero). No availability " +
+                             "is checked and nothing is booked. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         return endpoints;
+    }
+
+    private static async Task<Results<Ok<TripItineraryResponseDto>, ValidationProblem>> Itinerary(
+        TripItineraryRequestDto body, ItineraryManager itineraries, CancellationToken cancellationToken)
+    {
+        var query = body.ToModel();
+        var errors = await itineraries.ValidateAsync(query, cancellationToken);
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        return await itineraries.PlanAsync(query, cancellationToken) is { } itinerary
+            ? TypedResults.Ok(itinerary.ToDto())
+            : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["origin.city"] = ["We couldn't place the starting city. Choose one from the list."] });
     }
 
     private static Results<Ok<TripOptionsDto>, NotFound> Options(string? country, TripsManager trips) =>

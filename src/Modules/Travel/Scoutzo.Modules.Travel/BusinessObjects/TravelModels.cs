@@ -85,8 +85,9 @@ internal sealed record ResolvedOrigin(string Label, double Latitude, double Long
 internal sealed record TripBudget(decimal GroupTotal, decimal PerPerson, string Currency, BudgetBasis Basis);
 
 /// <summary>
-/// Getting there. Driving is an estimate from straight-line distance (labelled, never a route); flights and trains have
-/// no licensed feed yet, so their time is unknown and only an official search link is offered.
+/// Getting there. Driving is the routing provider's road route when it has one (<c>RouteProvider</c>, <c>RoadKm</c>),
+/// otherwise an estimate from straight-line distance (<c>IsEstimate</c>, labelled, never presented as a route); flights
+/// and trains have no licensed feed yet, so their time is unknown and only an official search link is offered.
 /// </summary>
 internal sealed record TripTravel(
     TripMode Mode,
@@ -94,7 +95,9 @@ internal sealed record TripTravel(
     int? OneWayMinutes,
     bool IsEstimate,
     string Label,
-    string? SearchUrl);
+    string? SearchUrl,
+    int? RoadKm = null,
+    string? RouteProvider = null);
 
 /// <summary>A cost we can work out, as a labelled range. Unknown costs are listed in <see cref="TripCandidate.Missing"/>, never as zero.</summary>
 internal sealed record CostEstimate(string Component, decimal Low, decimal High, string Currency, string Basis);

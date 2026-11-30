@@ -34,7 +34,10 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
 | Destination | `travel.Destinations` (editorial seed, 47 US + 46 India): name, region, `geography` point, trip styles, usual nights, best months, summary | Seeded by migration; the same list is served from memory without a database |
 | `POST /api/trips/discover` | `TripsManager` | origin, optional destination, days, people, mode, budget, styles, start date, max drive hours, sort → candidates, near misses, widen suggestions, assumptions; with a destination also its outline and search area |
 | `GET /api/trips/options`, `GET /api/trips/destinations` | `TripsManager` | Currency, budget slider bounds, styles and modes per country; the catalogue for the From / To pickers |
-| `POST /api/trips/itinerary`, `/replace` | Not built (P1) | Slice 2 returns a day-by-day **outline** (kinds of things, no venues or times) |
+| `POST /api/trips/itinerary` | `ItineraryManager` (Travel) | P1: the timed day-by-day itinerary with real places, a stay, hops, warnings and the cost breakdown. Built only when the traveller asks ("Plan the days") |
+| `POST /api/trips/replace` | The same endpoint with `choices` (slot → place id) and `avoid` | Stateless: no draft id or revision. The traveller's picks and locks are sent with each request and never moved; the web shows only the newest answer |
+| ItineraryDay, ReplaceItem, stay card, cost breakdown | `web/src/components/trip-itinerary.tsx`; logic in `web/src/lib/trip-itinerary.ts` (pure, unit-tested) | Day tabs, timeline, Replace / Lock, Change stay, "Save as a plan" |
+| Route matrix for the shortlist | `TripsManager.RouteAsync` through `IRoutingProvider` (HERE) | The best `Travel:RouteTop` (5) drives that fit, and a chosen destination, get a road route; the rest stay labelled estimates |
 | TripPreferenceBar, BudgetSlider, DestinationGrid, useTripPreferences | `web/src/components/trip-workspace.tsx`, `budget-slider.tsx`; logic in `web/src/lib/trips.ts` (pure, unit-tested); page `/trips` | Preferences live in the URL |
 | UniversalSearch (destinations) | `HeaderSearch` gains "Trips" (`/trips?q=` opens the destination of that name) | Only when `V3.Trips` is on |
 
@@ -74,7 +77,32 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
   lookup, cached a day.
 - **Destination photos:** none yet (cards show a style tile). Unsplash photos need the pick-and-credit pass
   (`scripts/photos`). **Owner task / P1.**
-- **Trip → plan:** not in slice 2. Plans hold one date; a multi-day plan comes with the P1 itinerary.
+- **Trip → plan (P1):** "Save as a plan" hands the itinerary to the Plan Builder as one multi-day draft (start and end
+  date, each step on its own day; Plans already supported this). Free time isn't a step; the stay is named in the
+  check-in step, not linked as a restaurant or activity. The builder holds 30 steps, so a long trip leaves out
+  breakfasts first and says so. No cost is carried into a step. The builder now shows the day on later-day steps.
+- **Routes (P1):** HERE road time and distance for the best five drives that fit and for a chosen destination, for a
+  typical morning (about 8 am local, two days ahead), kept in memory `Travel:CacheMinutes`. A routed drive is judged
+  again on its real time (it can become a near miss). Without a provider, or when it fails, the labelled estimate stays.
+- **Itinerary (P1), how it is composed:** deterministic C#, no LLM. Four places searches per destination (hotels, tourist
+  attractions, restaurants, breakfast), kept in memory `Travel:PlacesCacheMinutes` (10) so replacing a stop or changing
+  the stay costs no new search. Each stop goes to the best-rated of the few nearest unused places whose **regular hours
+  cover the whole slot**; a place with no published hours may be used but is marked "Hours not published" and called
+  out; a closed place is never planned (only the traveller's own pick can clash, and it is kept with a warning). Drive
+  days: leave about 8 am, a 15-minute break per two hours; check-in from 3 pm, check-out 10 am (both labelled as usual
+  times to confirm). Hops inside the destination are estimates from straight-line distance, labelled, not routes.
+  Flights and trains have no times, so those days hold only what doesn't depend on them. Without a date the next
+  Saturday is planned, and said.
+- **Costs (P1):** fuel is the estimate (now from the road distance when routed). **Food uses Google's own published
+  price range per person** (`priceRange`, the same billing tier as our searches: checked against Google's field list
+  2026-11-29) at each planned restaurant × people; meals without a range are counted as not priced ("4 of 10 planned
+  meals"). Stay, activities, tolls and parking, airfare and train fares are "Not priced yet", never zero. "Known so
+  far" adds only the priced lines and says what is not included; the page says it is not a total and cannot tell
+  whether the trip fits the budget (only that the known part already exceeds it). No editorial price tables were added.
+- **Stays (P1):** real hotels from the places provider with rating; no price, no availability, no booking link beyond
+  the map. "Change stay" re-plans what isn't locked around the new one.
+- **Known limits (P1):** "tourist attractions" can return tour operators and visitor centres as sights; sights aren't
+  yet matched to the trip styles picked; no photos in the itinerary (each would be a billed photo request).
 - **Vacation occasion:** `/discover/vacation` redirects to `/trips` when `V3.Trips` is on.
 - **Known accessibility issue (existing, site-wide):** `PlaceCard` is a button that contains links, with small map
   links (axe: nested-interactive, target-size). It predates V3 and is excluded from the trips page check; fix in P1.
@@ -113,7 +141,11 @@ the existing screens show.
 | Item | Status |
 |---|---|
 | Destination catalogue | ✅ seeded in slice 2 (no airports, attractions or photos yet) |
-| Route matrix (HERE) for the shortlist, estimated budgets for stays and food, multi-day itinerary with times, replace/lock, save/share as a plan | ⬜ |
+| Route matrix (HERE) for the shortlist | ✅ top 5 drives and the chosen destination |
+| Multi-day itinerary with times, replace/lock, change stay | ✅ `POST /api/trips/itinerary`, `/trips` "Plan the days" |
+| Estimated budgets | 🟡 fuel (estimate) and food (provider price ranges); stays, activities, tolls not priced: no licensed source |
+| Save/share as a plan | ✅ multi-day draft in the Plan Builder; sharing, RSVP and reminders are the plan's own |
+| Airports in the catalogue, sights matched to trip styles, PlaceCard accessibility, destination photos | ⬜ |
 | Partner submissions/moderation, provider health, weather/departure reminders, analytics | ⬜ |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
@@ -124,9 +156,9 @@ the existing screens show.
 | A. Home → Movie Night results in one click | `web/e2e/v3-p0.spec.ts` | ✅ desktop + mobile |
 | B. Cinema → food refresh; food first → cinemas | e2e + `web/src/lib/__tests__/workspace.test.ts` | ✅ |
 | C. Area override keeps profile city; locked picks kept with warning | e2e + unit | ✅ |
-| D. Budget slider | — | ⬜ slice 2 |
-| E. Blank / given destination | — | ⬜ slice 2 |
-| F. Four-day itinerary | — | ⬜ P1 |
+| D. Budget slider | `web/e2e/v3-trips.spec.ts` + `trips.test.ts` | ✅ desktop + mobile |
+| E. Blank / given destination | `web/e2e/v3-trips.spec.ts`, `TripsTests` | ✅ |
+| F. Four-day itinerary | `ItineraryTests`, `web/e2e/v3-itinerary.spec.ts`, `trip-itinerary.test.ts` | ✅ desktop + mobile |
 | G. Provider failure → honest fallback | `ContextTests` (holiday feed down), workspace "couldn't be loaded · Retry" | 🟡 |
 | H. Holiday campaigns expire in the regional zone | `tests/Scoutzo.Api.Tests/ContextTests.cs` | ✅ |
 | I. Guest saves draft; auth, sharing, reminders unchanged | existing API tests; handoff to the builder | 🟡 no new e2e yet |
@@ -153,3 +185,18 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
   E (blank destination → several; a destination → outline and places; Back returns; far → by air, no invented fare),
   nothing-fits widening, reaching trips from Home / vacation / header search, accessibility.
 - Screenshots: `docs/screenshots/v3/trips-*`, `trips-destination-*`, `trips-india-*`.
+
+## 8. P1 itinerary checks (2026-11-29)
+
+- .NET (`ItineraryTests`, 12): the four-day road trip (journeys with times, three nights, meals, sights, hops, every
+  cost line, nothing zero), opening hours respected, picks / stay / avoided places, a pick that clashes or can't be
+  loaded, no places provider, by air, a day trip, validation. All 355 API and 184 architecture tests pass.
+- Web unit (`trip-itinerary.test.ts`, 6): times and prices in words, picks and locks, the multi-day draft and its
+  30-step limit. 23 unit tests in all.
+- Playwright (`v3-itinerary.spec.ts`, 1440 px and 390 px, real Google and HERE): F end to end, including replace, lock,
+  accessibility of the itinerary (fixed: tab date contrast, cost list markup) and saving to the Plan Builder.
+  The header-search test in `v3-trips.spec.ts` failed once in a full run and passed on six re-runs (typing before the
+  header is interactive): a test timing issue to tighten.
+- Screenshots: `trip-itinerary-*`, `trip-itinerary-full-*`, `trip-plan-builder-*`.
+- Not measured: time to build an itinerary (first build makes four places searches and one route).
+

@@ -29,14 +29,14 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
 {
     // Google bills each request at the tier of the most expensive field in the mask
     // (https://developers.google.com/maps/documentation/places/web-service/usage-and-billing). So searches ask only for
-    // what a list card shows (the "Enterprise" tier: rating, price, hours, website), and the costlier "Atmosphere" fields
+    // what a list card shows (the "Enterprise" tier: rating, price level and range, hours, website), and the costlier "Atmosphere" fields
     // (reviews, editorial summary, amenities) are fetched for one place only when the viewer opens it.
 
     /// <summary>Fields for search results (list cards and combinations).</summary>
     internal const string SearchFieldMask =
         "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount," +
         "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods," +
-        "places.googleMapsUri,places.websiteUri,places.photos,places.businessStatus";
+        "places.googleMapsUri,places.websiteUri,places.photos,places.businessStatus,places.priceRange";
 
     /// <summary>
     /// Fields for one place's details dialog (Place Details). They are already billed at the Enterprise + Atmosphere tier,
@@ -334,7 +334,8 @@ internal static class GooglePlacesMapper
                 "CLOSED_TEMPORARILY" => PlaceBusinessStatus.ClosedTemporarily,
                 "CLOSED_PERMANENTLY" => PlaceBusinessStatus.ClosedPermanently,
                 _ => PlaceBusinessStatus.Unknown,
-            });
+            },
+            PriceRange(p.PriceRange));
     }
 
     /// <summary>Google's regular hours as spans; null when it gave none (hours unknown, never assumed open).</summary>

@@ -31,6 +31,7 @@ import {
   type Overlap,
 } from "@/lib/plan-builder";
 import { handoffKey } from "@/lib/experience-plan";
+import { dayLabel } from "@/lib/trip-itinerary";
 import { instantiate, startFor, type PlanTemplate } from "@/lib/plan-templates";
 import { isTmdbPath, tmdbSrc } from "../poster";
 import { duration, SummaryFacts } from "./summary-panel";
@@ -982,7 +983,10 @@ function ItemCard({
           <p className="truncate font-semibold">{item.title}</p>
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">
             {item.time && (
-              <span className="font-medium text-fg">{clock(item.time)}</span>
+              <span className="font-medium text-fg">
+                {item.day && `${dayLabel(item.day)}, `}
+                {clock(item.time)}
+              </span>
             )}
             {item.time && (venue || missing) && <span aria-hidden>·</span>}
             {venue && <span className="truncate">📍 {venue}</span>}

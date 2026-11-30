@@ -451,6 +451,15 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     shown per group or per person; preferences live in the URL; only the newest search's answer is shown; a
     destination's places come from `places/browse` with `city: null` (one search per tab). `/discover/vacation`
     redirects to `/trips`; the header search offers Trips.
+  - **Trip itinerary** (P1): `POST /api/trips/itinerary` (`ItineraryManager`, deterministic, nothing stored): the journey
+    out and back (HERE route when available: `TripsManager` also routes the best `Travel:RouteTop` drives in discover),
+    a stay, meals and sights with times, hops (labelled estimates), warnings and a cost breakdown. Four places searches
+    per destination, kept in memory `Travel:PlacesCacheMinutes`; a place is planned only where its regular hours cover
+    the slot (no hours = "unverified", said). `choices` (slot → place id: "stay", "d2-lunch") are the traveller's picks
+    and locks, never moved; `avoid` are replaced places. **Costs:** fuel estimate, food from Google's published
+    `priceRange` per person (search tier), everything else `notPriced` (never zero); "Known so far" is not a total.
+    Web: `TripItineraryPanel` ("Plan the days", only on request; Replace, Lock, Change stay; logic in
+    `lib/trip-itinerary.ts`); "Save as a plan" hands a multi-day draft to the Plan Builder (`itineraryToDraft`).
   - **Tests:** `npm test` (Vitest), `npm run e2e` (Playwright against running apps; screenshots in
     `docs/screenshots/v3/`).
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

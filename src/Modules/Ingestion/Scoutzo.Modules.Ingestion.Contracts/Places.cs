@@ -60,6 +60,7 @@ public sealed record PlaceReview(
 /// <param name="WeekdayHours">Opening hours per weekday as the provider words them, Monday first.</param>
 /// <param name="Summary">The provider's short editorial description, if it has one.</param>
 /// <param name="Highlights">Provider-reported features, e.g. "Takes reservations", "Outdoor seating", "Live music".</param>
+/// <param name="PriceRange">The provider's price range per person, when it reports one.</param>
 public sealed record PlaceCandidate(
     string ProviderId,
     string ExternalId,
@@ -81,7 +82,8 @@ public sealed record PlaceCandidate(
     DateTimeOffset RetrievedAtUtc,
     PlacePhoto? Photo = null,
     IReadOnlyList<OpeningPeriod>? Periods = null,
-    PlaceBusinessStatus BusinessStatus = PlaceBusinessStatus.Unknown);
+    PlaceBusinessStatus BusinessStatus = PlaceBusinessStatus.Unknown,
+    PlacePriceRange? PriceRange = null);
 
 /// <summary>
 /// One opening span in the place's local time, as the provider reports its regular hours. Days: 0 = Sunday … 6 = Saturday.

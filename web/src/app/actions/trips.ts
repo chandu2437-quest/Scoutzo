@@ -39,3 +39,48 @@ export async function discoverTrips(prefs: TripPrefs): Promise<TripDiscovery | n
     return null;
   }
 }
+
+export type TripItineraryAnswer = Schemas["TripItineraryResponse"];
+
+const slotId = /^(stay|d([1-9]|1[0-4])-(breakfast|morning|lunch|afternoon|dinner))$/;
+const placeId = /^[A-Za-z0-9_-]{1,300}$/;
+
+/**
+ * The day-by-day itinerary for the chosen destination, with the traveller's picks and locks (slot → place id) and the
+ * places they replaced. Runs only when asked for (it searches the places provider; the API keeps a destination's places
+ * in memory a few minutes, so replacing a stop costs no new search). Not personal; nothing is stored. Null on failure.
+ */
+export async function planTrip(
+  prefs: TripPrefs,
+  choices: Record<string, string>,
+  avoid: string[],
+): Promise<TripItineraryAnswer | null> {
+  const from = prefs.from?.trim().slice(0, 80);
+  if (!from || !prefs.to || !slug.test(prefs.to)) return null;
+  if (!(Number.isInteger(prefs.days) && prefs.days >= 1 && prefs.days <= maxDays)) return null;
+  if (!(Number.isInteger(prefs.people) && prefs.people >= 1 && prefs.people <= maxPeople)) return null;
+  const picked = Object.entries(choices ?? {}).filter(([slot, id]) => slotId.test(slot) && placeId.test(id)).slice(0, 60);
+  const avoided = (avoid ?? []).filter((id) => placeId.test(id)).slice(-60);
+  // A start date in the past (an old link) is planned for the next Saturday instead, and the answer says so.
+  const today = new Date().toISOString().slice(0, 10);
+  const start = prefs.start && /^\d{4}-\d\d-\d\d$/.test(prefs.start) && prefs.start >= today ? prefs.start : null;
+  try {
+    const location = await getViewerLocation();
+    return await apiPost<TripItineraryAnswer>("/api/trips/itinerary", {
+      trip: {
+        country: location.country,
+        origin: { city: from, region: from === location.city ? (location.regionName ?? null) : null },
+        destination: prefs.to,
+        days: prefs.days,
+        people: prefs.people,
+        mode: prefs.mode,
+        startDate: start,
+        maxTravelHours: prefs.maxHours,
+      },
+      choices: Object.fromEntries(picked),
+      avoid: avoided,
+    });
+  } catch {
+    return null;
+  }
+}

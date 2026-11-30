@@ -15,6 +15,14 @@ internal sealed class TravelOptions
     [Range(5, 500)]
     public int CandidateCap { get; set; } = 80;
 
+    /// <summary>How many of the best drives get a real road route from the routing provider per search (spec V3: route top 5–10). 0 = estimates only.</summary>
+    [Range(0, 20)]
+    public int RouteTop { get; set; } = 5;
+
+    /// <summary>How long a destination's places (stays, sights, restaurants) are kept in memory for itineraries, so changing one stop costs no new search. 0 = off.</summary>
+    [Range(0, 60)]
+    public int PlacesCacheMinutes { get; set; } = 10;
+
     /// <summary>Per country: currency, units, budget slider bounds and the assumptions behind driving estimates.</summary>
     [Required, MinLength(1)]
     public Dictionary<string, TravelCountryOptions> Countries { get; set; } = new(StringComparer.OrdinalIgnoreCase);

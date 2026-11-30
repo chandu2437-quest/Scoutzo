@@ -20,6 +20,7 @@ import {
 import { BudgetSlider } from "./budget-slider";
 import { cached, chip, PlaceCard } from "./idea-places";
 import { LoadError } from "./load-error";
+import { TripItineraryPanel } from "./trip-itinerary";
 
 type Candidate = TripDiscovery["candidates"][number];
 type City = { slug: string; name: string; region: string };
@@ -294,7 +295,7 @@ export function TripWorkspace({
           <>
             {current.to &&
               (plan ? (
-                <DestinationPlan plan={plan} summary={summary} unit={unit} currency={limits.currency} country={country} nights={nights} onClear={() => open(null)} />
+                <DestinationPlan plan={plan} prefs={current} summary={summary} unit={unit} currency={limits.currency} country={country} nights={nights} onClear={() => open(null)} />
               ) : (
                 <GridSkeleton count={1} />
               ))}
@@ -481,6 +482,7 @@ const placeTabs = [
  */
 function DestinationPlan({
   plan,
+  prefs,
   summary,
   unit,
   currency,
@@ -489,6 +491,7 @@ function DestinationPlan({
   onClear,
 }: {
   plan: NonNullable<TripDiscovery["destination"]>;
+  prefs: TripPrefs;
   summary: string;
   unit: string;
   currency: string;
@@ -555,7 +558,10 @@ function DestinationPlan({
           <aside aria-label="Getting there and costs" className="space-y-2 rounded-xl border border-border bg-bg p-3">
             <p className="text-sm font-medium">{c.travel.label}</p>
             <p className="text-sm text-muted">
-              {formatDistance(c.travel.distanceKm, unit)} in a straight line · {nights === 0 ? "day trip" : nights === 1 ? "1 night" : `${nights} nights`}
+              {c.travel.roadKm != null
+                ? `${formatDistance(Number(c.travel.roadKm), unit)} by road${c.travel.routeProvider ? ` (${c.travel.routeProvider} route)` : ""}`
+                : `${formatDistance(c.travel.distanceKm, unit)} in a straight line`}{" "}
+              · {nights === 0 ? "day trip" : nights === 1 ? "1 night" : `${nights} nights`}
             </p>
             {c.travel.searchUrl && (
               <a href={c.travel.searchUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center text-sm font-medium text-accent underline">
@@ -567,26 +573,35 @@ function DestinationPlan({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <h3 className="text-lg font-semibold tracking-tight">Trip outline</h3>
-        <p className="text-sm text-muted">The shape of the trip. Pick the places below; nothing is booked.</p>
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {plan.outline.map((day) => (
-            <li key={day.day} className="rounded-xl border border-border bg-surface p-3">
-              <p className="text-xs font-semibold tracking-wide text-accent uppercase">Day {day.day}</p>
-              <p className="font-medium">{day.title}</p>
-              <ul className="mt-2 space-y-1.5 text-sm">
-                {day.items.map((item, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span aria-hidden>{itemIcon[item.kind] ?? "•"}</span>
-                    <span>{item.label}</span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ol>
-      </div>
+      {/* Keyed by the trip itself, so a different trip starts from its outline again; the budget alone doesn't re-plan. */}
+      <TripItineraryPanel
+        key={[prefs.from, prefs.to, prefs.days, prefs.people, prefs.mode, prefs.start, prefs.maxHours].join("|")}
+        prefs={prefs}
+        destination={d.name}
+        unit={unit}
+        outline={
+          <div className="space-y-2">
+            <h3 className="text-lg font-semibold tracking-tight">Trip outline</h3>
+            <p className="text-sm text-muted">The shape of the trip. Pick the places below; nothing is booked.</p>
+            <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {plan.outline.map((day) => (
+                <li key={day.day} className="rounded-xl border border-border bg-surface p-3">
+                  <p className="text-xs font-semibold tracking-wide text-accent uppercase">Day {day.day}</p>
+                  <p className="font-medium">{day.title}</p>
+                  <ul className="mt-2 space-y-1.5 text-sm">
+                    {day.items.map((item, i) => (
+                      <li key={i} className="flex gap-2">
+                        <span aria-hidden>{itemIcon[item.kind] ?? "•"}</span>
+                        <span>{item.label}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </div>
+        }
+      />
 
       <div className="space-y-3">
         <div role="tablist" aria-label={`Places in ${d.name}`} className="flex gap-2 overflow-x-auto [scrollbar-width:none]">

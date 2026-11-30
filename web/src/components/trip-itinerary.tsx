@@ -1,0 +1,384 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, type ReactNode } from "react";
+import { planTrip } from "@/app/actions/trips";
+import { handoffKey } from "@/lib/experience-plan";
+import {
+  clock,
+  costText,
+  dayLabel,
+  isLocked,
+  itineraryToDraft,
+  legText,
+  noPicks,
+  priceText,
+  replacePick,
+  staySlot,
+  toggleLock,
+  unpriced,
+  type ItineraryItem,
+  type Picks,
+  type TripItinerary,
+  type TripPlace,
+} from "@/lib/trip-itinerary";
+import { formatMoney, latestOnly, type TripPrefs } from "@/lib/trips";
+import { LoadError } from "./load-error";
+
+const kindIcon: Record<string, string> = { travel: "🚗", stay: "🛏️", meal: "🍽️", activity: "📍", free: "☕" };
+const button = "inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium hover:border-accent hover:text-accent";
+const primary = "inline-flex h-11 items-center justify-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg hover:opacity-90 disabled:opacity-60";
+
+function facts(place: TripPlace): string {
+  return [
+    place.category,
+    place.rating != null ? `★ ${Number(place.rating).toFixed(1)}${place.ratingCount ? ` (${Number(place.ratingCount).toLocaleString("en-US")})` : ""}` : null,
+    priceText(place),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The day-by-day itinerary for the chosen destination (spec V3 §6). Built only when asked for: it searches the places
+ * provider. Day tabs and a timeline with times, real places, the hop from the previous stop, Replace (other places for
+ * that slot) and Lock; the stay with other choices; the cost breakdown, where anything without a source reads "Not
+ * priced yet"; and "Save as a plan", which hands the days to the Plan Builder. Picks live in this component and travel
+ * with each request; nothing is stored until the plan is saved. Only the newest answer is shown.
+ */
+export function TripItineraryPanel({
+  prefs,
+  destination,
+  unit,
+  outline,
+}: {
+  prefs: TripPrefs;
+  destination: string;
+  unit: string;
+  /** The trip's outline, shown until the itinerary is built. */
+  outline: ReactNode;
+}) {
+  const router = useRouter();
+  const latest = useRef(latestOnly());
+  const [itinerary, setItinerary] = useState<TripItinerary | null>(null);
+  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [picks, setPicks] = useState<Picks>(noPicks);
+  const [day, setDay] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
+
+  const run = (next: Picks) => {
+    const ticket = latest.current.next();
+    setPicks(next);
+    setState("loading");
+    setOpen(null);
+    void planTrip(prefs, next.choices, next.avoid).then((value) => {
+      if (!latest.current.isLatest(ticket)) return;
+      if (value) setItinerary(value);
+      setState(value ? "idle" : "error");
+    });
+  };
+
+  const save = () => {
+    if (!itinerary) return;
+    try {
+      localStorage.setItem(handoffKey, JSON.stringify(itineraryToDraft(itinerary, prefs.budget, unit)));
+    } catch {
+      return;
+    }
+    router.push("/plans/new?handoff=1");
+  };
+
+  if (!itinerary) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold tracking-tight">Plan the days</h3>
+            <p className="text-sm text-muted">
+              A day-by-day itinerary in {destination} with real places, times that fit their opening hours and a cost breakdown. Nothing is booked.
+            </p>
+          </div>
+          <button type="button" onClick={() => run(noPicks)} disabled={state === "loading"} className={primary}>
+            {state === "loading" ? "Planning…" : "Plan the days"}
+          </button>
+        </div>
+        {state === "error" && <LoadError message="The itinerary couldn't be built right now." onRetry={() => run(picks)} />}
+        {outline}
+      </div>
+    );
+  }
+
+  const days = itinerary.days;
+  const shown = days.find((d) => d.day === day) ?? days[0];
+  const last = days[days.length - 1];
+  const missing = unpriced(itinerary.costs);
+  const known = itinerary.knownLow != null && itinerary.knownHigh != null ? { low: Number(itinerary.knownLow), high: Number(itinerary.knownHigh) } : null;
+  const overBudget = known && known.high > prefs.budget;
+
+  return (
+    <section aria-labelledby="trip-itinerary" aria-busy={state === "loading"} className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div className="min-w-0">
+          <h3 id="trip-itinerary" className="text-lg font-semibold tracking-tight">
+            Your itinerary
+          </h3>
+          <p className="text-sm text-muted">
+            {days.length === 1 ? dayLabel(itinerary.startDate) : `${dayLabel(itinerary.startDate)} to ${dayLabel(last.date)}`}
+            {itinerary.startDateAssumed && " (no date chosen: the next Saturday)"} · {itinerary.people} {itinerary.people === 1 ? "person" : "people"}
+            {state === "loading" && " · updating…"}
+          </p>
+        </div>
+        <button type="button" onClick={save} className={primary}>
+          Save as a plan
+        </button>
+      </div>
+
+      {state === "error" && <LoadError message="That change couldn't be made right now." onRetry={() => run(picks)} />}
+      {itinerary.warnings.length > 0 && (
+        <ul aria-label="Things to check" className="space-y-1.5">
+          {itinerary.warnings.map((w) => (
+            <li key={w} className="rounded-lg border border-warn-border bg-warn-bg px-2.5 py-1.5 text-sm text-warn">
+              {w}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-3">
+          <div role="tablist" aria-label="Days" className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+            {days.map((d) => (
+              <button
+                key={d.day}
+                type="button"
+                role="tab"
+                id={`trip-day-${d.day}`}
+                aria-selected={d.day === shown.day}
+                aria-controls="trip-day-panel"
+                onClick={() => {
+                  setDay(d.day);
+                  setOpen(null);
+                }}
+                className={`h-11 shrink-0 rounded-full border px-4 text-sm font-medium ${
+                  d.day === shown.day ? "border-accent bg-accent text-accent-fg" : "border-border bg-surface hover:border-accent hover:text-accent"
+                }`}
+              >
+                Day {d.day}
+                <span className="ml-1.5 font-normal">{dayLabel(d.date).split(" ").slice(0, 2).join(" ")}</span>
+              </button>
+            ))}
+          </div>
+
+          <div role="tabpanel" id="trip-day-panel" aria-labelledby={`trip-day-${shown.day}`} className="rounded-2xl border border-border bg-surface p-3 sm:p-4">
+            <p className="mb-2 text-sm font-medium">
+              {shown.title} · {dayLabel(shown.date)}
+            </p>
+            <ol className="space-y-0">
+              {shown.items.map((item) => (
+                <Line
+                  key={item.slot}
+                  item={item}
+                  unit={unit}
+                  locked={isLocked(picks, item)}
+                  open={open === item.slot}
+                  busy={state === "loading"}
+                  onToggle={() => setOpen(open === item.slot ? null : item.slot)}
+                  onLock={() => item.place && setPicks(toggleLock(picks, item.slot, item.place.placeId))}
+                  onReplace={(id) => run(replacePick(picks, item.slot, id, item.place?.placeId ?? null))}
+                />
+              ))}
+            </ol>
+          </div>
+          {itinerary.placesSource && <p className="text-xs text-muted">Places and opening hours from {itinerary.placesSource}.</p>}
+        </div>
+
+        <aside aria-label="Stay and costs" className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+          {days.length > 1 && (
+            <div className="space-y-2 rounded-2xl border border-border bg-surface p-3">
+              <p className="text-xs font-semibold tracking-wide text-accent uppercase">Stay · {days.length - 1 === 1 ? "1 night" : `${days.length - 1} nights`}</p>
+              {itinerary.stay ? (
+                <>
+                  <p className="font-medium">{itinerary.stay.name}</p>
+                  <p className="text-sm text-muted">{facts(itinerary.stay) || itinerary.stay.address}</p>
+                  <p className="text-sm text-muted">Price and availability aren&apos;t checked.</p>
+                  <div className="flex flex-wrap gap-2">
+                    <a href={itinerary.stay.mapsUrl} target="_blank" rel="noreferrer" className={button}>
+                      View on the map ↗
+                    </a>
+                    {itinerary.stayOptions.length > 0 && (
+                      <button type="button" aria-expanded={open === staySlot} onClick={() => setOpen(open === staySlot ? null : staySlot)} className={button}>
+                        Change stay
+                      </button>
+                    )}
+                  </div>
+                  {open === staySlot && (
+                    <ul aria-label="Other stays" className="space-y-1.5">
+                      {itinerary.stayOptions.map((s) => (
+                        <li key={s.placeId}>
+                          <button
+                            type="button"
+                            disabled={state === "loading"}
+                            onClick={() => run(replacePick(picks, staySlot, s.placeId, null))}
+                            className="flex min-h-11 w-full flex-col items-start rounded-lg border border-border px-3 py-1.5 text-left text-sm hover:border-accent"
+                          >
+                            <span className="font-medium">{s.name}</span>
+                            <span className="text-muted">{facts(s)}</span>
+                          </button>
+                        </li>
+                      ))}
+                      <li className="text-xs text-muted">Changing the stay re-plans what you haven&apos;t locked around it.</li>
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-muted">No stay was found yet. Choose one before you go.</p>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-2 rounded-2xl border border-border bg-surface p-3">
+            <p className="text-xs font-semibold tracking-wide text-accent uppercase">Cost breakdown · whole group</p>
+            <ul aria-label="Costs" className="space-y-2 text-sm">
+              {itinerary.costs.map((c) => (
+                <li key={c.component}>
+                  <p className="flex items-baseline justify-between gap-2">
+                    <span className="font-medium">{c.label}</span>
+                    <span className={c.low == null ? "text-muted" : "font-medium"}>
+                      {costText(c, itinerary.currency)}
+                      {c.status === "estimate" && <span className="ml-1 font-normal text-muted">(estimate)</span>}
+                    </span>
+                  </p>
+                  <p className="text-xs text-muted">{c.basis}</p>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-border pt-2 text-sm">
+              {known ? (
+                <p>
+                  <span className="font-medium">Known so far: {costText(known, itinerary.currency)}</span>
+                  {missing.length > 0 && <span className="text-muted"> · not included: {missing.join(", ")}</span>}
+                </p>
+              ) : (
+                <p className="text-muted">Nothing here is priced yet.</p>
+              )}
+              <p className={overBudget ? "text-warn" : "text-muted"}>
+                {overBudget
+                  ? `That is already above your ${formatMoney(prefs.budget, itinerary.currency)} budget.`
+                  : `Your budget is ${formatMoney(prefs.budget, itinerary.currency)}. This isn't a total, so it can't say whether the trip fits.`}
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-surface p-3 text-sm">
+            <button type="button" aria-expanded={details} onClick={() => setDetails(!details)} className="flex h-11 w-full items-center justify-between font-medium">
+              How this was planned <span aria-hidden>{details ? "−" : "+"}</span>
+            </button>
+            {details && (
+              <ul className="list-disc space-y-1 pl-5 text-muted">
+                {itinerary.assumptions.map((a) => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function Line({
+  item,
+  unit,
+  locked,
+  open,
+  busy,
+  onToggle,
+  onLock,
+  onReplace,
+}: {
+  item: ItineraryItem;
+  unit: string;
+  locked: boolean;
+  open: boolean;
+  busy: boolean;
+  onToggle: () => void;
+  onLock: () => void;
+  onReplace: (placeId: string) => void;
+}) {
+  const place = item.place;
+  const swappable = item.kind === "meal" || item.kind === "activity";
+  const times = item.start ? `${clock(item.start)}${item.end ? ` to ${clock(item.end)}` : ""}` : "Time not known";
+  return (
+    <li className="border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0" data-slot={item.slot}>
+      {item.leg && <p className="mb-1.5 pl-9 text-xs text-muted">↓ {legText(item.leg, unit)}</p>}
+      <div className="flex gap-3">
+        <span aria-hidden className="mt-0.5 w-6 shrink-0 text-center text-lg">
+          {kindIcon[item.kind] ?? "•"}
+        </span>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm text-muted">
+            <span className="font-medium text-fg">{times}</span> · {item.title}
+          </p>
+          {place ? (
+            <>
+              <p className="font-medium">
+                <a href={place.mapsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center underline decoration-border underline-offset-2 hover:text-accent">
+                  {place.name} ↗
+                </a>
+                {locked && (
+                  <span className="ml-2 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">Locked</span>
+                )}
+              </p>
+              <p className="text-sm text-muted">{facts(place)}</p>
+              {item.hours && (
+                <p className={`text-sm ${item.hours === "open" ? "text-emerald-700 dark:text-emerald-400" : "text-warn"}`}>
+                  {item.hours === "open" ? "Open then" : item.hours === "closed" ? "May be closed then" : "Hours not published"}
+                  {place.hoursLine && <span className="text-muted"> · {place.hoursLine}</span>}
+                </p>
+              )}
+            </>
+          ) : (
+            swappable && <p className="text-sm text-muted">{item.note}</p>
+          )}
+          {item.note && (place || !swappable) && <p className="text-sm text-muted">{item.note}</p>}
+          {swappable && place && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {item.alternatives.length > 0 && (
+                <button type="button" aria-expanded={open} onClick={onToggle} className={button}>
+                  Replace
+                </button>
+              )}
+              <button type="button" aria-pressed={locked} onClick={onLock} className={button}>
+                {locked ? "Unlock" : "Lock"}
+              </button>
+            </div>
+          )}
+          {swappable && !place && item.alternatives.length > 0 && (
+            <button type="button" aria-expanded={open} onClick={onToggle} className={button}>
+              Choose a place
+            </button>
+          )}
+          {open && (
+            <ul aria-label={`Other places for ${item.title.toLowerCase()}`} className="space-y-1.5 pt-1">
+              {item.alternatives.map((a) => (
+                <li key={a.placeId}>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onReplace(a.placeId)}
+                    className="flex min-h-11 w-full flex-col items-start rounded-lg border border-border px-3 py-1.5 text-left text-sm hover:border-accent"
+                  >
+                    <span className="font-medium">{a.name}</span>
+                    <span className="text-muted">{facts(a)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}

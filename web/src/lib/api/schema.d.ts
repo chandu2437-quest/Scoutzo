@@ -1446,6 +1446,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/itinerary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A day-by-day itinerary for one destination: the journey out and back, a stay, meals and things to see with times, and a cost breakdown.
+         * @description Real places from the places provider (four searches per destination, kept in memory a few minutes), placed only where their regular hours cover the slot; unknown hours are marked unverified. The traveller's picks (choices: slot → place id) are never moved; send them again to replace or lock a stop, or to change the stay. Nothing is stored. Costs: fuel is an estimate, meals use the provider's published price ranges, everything else is notPriced (never zero). No availability is checked and nothing is booked. Rate limited.
+         */
+        post: operations["Trips_Itinerary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2268,6 +2288,7 @@ export interface components {
             photo?: null | components["schemas"]["PlacePhoto"];
             periods?: null | components["schemas"]["OpeningPeriod"][];
             businessStatus?: components["schemas"]["PlaceBusinessStatus"];
+            priceRange?: null | components["schemas"]["PlacePriceRange"];
         };
         PlaceExtras: {
             summary: null | string;
@@ -3134,6 +3155,16 @@ export interface components {
             currency: string;
             basis: string;
         };
+        TripCostLine: {
+            component: string;
+            label: string;
+            /** Format: double */
+            low: null | number;
+            /** Format: double */
+            high: null | number;
+            status: string;
+            basis: string;
+        };
         TripDestinationPlan: {
             candidate: components["schemas"]["TripCandidate"];
             outline: components["schemas"]["OutlineDay"][];
@@ -3170,6 +3201,68 @@ export interface components {
             assumptions: string[];
             distanceUnit: string;
         };
+        TripItineraryDay: {
+            /** Format: int32 */
+            day: number;
+            /** Format: date */
+            date: string;
+            title: string;
+            items: components["schemas"]["TripItineraryItem"][];
+        };
+        TripItineraryItem: {
+            slot: string;
+            kind: string;
+            title: string;
+            /** Format: date-time */
+            start: null | string;
+            /** Format: date-time */
+            end: null | string;
+            place: null | components["schemas"]["TripPlace"];
+            hours: null | string;
+            note: null | string;
+            leg: null | components["schemas"]["TripLeg"];
+            alternatives: components["schemas"]["TripPlace"][];
+            chosen: boolean;
+        };
+        TripItineraryRequest: {
+            trip: null | components["schemas"]["TripDiscoverRequest"];
+            choices: null | {
+                [key: string]: string;
+            };
+            avoid: null | string[];
+        };
+        TripItineraryResponse: {
+            origin: components["schemas"]["TripOriginResolved"];
+            destination: components["schemas"]["Destination"];
+            /** Format: date */
+            startDate: string;
+            startDateAssumed: boolean;
+            /** Format: int32 */
+            people: number;
+            travel: components["schemas"]["TripTravel"];
+            stay: null | components["schemas"]["TripPlace"];
+            stayOptions: components["schemas"]["TripPlace"][];
+            days: components["schemas"]["TripItineraryDay"][];
+            costs: components["schemas"]["TripCostLine"][];
+            /** Format: double */
+            knownLow: null | number;
+            /** Format: double */
+            knownHigh: null | number;
+            currency: string;
+            budget: null | components["schemas"]["TripBudget"];
+            warnings: string[];
+            assumptions: string[];
+            placesSource: null | string;
+            distanceUnit: string;
+        };
+        TripLeg: {
+            /** Format: int32 */
+            minutes: number;
+            /** Format: int32 */
+            distanceMeters: number;
+            mode: string;
+            source: string;
+        };
         /** @enum {unknown} */
         TripMode: "any" | "drive" | "fly" | "train";
         TripModeOption: {
@@ -3204,6 +3297,38 @@ export interface components {
             label: string;
             source: string;
         };
+        TripPlace: {
+            placeId: string;
+            name: string;
+            category: null | string;
+            address: null | string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: double */
+            rating: null | number;
+            /** Format: int32 */
+            ratingCount: null | number;
+            /** Format: int32 */
+            priceLevel: null | number;
+            priceRange: null | components["schemas"]["TripPriceRange"];
+            mapsUrl: string;
+            photo: null | components["schemas"]["TripPlacePhoto"];
+            hoursLine: null | string;
+        };
+        TripPlacePhoto: {
+            name: string;
+            authorName: null | string;
+            authorUrl: null | string;
+        };
+        TripPriceRange: {
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            currency: string;
+        };
         /** @enum {unknown} */
         TripSort: "best" | "travelTime" | "cost" | null;
         TripStyle: {
@@ -3223,6 +3348,9 @@ export interface components {
             isEstimate: boolean;
             label: string;
             searchUrl: null | string;
+            /** Format: int32 */
+            roadKm: null | number;
+            routeProvider: null | string;
         };
         UpdateMeRequest: {
             displayName: null | string;
@@ -6446,6 +6574,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripDiscoverResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Trips_Itinerary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripItineraryResponse"];
                 };
             };
             /** @description Bad Request */
