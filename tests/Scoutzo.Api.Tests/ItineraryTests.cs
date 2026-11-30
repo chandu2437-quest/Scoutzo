@@ -283,12 +283,51 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
     }
 
     /// <summary>Places around a point, by what was searched for: hotels, sights (one evening-only, one without hours), restaurants and breakfast spots.</summary>
+    [Fact]
+    public async Task Sights_lean_towards_the_trip_styles_and_never_include_tour_sellers()
+    {
+        // Galveston is known for beach and heritage: with no styles picked, mornings go to those; afternoons to general sights.
+        var places = new AustinPlaces();
+        var galveston = await PlanAsync(Client(places), new
+        {
+            trip = new { country = "US", origin = new { city = "Houston" }, destination = "galveston", days = 2, people = 2, mode = "drive", startDate = Saturday.ToString("yyyy-MM-dd") },
+        });
+
+        Assert.Equal(["beach", "breakfast", "historical landmark", "hotels", "restaurants", "tourist attractions"], places.Searches.Order(StringComparer.Ordinal));
+        var mornings = Items(galveston).Where(i => i.GetProperty("slot").GetString()!.EndsWith("-morning", StringComparison.Ordinal)).Select(PlaceId).ToList();
+        Assert.Equal(2, mornings.Count);
+        Assert.All(mornings, id => Assert.Matches("^(beach|landmark)-", id));
+        Assert.StartsWith("sight-", PlaceId(Item(galveston, "d1-afternoon")));
+        Assert.Contains("Mornings lean towards what Galveston is known for: beach and heritage.", galveston.GetProperty("assumptions").EnumerateArray().Select(a => a.GetString()));
+
+        // Tour sellers and visitor centres answer a sights search but are never planned or offered, however well rated.
+        var offered = Items(galveston).SelectMany(i => i.GetProperty("alternatives").EnumerateArray().Select(a => a.GetProperty("placeId").GetString()).Append(PlaceId(i)));
+        Assert.DoesNotContain("sight-tours", offered);
+        Assert.DoesNotContain("sight-visitors", offered);
+
+        // A picked style the place suits narrows it to that one (one search fewer).
+        var heritage = await PlanAsync(Client(new AustinPlaces()), new
+        {
+            trip = new
+            {
+                country = "US", origin = new { city = "Houston" }, destination = "galveston", days = 2, people = 2, mode = "drive", startDate = Saturday.ToString("yyyy-MM-dd"),
+                styles = new[] { "heritage" },
+            },
+        });
+        // (The first morning starts before the landmarks open, so it isn't one of them: hours come first.)
+        Assert.StartsWith("landmark-", PlaceId(Item(heritage, "d2-morning")));
+        Assert.DoesNotContain(Items(heritage), i => PlaceId(i)?.StartsWith("beach-", StringComparison.Ordinal) == true);
+        Assert.Contains("Mornings lean towards what you picked: heritage.", heritage.GetProperty("assumptions").EnumerateArray().Select(a => a.GetString()));
+    }
+
     private sealed class AustinPlaces : IPlacesProvider
     {
         private static readonly IReadOnlyList<OpeningPeriod> Daytime = Daily("09:00", "18:00");
         private static readonly IReadOnlyList<OpeningPeriod> Evening = Daily("18:00", "23:00");
         private static readonly IReadOnlyList<OpeningPeriod> Kitchen = Daily("11:00", "22:30");
         private static readonly IReadOnlyList<OpeningPeriod> Mornings = Daily("07:00", "14:00");
+
+        private static readonly IReadOnlyList<OpeningPeriod> AlwaysOpen = [new OpeningPeriod(0, "00:00", null, null)];
 
         private static IReadOnlyList<OpeningPeriod> Daily(string open, string close) =>
             [.. Enumerable.Range(0, 7).Select(day => new OpeningPeriod(day, open, day, close))];
@@ -297,6 +336,8 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
             IReadOnlyList<OpeningPeriod>? periods, PlacePriceRange? range = null) =>
             new("fake", id, name, category, "Austin, TX", lat, lng, rating, count, null, AvailabilityStatus.Unknown, [], null, [], [],
                 $"https://maps.example/{id}", null, DateTimeOffset.UtcNow, null, periods, PlaceBusinessStatus.Operational, range);
+
+        public List<string> Searches { get; } = [];
 
         public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(new PlacesProviderStatus(true, "Fake Maps"));
 
@@ -309,6 +350,8 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
                 "tourist attractions" =>
                 [
                     Place("sight-evening", "Evening Sight", "Tourist attraction", lat, lng, 5.0, 50_000, Evening),
+                    Place("sight-tours", "City Tours", "Tour operator", lat, lng, 5.0, 90_000, Daytime),
+                    Place("sight-visitors", "Welcome Desk", "Visitor center", lat, lng, 5.0, 80_000, Daytime),
                     Place("sight-no-hours", "Open Trail", "Park", lat + 0.02, lng + 0.02, 4.6, 3_000, null),
                     .. Enumerable.Range(1, 10).Select(i => Place($"sight-{i}", $"Sight {i}", "Museum", lat + i * 0.006, lng - i * 0.005, 4.7 - i * 0.03, 2_000 + i * 100, Daytime)),
                     new("fake", "sight-shut", "Shut Museum", "Museum", "Austin, TX", lat, lng, 4.9, 9_000, null, AvailabilityStatus.Unknown, [], null, [], [],
@@ -322,8 +365,11 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
                         new PlacePriceRange(10 + i, 20 + i, "USD"))),
                 ],
                 "breakfast" => [.. Enumerable.Range(1, 4).Select(i => Place($"cafe-{i}", $"Cafe {i}", "Cafe", lat + i * 0.003, lng + i * 0.002, 4.5, 800, Mornings, new PlacePriceRange(8, 15, "USD")))],
+                "beach" => [.. Enumerable.Range(1, 3).Select(i => Place($"beach-{i}", $"Beach {i}", "Beach", lat - i * 0.004, lng + i * 0.004, 4.5, 700, AlwaysOpen))],
+                "historical landmark" => [.. Enumerable.Range(1, 3).Select(i => Place($"landmark-{i}", $"Landmark {i}", "Historical landmark", lat + i * 0.003, lng + i * 0.003, 4.4, 600, Daytime))],
                 _ => [],
             };
+            Searches.Add(query.TextQuery);
             return Task.FromResult(result);
         }
 

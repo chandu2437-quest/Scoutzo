@@ -460,6 +460,11 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     `priceRange` per person (search tier), everything else `notPriced` (never zero); "Known so far" is not a total.
     Web: `TripItineraryPanel` ("Plan the days", only on request; Replace, Lock, Change stay; logic in
     `lib/trip-itinerary.ts`); "Save as a plan" hands a multi-day draft to the Plan Builder (`itineraryToDraft`).
+    **Sights:** plus one search per trip style (at most two; `TripStyles.SightSearch`), mornings to the styles and
+    afternoons to general sights; tour sellers and visitor centres are never planned.
+  - **Airports:** each destination names the airport to fly into (`DestinationAirportData`, an editorial choice checked
+    against OurAirports; code, name, straight-line km), shown when flying and used in the flight search link; over
+    250 km away is a trade-off. Never airlines, routes, times or fares.
   - **Tests:** `npm test` (Vitest), `npm run e2e` (Playwright against running apps; screenshots in
     `docs/screenshots/v3/`).
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):

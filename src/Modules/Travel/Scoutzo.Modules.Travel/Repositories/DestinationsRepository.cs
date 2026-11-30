@@ -46,7 +46,8 @@ internal sealed class EfDestinationsRepository(TravelDbContext db) : IDestinatio
 
     private static Destination ToDestination(DestinationRow d) =>
         new(d.Id, d.Slug, d.Name, d.Region, d.CountryCode, d.Location.Y, d.Location.X, d.Styles.Split(',', StringSplitOptions.RemoveEmptyEntries),
-            d.MinNights, d.MaxNights, [.. d.BestMonths.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)], d.Summary);
+            d.MinNights, d.MaxNights, [.. d.BestMonths.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)], d.Summary,
+            d is { AirportCode: { } code, AirportName: { } airport, AirportKm: { } km } ? new DestinationAirport(code, airport, km) : null);
 }
 
 /// <summary>Used when no connection string is configured: the same seed catalogue, with great-circle distances worked out in memory.</summary>

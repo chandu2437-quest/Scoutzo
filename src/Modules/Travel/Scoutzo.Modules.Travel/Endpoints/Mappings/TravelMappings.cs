@@ -20,7 +20,8 @@ internal static class TravelMappings
         (TripSort)(int)(r.Sort ?? TripSortDto.Best));
 
     public static DestinationDto ToDto(this Destination d) =>
-        new(d.Id, d.Slug, d.Name, d.Region, d.CountryCode, d.Latitude, d.Longitude, d.Styles, d.MinNights, d.MaxNights, d.BestMonths, d.Summary);
+        new(d.Id, d.Slug, d.Name, d.Region, d.CountryCode, d.Latitude, d.Longitude, d.Styles, d.MinNights, d.MaxNights, d.BestMonths, d.Summary,
+            d.Airport is { } a ? new TripAirportDto(a.Code, a.Name, a.Km) : null);
 
     public static TripCandidateDto ToDto(this TripCandidate c) => new(
         c.Destination.ToDto(), c.Score, c.Reasons,

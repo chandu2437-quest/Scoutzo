@@ -129,7 +129,12 @@ internal static class DestinationSeedData
     private static Destination D(string slug, string name, string region, string country, double latitude, double longitude,
         string styles, int minNights, int maxNights, IEnumerable<int> bestMonths, string summary) =>
         new(IdFor(slug), slug, name, region, country, latitude, longitude, styles.Split(','), minNights, maxNights,
-            [.. bestMonths.Distinct().Order()], summary);
+            [.. bestMonths.Distinct().Order()], summary, AirportFor(slug, latitude, longitude));
+
+    private static DestinationAirport? AirportFor(string slug, double latitude, double longitude) =>
+        DestinationAirportData.BySlug.TryGetValue(slug, out var a)
+            ? new DestinationAirport(a.Code, a.Name, (int)Math.Round(SeedDestinationsRepository.GreatCircleMeters(latitude, longitude, a.Latitude, a.Longitude) / 1000))
+            : null;
 
     /// <summary>A stable id from the slug (not a secret: MD5 only spreads the bits).</summary>
     internal static Guid IdFor(string slug) => new(MD5.HashData(Encoding.UTF8.GetBytes($"travel-destination:{slug}")));

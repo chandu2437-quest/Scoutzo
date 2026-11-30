@@ -29,6 +29,18 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AirportCode")
+                        .HasMaxLength(3)
+                        .HasColumnType("nchar(3)")
+                        .IsFixedLength();
+
+                    b.Property<int?>("AirportKm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AirportName")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
                     b.Property<string>("BestMonths")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -94,6 +106,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("cf5d2256-c4b2-9ea8-8316-aa67dd44fdb1"),
+                            AirportCode = "DFW",
+                            AirportKm = 26,
+                            AirportName = "Dallas Fort Worth International Airport",
                             BestMonths = "3,4,5,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -109,6 +124,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("87c81066-bb2c-ead2-6352-261779646669"),
+                            AirportCode = "IAH",
+                            AirportKm = 25,
+                            AirportName = "George Bush Intercontinental Airport",
                             BestMonths = "1,2,3,4,10,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -124,6 +142,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("fb126e5e-6f71-f893-ed24-b0a2dff6386d"),
+                            AirportCode = "AUS",
+                            AirportKm = 11,
+                            AirportName = "Austin Bergstrom International Airport",
                             BestMonths = "3,4,5,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -139,6 +160,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("786678cf-ed48-cd09-9c0e-9d30bb770789"),
+                            AirportCode = "SAT",
+                            AirportKm = 12,
+                            AirportName = "San Antonio International Airport",
                             BestMonths = "1,2,3,4,10,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -154,6 +178,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("ab3baf1e-1c27-729b-0cbc-5ef6e0d7cda6"),
+                            AirportCode = "HOU",
+                            AirportKm = 60,
+                            AirportName = "William P. Hobby Airport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -169,6 +196,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("e87794cb-2762-2121-c989-8716db080d5c"),
+                            AirportCode = "SAT",
+                            AirportKm = 91,
+                            AirportName = "San Antonio International Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -184,6 +214,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("3cd5c9f2-d256-2c98-8c0e-1bac1e4067f5"),
+                            AirportCode = "MAF",
+                            AirportKm = 316,
+                            AirportName = "Midland International Air and Space Port",
                             BestMonths = "1,2,3,4,10,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -199,6 +232,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("c511ef8b-5193-1582-4d10-de496e61bcbd"),
+                            AirportCode = "TXK",
+                            AirportKm = 94,
+                            AirportName = "Texarkana Regional Airport",
                             BestMonths = "3,4,5,6,7,8,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -214,6 +250,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("28892fcc-a8df-caec-267d-3b7a8498e1ef"),
+                            AirportCode = "LIT",
+                            AirportKm = 80,
+                            AirportName = "Bill & Hillary Clinton National Airport",
                             BestMonths = "3,4,5,6,7,8,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -229,6 +268,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("28cb718c-0f94-9794-f881-d36361a07e58"),
+                            AirportCode = "MSY",
+                            AirportKm = 19,
+                            AirportName = "Louis Armstrong New Orleans International Airport",
                             BestMonths = "2,3,4,5,10,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -244,6 +286,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("235fd963-9ec1-9d85-e2ec-a98aead808aa"),
+                            AirportCode = "MEM",
+                            AirportKm = 14,
+                            AirportName = "Frederick W. Smith International Airport",
                             BestMonths = "4,5,6,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -259,6 +304,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("b33a41f6-088f-9057-7aac-9e617b983235"),
+                            AirportCode = "BNA",
+                            AirportKm = 10,
+                            AirportName = "Nashville International Airport",
                             BestMonths = "4,5,6,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -274,6 +322,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("4ccea746-8e29-96cc-0ef6-ba25ebba2ce1"),
+                            AirportCode = "TYS",
+                            AirportKm = 51,
+                            AirportName = "McGhee Tyson Airport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -289,6 +340,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("a268bbb1-0868-ed27-99b2-9124461e8a65"),
+                            AirportCode = "AVL",
+                            AirportKm = 18,
+                            AirportName = "Asheville Regional Airport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -304,6 +358,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("b5e3620c-34cf-27fc-7e27-3d6aa2e3aed0"),
+                            AirportCode = "ATL",
+                            AirportKm = 13,
+                            AirportName = "Hartsfield Jackson Atlanta International Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -319,6 +376,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("9dc9dd4b-7591-5896-fa97-e4259775ed5a"),
+                            AirportCode = "SAV",
+                            AirportKm = 11,
+                            AirportName = "Savannah Hilton Head International Airport",
                             BestMonths = "3,4,5,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -334,6 +394,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("cb4ecdd9-9cf6-109c-04e7-c70f9d64ee03"),
+                            AirportCode = "CHS",
+                            AirportKm = 17,
+                            AirportName = "Charleston International Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -349,6 +412,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("898555f3-19b2-4bb6-d1b8-beb38c4c3cbf"),
+                            AirportCode = "PNS",
+                            AirportKm = 55,
+                            AirportName = "Pensacola International Airport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -364,6 +430,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("caaade91-e803-85e3-8c90-2a2271799fcb"),
+                            AirportCode = "VPS",
+                            AirportKm = 10,
+                            AirportName = "Destin-Fort Walton Beach Airport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -379,6 +448,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("4ff488fb-15b2-e8d2-ed11-4e5851fb1d84"),
+                            AirportCode = "MCO",
+                            AirportKm = 14,
+                            AirportName = "Orlando International Airport",
                             BestMonths = "1,2,3,4,5,10,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -394,6 +466,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("2350a22a-94f5-22dc-bca2-e42d45550c21"),
+                            AirportCode = "MIA",
+                            AirportKm = 11,
+                            AirportName = "Miami International Airport",
                             BestMonths = "1,2,3,4,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -409,6 +484,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("1285780b-a5ea-4b95-a642-140cf342ef51"),
+                            AirportCode = "EYW",
+                            AirportKm = 2,
+                            AirportName = "Key West International Airport",
                             BestMonths = "1,2,3,4,5,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -424,6 +502,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("fe0d99a8-7803-9a68-6b0e-76102a9bd2d3"),
+                            AirportCode = "DCA",
+                            AirportKm = 6,
+                            AirportName = "Ronald Reagan Washington National Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -439,6 +520,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("cd43a6dc-1b9d-e289-ed59-8c4dc55a42c0"),
+                            AirportCode = "PHL",
+                            AirportKm = 11,
+                            AirportName = "Philadelphia International Airport",
                             BestMonths = "4,5,6,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -454,6 +538,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("8666565c-e5d6-d7cb-5b2d-d54cd237af02"),
+                            AirportCode = "JFK",
+                            AirportKm = 21,
+                            AirportName = "John F. Kennedy International Airport",
                             BestMonths = "4,5,6,9,10,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -469,6 +556,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("69c4a72a-148a-c2d4-5dff-e934be9c6a3c"),
+                            AirportCode = "BUF",
+                            AirportKm = 30,
+                            AirportName = "Buffalo Niagara International Airport",
                             BestMonths = "5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -484,6 +574,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("2c671b2d-5140-0489-1f3e-276f9e3fd2c6"),
+                            AirportCode = "BOS",
+                            AirportKm = 4,
+                            AirportName = "Boston Logan International Airport",
                             BestMonths = "5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -499,6 +592,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("21a2c1bd-eefc-e084-68e1-da322273224e"),
+                            AirportCode = "BGR",
+                            AirportKm = 68,
+                            AirportName = "Bangor International Airport",
                             BestMonths = "6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -514,6 +610,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("3c1a9fa0-662c-5dca-f0b9-edfbb2fe3634"),
+                            AirportCode = "ORF",
+                            AirportKm = 163,
+                            AirportName = "Norfolk International Airport",
                             BestMonths = "5,6,7,8,9",
                             CountryCode = "US",
                             IsPublished = true,
@@ -529,6 +628,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("49535bcd-fc99-6cf2-6c2c-d30a127c4c3c"),
+                            AirportCode = "ORD",
+                            AirportKm = 25,
+                            AirportName = "Chicago O'Hare International Airport",
                             BestMonths = "5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -544,6 +646,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("4f700875-530e-cc39-1104-8ac0aa5ccd14"),
+                            AirportCode = "DEN",
+                            AirportKm = 30,
+                            AirportName = "Denver International Airport",
                             BestMonths = "5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -559,6 +664,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("6f85a6ff-0667-00fd-17e9-f7c8e6119c8c"),
+                            AirportCode = "DEN",
+                            AirportKm = 101,
+                            AirportName = "Denver International Airport",
                             BestMonths = "6,7,8,9",
                             CountryCode = "US",
                             IsPublished = true,
@@ -574,6 +682,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("a242ad06-b40e-196d-a252-8309b2e493fa"),
+                            AirportCode = "ABQ",
+                            AirportKm = 94,
+                            AirportName = "Albuquerque International Sunport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -589,6 +700,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("3181c93d-6e91-95d2-888d-72b5f26c523a"),
+                            AirportCode = "PHX",
+                            AirportKm = 6,
+                            AirportName = "Phoenix Sky Harbor International Airport",
                             BestMonths = "1,2,3,4,11,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -604,6 +718,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("96fdfc71-3dac-7ed0-ca52-1f0aaf5628a2"),
+                            AirportCode = "FLG",
+                            AirportKm = 31,
+                            AirportName = "Flagstaff Pulliam Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -619,6 +736,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("99602ee6-e02c-dafe-198d-b58ddb3745e8"),
+                            AirportCode = "FLG",
+                            AirportKm = 110,
+                            AirportName = "Flagstaff Pulliam Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -634,6 +754,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("b0c82e12-1203-bd3f-6795-42653eeb5d07"),
+                            AirportCode = "LAS",
+                            AirportKm = 10,
+                            AirportName = "Harry Reid International Airport",
                             BestMonths = "3,4,5,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -649,6 +772,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("1b732e87-01a1-8e42-2bc0-9001bd3277f1"),
+                            AirportCode = "SGU",
+                            AirportKm = 52,
+                            AirportName = "St George Regional Airport",
                             BestMonths = "4,5,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -664,6 +790,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("d00578a1-c501-e011-6778-2e85b907e230"),
+                            AirportCode = "BZN",
+                            AirportKm = 157,
+                            AirportName = "Bozeman Yellowstone International Airport",
                             BestMonths = "5,6,7,8,9",
                             CountryCode = "US",
                             IsPublished = true,
@@ -679,6 +808,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("3a347eca-8b9e-1ae5-a447-605f52eaf00d"),
+                            AirportCode = "SAN",
+                            AirportKm = 3,
+                            AirportName = "San Diego International Airport",
                             BestMonths = "3,4,5,6,7,8,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -694,6 +826,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("0160797d-922b-b861-2c7e-469d7e65ac19"),
+                            AirportCode = "LAX",
+                            AirportKm = 19,
+                            AirportName = "Los Angeles International Airport",
                             BestMonths = "3,4,5,6,7,8,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -709,6 +844,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("75b5836a-7730-7205-103d-f5216e0e96c6"),
+                            AirportCode = "SFO",
+                            AirportKm = 18,
+                            AirportName = "San Francisco International Airport",
                             BestMonths = "4,5,6,9,10,11",
                             CountryCode = "US",
                             IsPublished = true,
@@ -724,6 +862,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("70a6b67b-e294-f1c4-f931-8aad2b89026c"),
+                            AirportCode = "FAT",
+                            AirportKm = 122,
+                            AirportName = "Fresno Yosemite International Airport",
                             BestMonths = "5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -739,6 +880,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("aa8ba9ae-78d5-9482-5962-bc418abeaf25"),
+                            AirportCode = "RNO",
+                            AirportKm = 50,
+                            AirportName = "Reno Tahoe International Airport",
                             BestMonths = "1,2,3,6,7,8,9,12",
                             CountryCode = "US",
                             IsPublished = true,
@@ -754,6 +898,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("cd5a5df5-b4b7-2c43-ab37-17c0beb21fff"),
+                            AirportCode = "PDX",
+                            AirportKm = 10,
+                            AirportName = "Portland International Airport",
                             BestMonths = "6,7,8,9",
                             CountryCode = "US",
                             IsPublished = true,
@@ -769,6 +916,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("2a89d340-d9c8-24d6-9779-37b19599e72f"),
+                            AirportCode = "SEA",
+                            AirportKm = 18,
+                            AirportName = "Seattle-Tacoma International Airport",
                             BestMonths = "6,7,8,9",
                             CountryCode = "US",
                             IsPublished = true,
@@ -784,6 +934,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("e3e6faca-e697-3819-503e-96551d1821bb"),
+                            AirportCode = "HNL",
+                            AirportKm = 7,
+                            AirportName = "Daniel K. Inouye International Airport",
                             BestMonths = "4,5,6,7,8,9,10",
                             CountryCode = "US",
                             IsPublished = true,
@@ -799,6 +952,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("7a521822-afef-5dcb-1140-b5cdb9f6dc20"),
+                            AirportCode = "HYD",
+                            AirportKm = 18,
+                            AirportName = "Rajiv Gandhi International Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -814,6 +970,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("cc4d8b17-b2fb-b52c-cd82-73aca1b39c94"),
+                            AirportCode = "HYD",
+                            AirportKm = 148,
+                            AirportName = "Rajiv Gandhi International Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -829,6 +988,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("4f7dec67-5937-bd5b-d542-06f86775cea9"),
+                            AirportCode = "HYD",
+                            AirportKm = 137,
+                            AirportName = "Rajiv Gandhi International Airport",
                             BestMonths = "1,2,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -844,6 +1006,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("4fe2584c-aa41-996a-c73f-300268032b5f"),
+                            AirportCode = "VTZ",
+                            AirportKm = 77,
+                            AirportName = "Alluri Sitarama Raju International Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -859,6 +1024,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("94536596-c4f8-6fc5-8ae4-14b475d97e5d"),
+                            AirportCode = "VTZ",
+                            AirportKm = 44,
+                            AirportName = "Alluri Sitarama Raju International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -874,6 +1042,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("1ead7a82-6709-c92c-92c9-ec20665faf99"),
+                            AirportCode = "TIR",
+                            AirportKm = 13,
+                            AirportName = "Tirupati International Airport",
                             BestMonths = "1,2,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -889,6 +1060,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("e48a344a-ca17-c864-2adb-d6ffc065f7f8"),
+                            AirportCode = "HBX",
+                            AirportKm = 148,
+                            AirportName = "Hubballi Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -904,6 +1078,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("d89ce0b4-8f62-e6ac-b80b-dfabd4441252"),
+                            AirportCode = "BLR",
+                            AirportKm = 28,
+                            AirportName = "Kempegowda International Airport Bengaluru",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -919,6 +1096,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("b36bfa0e-ca8e-e098-3374-45656fa6c5fa"),
+                            AirportCode = "MYQ",
+                            AirportKm = 8,
+                            AirportName = "Mysore Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -934,6 +1114,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("9864d4a1-3699-dd68-3734-ce20c579827b"),
+                            AirportCode = "CNN",
+                            AirportKm = 60,
+                            AirportName = "Kannur International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -949,6 +1132,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("57e7f94d-5d73-feed-52ad-5e35d2047bcc"),
+                            AirportCode = "IXE",
+                            AirportKm = 104,
+                            AirportName = "Mangaluru International Airport",
                             BestMonths = "1,2,3,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -964,6 +1150,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("2966b0d9-ac79-a843-ed98-6f3f0ba94135"),
+                            AirportCode = "GOI",
+                            AirportKm = 106,
+                            AirportName = "Goa Dabolim International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -979,6 +1168,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("bf3724c7-f810-03f1-0fb5-983af480d135"),
+                            AirportCode = "GOI",
+                            AirportKm = 12,
+                            AirportName = "Goa Dabolim International Airport",
                             BestMonths = "1,2,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -994,6 +1186,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("6c4d3266-eb43-4c87-11ac-56b71483bb67"),
+                            AirportCode = "BOM",
+                            AirportKm = 2,
+                            AirportName = "Chhatrapati Shivaji Maharaj International Airport",
                             BestMonths = "1,2,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1009,6 +1204,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("98590714-6910-32b7-2b03-33bfae964bf7"),
+                            AirportCode = "PNQ",
+                            AirportKm = 10,
+                            AirportName = "Pune International Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1024,6 +1222,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("1c8266d3-8127-173f-1f66-a9838d61002b"),
+                            AirportCode = "NMI",
+                            AirportKm = 44,
+                            AirportName = "Navi Mumbai International Airport",
                             BestMonths = "1,2,6,7,8,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1039,6 +1240,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("d0e2cadc-45bc-c86d-d68b-df2e2996c47d"),
+                            AirportCode = "PNQ",
+                            AirportKm = 78,
+                            AirportName = "Pune International Airport",
                             BestMonths = "1,2,3,4,5,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1054,6 +1258,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("8a38b7a1-8dfb-308b-1f0b-7372bf3d5d90"),
+                            AirportCode = "MAA",
+                            AirportKm = 15,
+                            AirportName = "Chennai International Airport",
                             BestMonths = "1,2,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1069,6 +1276,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("23571378-e85e-c999-de39-0e4773d8e0e5"),
+                            AirportCode = "MAA",
+                            AirportKm = 42,
+                            AirportName = "Chennai International Airport",
                             BestMonths = "1,2,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1084,6 +1294,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("b6d582bb-8c9d-c644-20ad-262587aed7f5"),
+                            AirportCode = "PNY",
+                            AirportKm = 3,
+                            AirportName = "Pondicherry Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1099,6 +1312,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("42beafc6-269e-3844-13e5-0321a808b232"),
+                            AirportCode = "CJB",
+                            AirportKm = 57,
+                            AirportName = "Coimbatore International Airport",
                             BestMonths = "3,4,5,6,9,10,11",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1114,6 +1330,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("8d02a744-d918-80a4-48b3-95025c0a98d9"),
+                            AirportCode = "IXM",
+                            AirportKm = 80,
+                            AirportName = "Madurai Airport",
                             BestMonths = "4,5,6,9,10",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1129,6 +1348,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("59f15e30-b04d-3262-5703-3481fd85bc7d"),
+                            AirportCode = "IXM",
+                            AirportKm = 10,
+                            AirportName = "Madurai Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1144,6 +1366,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("20ae033f-0e1f-52e8-0143-4b5776287262"),
+                            AirportCode = "TRV",
+                            AirportKm = 81,
+                            AirportName = "Thiruvananthapuram International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1159,6 +1384,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("d6d01a00-06bd-d3fe-1268-f117031ba20e"),
+                            AirportCode = "COK",
+                            AirportKm = 72,
+                            AirportName = "Cochin International Airport",
                             BestMonths = "1,2,3,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1174,6 +1402,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("0ac8d51b-32f4-d1ed-dcb7-a1b4f6b390a9"),
+                            AirportCode = "COK",
+                            AirportKm = 103,
+                            AirportName = "Cochin International Airport",
                             BestMonths = "1,2,3,4,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1189,6 +1420,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("a0a41bbd-b6ed-d094-26e6-324991472fdf"),
+                            AirportCode = "COK",
+                            AirportKm = 73,
+                            AirportName = "Cochin International Airport",
                             BestMonths = "1,2,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1204,6 +1438,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("9590e705-7031-358c-e39e-120af5b458d5"),
+                            AirportCode = "COK",
+                            AirportKm = 29,
+                            AirportName = "Cochin International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1219,6 +1456,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("be8d0626-784f-40a3-2e1e-83c789e9d583"),
+                            AirportCode = "CCJ",
+                            AirportKm = 64,
+                            AirportName = "Calicut International Airport",
                             BestMonths = "1,2,3,4,5,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1234,6 +1474,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("75dd9858-2632-6507-282e-af4f457899f4"),
+                            AirportCode = "DEL",
+                            AirportKm = 13,
+                            AirportName = "Indira Gandhi International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1249,6 +1492,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("4b06c83f-c104-53e8-4253-9fbcf62048aa"),
+                            AirportCode = "AGR",
+                            AirportKm = 5,
+                            AirportName = "Agra Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1264,6 +1510,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("aeac1293-fd4f-0966-2add-de6baa291095"),
+                            AirportCode = "JAI",
+                            AirportKm = 10,
+                            AirportName = "Jaipur International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1279,6 +1528,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("a3f9ffa9-6083-48d1-2b06-8399124996d1"),
+                            AirportCode = "UDR",
+                            AirportKm = 19,
+                            AirportName = "Maharana Pratap Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1294,6 +1546,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("1ec66d2f-c6a4-a86d-a776-4f0ac294a70a"),
+                            AirportCode = "JSA",
+                            AirportKm = 5,
+                            AirportName = "Jaisalmer Airport",
                             BestMonths = "1,2,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1309,6 +1564,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("a63b74bc-f5b8-61eb-5c5f-f9279c75e248"),
+                            AirportCode = "ATQ",
+                            AirportKm = 11,
+                            AirportName = "Sri Guru Ram Das Ji International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1324,6 +1582,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("b10e3a44-d216-8497-8f9e-ad228bb5f763"),
+                            AirportCode = "DED",
+                            AirportKm = 14,
+                            AirportName = "Dehradun Jolly Grant Airport",
                             BestMonths = "2,3,4,5,9,10,11",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1339,6 +1600,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("eda04cf7-c43a-ea41-ec40-9f6fd3a9645c"),
+                            AirportCode = "DED",
+                            AirportKm = 32,
+                            AirportName = "Dehradun Jolly Grant Airport",
                             BestMonths = "3,4,5,6,9,10,11",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1354,6 +1618,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("3a4e4201-ecef-ad51-b7aa-4dda49dfd219"),
+                            AirportCode = "PGH",
+                            AirportKm = 39,
+                            AirportName = "Pantnagar Airport",
                             BestMonths = "3,4,5,6,9,10,11",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1369,6 +1636,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("68c3c686-a9a3-1114-90ad-415bc4df2033"),
+                            AirportCode = "IXC",
+                            AirportKm = 60,
+                            AirportName = "Shaheed Bhagat Singh International Airport",
                             BestMonths = "3,4,5,6,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1384,6 +1654,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("57243066-41a3-f8f2-3a6d-dbdbd7cb7ddf"),
+                            AirportCode = "KUU",
+                            AirportKm = 41,
+                            AirportName = "Kullu Manali Airport",
                             BestMonths = "3,4,5,6,9,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1399,6 +1672,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("9b34e6a0-1fcd-91df-40c4-4436b3492daf"),
+                            AirportCode = "IXL",
+                            AirportKm = 3,
+                            AirportName = "Leh Kushok Bakula Rimpochee Airport",
                             BestMonths = "6,7,8,9",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1414,6 +1690,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("83d0e7ca-3601-a7e0-9a39-7ccc24a43ea5"),
+                            AirportCode = "VNS",
+                            AirportKm = 19,
+                            AirportName = "Lal Bahadur Shastri International Airport",
                             BestMonths = "1,2,3,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1429,6 +1708,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("6fbb5910-73e9-364f-5acc-ff3f142a5015"),
+                            AirportCode = "CCU",
+                            AirportKm = 12,
+                            AirportName = "Netaji Subhash Chandra Bose International Airport",
                             BestMonths = "1,2,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1444,6 +1726,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("8d852960-efb3-c8ab-0787-5a050542486d"),
+                            AirportCode = "IXB",
+                            AirportKm = 41,
+                            AirportName = "Bagdogra Airport",
                             BestMonths = "3,4,5,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1459,6 +1744,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("edc4c9f0-1c04-f38b-1919-2b586db75d71"),
+                            AirportCode = "IXB",
+                            AirportKm = 78,
+                            AirportName = "Bagdogra Airport",
                             BestMonths = "3,4,5,10,11,12",
                             CountryCode = "IN",
                             IsPublished = true,
@@ -1474,6 +1762,9 @@ namespace Scoutzo.Modules.Travel.Repositories.Migrations
                         new
                         {
                             Id = new Guid("1a0403a6-7ecd-e7af-3f19-6882e60b17cf"),
+                            AirportCode = "IXZ",
+                            AirportKm = 2,
+                            AirportName = "Veer Savarkar International Airport",
                             BestMonths = "1,2,3,4,11,12",
                             CountryCode = "IN",
                             IsPublished = true,

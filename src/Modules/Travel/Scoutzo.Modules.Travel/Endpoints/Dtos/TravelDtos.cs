@@ -55,7 +55,15 @@ public sealed record DestinationDto(
     int MinNights,
     int MaxNights,
     IReadOnlyList<int> BestMonths,
-    string Summary);
+    string Summary,
+    TripAirportDto? Airport);
+
+/// <summary>
+/// The airport to fly into: an editorial choice (the nearest with scheduled airline service), with its straight-line
+/// distance from the destination. Says nothing about airlines, routes, times or fares.
+/// </summary>
+/// <param name="Code">IATA code, e.g. "AUS".</param>
+public sealed record TripAirportDto(string Code, string Name, int Km);
 
 public sealed record TripOriginResolvedDto(string Label, string Source);
 

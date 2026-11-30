@@ -34,6 +34,8 @@ internal sealed class TravelDbContext(DbContextOptions<TravelDbContext> options)
             e.Property(x => x.Styles).HasMaxLength(120);
             e.Property(x => x.BestMonths).HasMaxLength(40);
             e.Property(x => x.Summary).HasMaxLength(300);
+            e.Property(x => x.AirportCode).HasMaxLength(3).IsFixedLength();
+            e.Property(x => x.AirportName).HasMaxLength(120);
             e.HasIndex(x => x.Slug).IsUnique();
             e.HasIndex(x => new { x.CountryCode, x.IsPublished });
             e.HasData(DestinationSeedData.Destinations.Select(ToRow));
@@ -56,6 +58,9 @@ internal sealed class TravelDbContext(DbContextOptions<TravelDbContext> options)
         MaxNights = d.MaxNights,
         BestMonths = string.Join(',', d.BestMonths),
         Summary = d.Summary,
+        AirportCode = d.Airport?.Code,
+        AirportName = d.Airport?.Name,
+        AirportKm = d.Airport?.Km,
         IsPublished = true,
     };
 }

@@ -563,6 +563,12 @@ function DestinationPlan({
                 : `${formatDistance(c.travel.distanceKm, unit)} in a straight line`}{" "}
               · {nights === 0 ? "day trip" : nights === 1 ? "1 night" : `${nights} nights`}
             </p>
+            {c.travel.mode === "fly" && d.airport && (
+              <p className="text-sm text-muted">
+                Fly into {d.airport.name} ({d.airport.code}), about {formatDistance(Number(d.airport.km), unit)} from {d.name} in a straight line. Check which
+                airlines fly there.
+              </p>
+            )}
             {c.travel.searchUrl && (
               <a href={c.travel.searchUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center text-sm font-medium text-accent underline">
                 Check flights on Google Flights ↗
@@ -575,7 +581,7 @@ function DestinationPlan({
 
       {/* Keyed by the trip itself, so a different trip starts from its outline again; the budget alone doesn't re-plan. */}
       <TripItineraryPanel
-        key={[prefs.from, prefs.to, prefs.days, prefs.people, prefs.mode, prefs.start, prefs.maxHours].join("|")}
+        key={[prefs.from, prefs.to, prefs.days, prefs.people, prefs.mode, prefs.start, prefs.maxHours, prefs.styles.join(",")].join("|")}
         prefs={prefs}
         destination={d.name}
         unit={unit}

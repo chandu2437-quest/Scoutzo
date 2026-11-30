@@ -73,7 +73,7 @@ function trip(days: number): TripItinerary {
   });
   return {
     origin: { label: "Dallas", source: "catalogue" },
-    destination: { id: "x", slug: "austin", name: "Austin", region: "Texas", country: "US", latitude: 30.267, longitude: -97.743, styles: ["city"], minNights: 1, maxNights: 4, bestMonths: [3], summary: "" },
+    destination: { id: "x", slug: "austin", name: "Austin", region: "Texas", country: "US", latitude: 30.267, longitude: -97.743, styles: ["city"], minNights: 1, maxNights: 4, bestMonths: [3], summary: "", airport: null },
     startDate: "2026-12-12",
     startDateAssumed: false,
     people: 4,

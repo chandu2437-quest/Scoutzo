@@ -69,8 +69,14 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
   traveller can set their own. Up to 35% over is a near miss with the trade-off stated; further is left out. Nothing is
   relaxed without a tap ("Widen one thing").
 - **Flights and trains:** no times or fares. Flying is offered beyond 300 km for trips of 2+ days, with a Google Flights
-  search link. Destinations without an airport (national parks) can appear under "Fly": the catalogue has no airport
-  links yet (P1).
+  search link.
+- **Airports (P1):** every destination names the airport to fly into (`travel.Destinations.AirportCode|Name|Km`,
+  `DestinationAirportData`). An editorial choice checked against OurAirports (public domain, read 2026-11-30): the
+  nearest medium or large airport with scheduled service; the main one in cities with several (DFW, IAH, JFK, ORD, LAX,
+  SEA); a bigger one where the nearest has little airline service (LIT, VPS, BUF, BGR, ORF, ABQ, FLG, SGU, BZN, FAT,
+  RNO; HYD for Srisailam). Shown when flying with its straight-line distance and "Check which airlines fly there";
+  the Google Flights link searches to its code. More than 250 km from the destination is a stated trade-off (Big
+  Bend). No airlines, routes, times or fares. **Owner to review the choices.**
 - **Spatial filtering:** `geography::STDistance` through EF Core + NetTopologySuite (LINQ, no SQL strings), with a spatial
   index created in the migration. Answers are cached in memory (`Travel:CacheMinutes`, 60) so searches don't keep the
   serverless database awake. The starting city is matched to the catalogue first; otherwise one places-provider city
@@ -101,12 +107,18 @@ spec onto the existing code, records decisions and conflicts, and tracks P0 → 
   whether the trip fits the budget (only that the known part already exceeds it). No editorial price tables were added.
 - **Stays (P1):** real hotels from the places provider with rating; no price, no availability, no booking link beyond
   the map. "Change stay" re-plans what isn't locked around the new one.
-- **Known limits (P1):** "tourist attractions" can return tour operators and visitor centres as sights; sights aren't
-  yet matched to the trip styles picked; no photos in the itinerary (each would be a billed photo request).
+- **Sights and trip styles (P1):** besides "tourist attractions", one search per style (at most two: the styles picked
+  that the destination suits, else what it is known for): beach, park (nature), museum (city), hiking trail
+  (mountains), historical landmark (heritage); food has none. So an itinerary costs four to six places searches.
+  Mornings go to the style sights and afternoons to the general ones, and the page says so ("Mornings lean towards
+  …"). Tour operators, tour and travel agencies, visitor centres and tourist information are never planned or offered
+  (by the provider's category). Sights beyond 35 km of the destination are dropped when at least six are closer.
+- **Known limits (P1):** no photos in the itinerary (each would be a billed photo request).
 - **Vacation occasion:** `/discover/vacation` redirects to `/trips` when `V3.Trips` is on.
-- **Known accessibility issue (existing, site-wide):** `PlaceCard` is a button that contains links, with small map
-  links (axe: nested-interactive, target-size). It predates V3 and is excluded from the trips page check; fix in P1.
-  Its "Open" label's contrast was fixed (emerald-700).
+- **PlaceCard accessibility (fixed in P1, site-wide):** the tile was a button containing links with small map links
+  (axe: nested-interactive, target-size). Now the place's name is the one button and its `::after` covers the tile, so
+  the whole tile still opens the details; Maps and Website are separate 28 px links above it. The trips page check
+  no longer excludes the cards. Its "Open" label's contrast was fixed earlier (emerald-700).
 - **Showtimes quota:** never fetched automatically; one request per "Showtimes" tap, cached 30 min by the API.
 
 ## 4. Feature flags (`config/appsettings.json` → `FeatureManagement`)
@@ -145,7 +157,8 @@ the existing screens show.
 | Multi-day itinerary with times, replace/lock, change stay | ✅ `POST /api/trips/itinerary`, `/trips` "Plan the days" |
 | Estimated budgets | 🟡 fuel (estimate) and food (provider price ranges); stays, activities, tolls not priced: no licensed source |
 | Save/share as a plan | ✅ multi-day draft in the Plan Builder; sharing, RSVP and reminders are the plan's own |
-| Airports in the catalogue, sights matched to trip styles, PlaceCard accessibility, destination photos | ⬜ |
+| Airports in the catalogue, sights matched to trip styles, PlaceCard accessibility | ✅ (2026-11-30) |
+| Destination photos (owner picks and credits), cursor paging, per-section scope and radius | ⬜ |
 | Partner submissions/moderation, provider health, weather/departure reminders, analytics | ⬜ |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
@@ -200,3 +213,14 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
 - Screenshots: `trip-itinerary-*`, `trip-itinerary-full-*`, `trip-plan-builder-*`.
 - Not measured: time to build an itinerary (first build makes four places searches and one route).
 
+
+## 9. P1 airports, sights and place cards (2026-11-30)
+
+- .NET: `TripsTests` (every US and India destination names an airport; flying to New Orleans names MSY and searches to
+  it; Big Bend's far airport is a trade-off) and `ItineraryTests` (sights follow the styles; tour sellers and visitor
+  centres never appear). All 359 API and 184 architecture tests pass.
+- Playwright (24 tests, 1440 px and 390 px): a new flying test (`trips-fly-*` screenshots); the trips accessibility
+  check now includes the place cards and passes. The header-search test now retypes until the header has hydrated.
+  The occasion workspace check on mobile timed out once in a full run and passed on six re-runs (slow provider answer).
+- Live check, Houston → Galveston, 3 days: mornings at beaches and Bishop's Palace, afternoons at the Pleasure Pier and
+  the Seawall; no tour operators.

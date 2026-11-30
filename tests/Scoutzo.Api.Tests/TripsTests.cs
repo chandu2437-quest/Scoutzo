@@ -167,6 +167,35 @@ public sealed class TripsTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
         });
     }
 
+    [Theory]
+    [InlineData("US")]
+    [InlineData("IN")]
+    public async Task Every_destination_names_an_airport_to_fly_into(string country)
+    {
+        var all = await Client().GetFromJsonAsync<JsonElement>($"/api/trips/destinations?country={country}");
+        Assert.All(all.EnumerateArray(), d =>
+        {
+            var airport = d.GetProperty("airport");
+            Assert.Matches("^[A-Z]{3}$", airport.GetProperty("code").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(airport.GetProperty("name").GetString()));
+            Assert.InRange(airport.GetProperty("km").GetInt32(), 0, 400);
+        });
+    }
+
+    [Fact]
+    public async Task Flying_somewhere_far_from_any_airport_says_so_as_a_trade_off()
+    {
+        var trip = await DiscoverAsync(Client(), new
+        {
+            country = "US", origin = new { city = "Atlanta" }, destination = "big-bend", days = 5, people = 2, mode = "fly", startDate = November,
+        });
+
+        var tradeOff = Assert.Single(trip.GetProperty("destination").GetProperty("candidate").GetProperty("tradeOffs").EnumerateArray(),
+            t => t.GetProperty("code").GetString() == "airport");
+        Assert.Equal("The nearest airport with airline flights is Midland International Air and Space Port (MAF), about 195 mi from Big Bend National Park in a straight line.",
+            tradeOff.GetProperty("message").GetString());
+    }
+
     [Fact]
     public async Task Entering_a_destination_returns_its_plan_with_a_day_by_day_outline()
     {
@@ -187,6 +216,13 @@ public sealed class TripsTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
         Assert.Equal("fly", travel.GetProperty("mode").GetString());
         Assert.Equal(JsonValueKind.Null, travel.GetProperty("oneWayMinutes").ValueKind);
         Assert.StartsWith("https://www.google.com/travel/flights?q=", travel.GetProperty("searchUrl").GetString());
+
+        // The airport to fly into comes from the catalogue: named, with its distance, and used in the search link.
+        var airport = candidate.GetProperty("destination").GetProperty("airport");
+        Assert.Equal(("MSY", "Louis Armstrong New Orleans International Airport", 19),
+            (airport.GetProperty("code").GetString(), airport.GetProperty("name").GetString(), airport.GetProperty("km").GetInt32()));
+        Assert.EndsWith(Uri.EscapeDataString("to MSY"), travel.GetProperty("searchUrl").GetString());
+        Assert.Contains("Fly into MSY", candidate.GetProperty("reasons").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(0, candidate.GetProperty("costs").GetArrayLength());
         Assert.Contains("airfare", candidate.GetProperty("missing").EnumerateArray().Select(m => m.GetString()));
 

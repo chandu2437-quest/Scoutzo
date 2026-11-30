@@ -51,6 +51,15 @@ internal sealed partial class ItineraryManager(
     [GeneratedRegex(@"^[A-Za-z0-9_-]{1,300}$", RegexOptions.CultureInvariant)]
     private static partial Regex PlaceIdPattern();
 
+    /// <summary>Provider categories that answer a sights search but aren't somewhere to visit: they sell or explain visits.</summary>
+    [GeneratedRegex(@"\b(tour (operator|agency)|travel agency|visitor cent(er|re)|tourist information)\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex NotASight();
+
+    /// <summary>At most this many style searches per itinerary, on top of the four basic ones (each is a billed request).</summary>
+    private const int MaxStyleSearches = 2;
+
+    private const int CloseSightMeters = 35_000;
+
     public async Task<Dictionary<string, string[]>> ValidateAsync(ItineraryQuery q, CancellationToken ct)
     {
         var errors = await trips.ValidateAsync(q.Trip, ct);
@@ -95,7 +104,10 @@ internal sealed partial class ItineraryManager(
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var startDate = q.Trip.StartDate ?? NextSaturday(today);
 
-        var pools = await PoolsAsync(d, q.Trip.Country, ct);
+        // Sights lean towards the styles the traveller picked that this place suits; otherwise what the place is known for.
+        var picked = q.Trip.Styles.Where(d.Styles.Contains).ToList();
+        var styles = (picked.Count > 0 ? picked : d.Styles).Where(s => TripStyles.SightSearch(s) is not null).Take(MaxStyleSearches).ToList();
+        var pools = await PoolsAsync(d, q.Trip.Country, styles, ct);
         var known = pools.All.DistinctBy(p => p.ExternalId).ToDictionary(p => p.ExternalId);
         var warnings = new List<string>();
 
@@ -261,6 +273,14 @@ internal sealed partial class ItineraryManager(
             assumptions.Add($"You leave at about 8 am, with a {BreakMinutes}-minute break for every two hours of driving.");
         }
 
+        if (pools.Styled.Count > 0)
+        {
+            var leaning = string.Join(" and ", styles.Select(s => TripStyles.Label(s).ToLowerInvariant()));
+            assumptions.Add(picked.Count > 0
+                ? $"Mornings lean towards what you picked: {leaning}."
+                : $"Mornings lean towards what {d.Name} is known for: {leaning}.");
+        }
+
         assumptions.Add("Times between stops are estimates from straight-line distance, not routes.");
         assumptions.Add("Opening hours are the regular hours each place publishes; holidays can differ.");
         assumptions.Add("Saving this is not a booking: no room, table or ticket is held, and availability isn't checked.");
@@ -365,19 +385,22 @@ internal sealed partial class ItineraryManager(
         IReadOnlyList<PlaceCandidate> Food,
         IReadOnlyList<PlaceCandidate> Breakfast,
         string? Source,
-        bool Failed)
+        bool Failed,
+        IReadOnlySet<string> Styled)
     {
         public IEnumerable<PlaceCandidate> All => Stays.Concat(Sights).Concat(Food).Concat(Breakfast);
     }
 
     /// <summary>
-    /// The destination's places: stays, sights, restaurants and breakfast spots, one search each, kept in memory for
-    /// <c>Travel:PlacesCacheMinutes</c> so replacing a stop or changing the stay costs no new search. Empty (source null)
-    /// when no places provider is configured.
+    /// The destination's places: stays, sights, restaurants and breakfast spots, one search each, plus one per style
+    /// (<paramref name="styles"/>, at most <see cref="MaxStyleSearches"/>), kept in memory for
+    /// <c>Travel:PlacesCacheMinutes</c> so replacing a stop or changing the stay costs no new search. Sights drop tour
+    /// sellers and visitor centres; <c>Styled</c> holds the ids the style searches found, which are planned first. Empty
+    /// (source null) when no places provider is configured.
     /// </summary>
-    private async Task<Pools> PoolsAsync(Destination d, string country, CancellationToken ct)
+    private async Task<Pools> PoolsAsync(Destination d, string country, IReadOnlyList<string> styles, CancellationToken ct)
     {
-        var key = $"travel:places:{d.Slug}";
+        var key = $"travel:places:{d.Slug}:{string.Join(',', styles)}";
         if (cache.TryGetValue(key, out Pools? cached) && cached is not null)
         {
             return cached;
@@ -391,12 +414,12 @@ internal sealed partial class ItineraryManager(
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(ex, "Couldn't reach the places provider for an itinerary.");
-            return new Pools([], [], [], [], null, true);
+            return new Pools([], [], [], [], null, true, new HashSet<string>());
         }
 
         if (!status.IsConfigured)
         {
-            return new Pools([], [], [], [], null, false);
+            return new Pools([], [], [], [], null, false, new HashSet<string>());
         }
 
         var failed = false;
@@ -420,9 +443,27 @@ internal sealed partial class ItineraryManager(
         var sights = SearchAsync("tourist attractions", 25_000);
         var food = SearchAsync("restaurants", 10_000);
         var breakfast = SearchAsync("breakfast", 10_000);
-        await Task.WhenAll(stays, sights, food, breakfast);
+        var styled = styles.Select(s => SearchAsync(TripStyles.SightSearch(s)!, 25_000)).ToList();
+        await Task.WhenAll([stays, sights, food, breakfast, .. styled]);
 
-        var pools = new Pools(await stays, await sights, await food, await breakfast, status.ProviderName ?? "places provider", failed);
+        // One from each style in turn, so two styles share the days; then the general sights.
+        var byStyle = styled.Select(s => s.Result.Where(IsSight).OrderByDescending(Score).ThenBy(p => p.ExternalId, StringComparer.Ordinal).ToList()).ToList();
+        var leading = Enumerable.Range(0, byStyle.Count == 0 ? 0 : byStyle.Max(l => l.Count))
+            .SelectMany(n => byStyle.Where(l => n < l.Count).Select(l => l[n]))
+            .DistinctBy(p => p.ExternalId)
+            .ToList();
+        var allSights = leading.Concat((await sights).Where(IsSight)).DistinctBy(p => p.ExternalId).ToList();
+
+        // The provider reaches well past the search radius. Keep to the destination itself when it has enough to see.
+        var close = allSights.Where(p => Meters((d.Latitude, d.Longitude), Point(p)) <= CloseSightMeters).ToList();
+        if (close.Count >= 6)
+        {
+            allSights = close;
+            leading = [.. leading.Where(close.Contains)];
+        }
+
+        var pools = new Pools(await stays, allSights, await food, await breakfast, status.ProviderName ?? "places provider", failed,
+            leading.Select(p => p.ExternalId).ToHashSet());
         if (!failed && options.Value.PlacesCacheMinutes > 0)
         {
             cache.Set(key, pools, TimeSpan.FromMinutes(options.Value.PlacesCacheMinutes));
@@ -430,6 +471,8 @@ internal sealed partial class ItineraryManager(
 
         return pools;
     }
+
+    private static bool IsSight(PlaceCandidate p) => p.Category is null || !NotASight().IsMatch(p.Category);
 
     private async Task<PlaceCandidate?> LookupAsync(Pools pools, string id, CancellationToken ct)
     {
@@ -464,9 +507,16 @@ internal sealed partial class ItineraryManager(
     {
         private readonly HashSet<string> used = [.. chosen.Values.Select(p => p.ExternalId).Concat(stay is null ? [] : [stay.ExternalId])];
 
-        /// <summary>The best-rated sights, enough for the trip: preferred over merely nearby ones.</summary>
+        /// <summary>
+        /// The sights worth the trip, enough for its days and preferred over merely nearby ones: half from those
+        /// matching the trip's styles (already in turn by style), half the best rated of the rest.
+        /// </summary>
         private readonly HashSet<string> topSights =
-            [.. pools.Sights.OrderByDescending(Score).ThenBy(p => p.ExternalId, StringComparer.Ordinal).Take(Math.Max(6, days * 3)).Select(p => p.ExternalId)];
+        [
+            .. pools.Sights.Where(p => pools.Styled.Contains(p.ExternalId)).Take(Math.Max(3, days * 3 / 2)).Select(p => p.ExternalId),
+            .. pools.Sights.Where(p => !pools.Styled.Contains(p.ExternalId)).OrderByDescending(Score).ThenBy(p => p.ExternalId, StringComparer.Ordinal)
+                .Take(pools.Styled.Count == 0 ? Math.Max(6, days * 3) : Math.Max(3, days * 3 / 2)).Select(p => p.ExternalId),
+        ];
 
         private readonly Dictionary<string, IReadOnlyList<PlaceCandidate>> poolOf = [];
         private List<ItineraryItem> items = [];
@@ -528,7 +578,7 @@ internal sealed partial class ItineraryManager(
             }
 
             poolOf[slot] = pool;
-            place ??= Pick(pool, soonest, minutes, kind == ItineraryKinds.Activity);
+            place ??= Pick(pool, soonest, minutes, kind == ItineraryKinds.Activity, slot.EndsWith("-morning", StringComparison.Ordinal));
             if (place is null)
             {
                 items.Add(new ItineraryItem(slot, kind, title, soonest, soonest.AddMinutes(minutes), null, null,
@@ -569,9 +619,10 @@ internal sealed partial class ItineraryManager(
 
         /// <summary>
         /// The best unused place that is not closed for the slot: of the few nearest to where the traveller is, the one
-        /// with verified hours and the best rating. Sights prefer the destination's best-rated ones.
+        /// with verified hours and the best rating. Sights prefer the destination's best ones: mornings go to the
+        /// trip's styles and afternoons to the general sights, so a beach trip still sees the town.
         /// </summary>
-        private PlaceCandidate? Pick(IReadOnlyList<PlaceCandidate> pool, DateTime start, int minutes, bool sights)
+        private PlaceCandidate? Pick(IReadOnlyList<PlaceCandidate> pool, DateTime start, int minutes, bool sights, bool styledFirst)
         {
             var from = at ?? StayPoint ?? centre;
             var eligible = pool
@@ -582,6 +633,11 @@ internal sealed partial class ItineraryManager(
             if (sights && eligible.Any(x => topSights.Contains(x.Place.ExternalId)))
             {
                 eligible = [.. eligible.Where(x => topSights.Contains(x.Place.ExternalId))];
+            }
+
+            if (sights && eligible.Any(x => pools.Styled.Contains(x.Place.ExternalId) == styledFirst))
+            {
+                eligible = [.. eligible.Where(x => pools.Styled.Contains(x.Place.ExternalId) == styledFirst)];
             }
 
             return eligible

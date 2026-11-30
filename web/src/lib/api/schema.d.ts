@@ -1769,6 +1769,7 @@ export interface components {
             maxNights: number;
             bestMonths: number[];
             summary: string;
+            airport: null | components["schemas"]["TripAirport"];
         };
         ExperienceCandidate: {
             id: string;
@@ -3116,6 +3117,12 @@ export interface components {
         };
         /** @enum {unknown} */
         TravelMode: "car" | "walk" | "scooter";
+        TripAirport: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            km: number;
+        };
         TripBudget: {
             /** Format: double */
             groupTotal: number;

@@ -16,7 +16,14 @@ internal sealed record Destination(
     int MinNights,
     int MaxNights,
     IReadOnlyList<int> BestMonths,
-    string Summary);
+    string Summary,
+    DestinationAirport? Airport = null);
+
+/// <summary>
+/// The airport to fly into for a destination (an editorial choice: the nearest with scheduled airline service) and its
+/// straight-line distance from the destination in km. Not a claim about airlines, routes, times or fares.
+/// </summary>
+internal sealed record DestinationAirport(string Code, string Name, int Km);
 
 /// <summary>A destination and its straight-line distance from the starting point, in metres (not road distance).</summary>
 internal sealed record DestinationNear(Destination Destination, double DistanceMeters);
@@ -37,6 +44,20 @@ internal static class TripStyles
     public static bool IsKnown(string code) => All.Any(s => s.Code == code);
 
     public static string Label(string code) => All.FirstOrDefault(s => s.Code == code).Label ?? code;
+
+    /// <summary>
+    /// What to search for to find sights of a style ("park" and "museum" are typed searches in the places adapter).
+    /// Food has none: the trip's meals cover it.
+    /// </summary>
+    public static string? SightSearch(string code) => code switch
+    {
+        "beach" => "beach",
+        "nature" => "park",
+        "city" => "museum",
+        "mountains" => "hiking trail",
+        "heritage" => "historical landmark",
+        _ => null,
+    };
 }
 
 internal enum TripMode

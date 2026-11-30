@@ -133,6 +133,17 @@ test("E: a blank destination lists several places; choosing one shows its outlin
   await expect(page.getByLabel("Getting there and costs").getByText(/Not priced yet: airfare, stay, food, activities/)).toBeVisible();
 });
 
+test("Flying: the destination names the airport to fly into, with no invented times or fares", async ({ page }, info) => {
+  await page.goto("/trips?days=4&people=2&mode=fly&to=new-orleans");
+  const getting = page.getByRole("complementary", { name: "Getting there and costs" });
+  await expect(getting).toContainText("Flight times and fares aren't available yet");
+  await expect(getting).toContainText("Fly into Louis Armstrong New Orleans International Airport (MSY), about 12 mi from New Orleans in a straight line.");
+  await expect(getting.getByRole("link", { name: /Check flights/ })).toHaveAttribute("href", /to%20MSY$/);
+  await expect(page.getByRole("list", { name: "Why it fits" }).first()).toContainText("Fly into MSY");
+  await noHorizontalOverflow(page);
+  await shot(page, "trips-fly", info.project.name);
+});
+
 test("Nothing fits: one-tap ways to widen, nothing relaxed silently", async ({ page }) => {
   await page.goto("/trips?days=1&mode=drive&styles=beach");
   await expect(page.getByText("Nothing fits all of that. Widen one thing:")).toBeVisible();
@@ -152,9 +163,13 @@ test("Trips are reachable from Home, the vacation occasion and the header search
   await expect(page).toHaveURL(/\/trips$/);
 
   const search = page.getByRole("combobox", { name: /search/i });
-  await search.fill("trip to new orleans");
   const menu = page.getByRole("listbox", { name: "Search in" });
-  await expect(menu.getByRole("option").first()).toContainText("Trips");
+  // Typed again until the menu answers: text typed before the header has hydrated opens nothing.
+  await expect(async () => {
+    await search.fill("");
+    await search.fill("trip to new orleans");
+    await expect(menu.getByRole("option").first()).toContainText("Trips", { timeout: 2000 });
+  }).toPass({ timeout: 20000 });
   // Clicked rather than Enter: the pointer may rest on another option, and hovering an option selects it.
   await menu.getByRole("option", { name: /Trips/ }).click();
   await expect(page).toHaveURL(/\/trips\?to=new-orleans/);
@@ -174,9 +189,8 @@ test("J: the trips page has no serious accessibility violations", async ({ page 
   await expect(panel.getByRole("listitem").first().or(panel.getByText(/aren't available|couldn't be loaded|Nothing found/))).toBeVisible();
   // Back to the top first: controls scrolled under the sticky header would count as too small to tap.
   await page.evaluate(() => window.scrollTo(0, 0));
-  // The place cards are the site-wide PlaceCard, which has known issues of its own (a card that is a button holding
-  // links; small map links): tracked in docs/scoutzo-v3-implementation.md, not part of this page's check.
-  const detail = await new AxeBuilder({ page: page as never }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).exclude('[role="tabpanel"]').analyze();
+  // The place cards are part of the check: each is one button (its name) with separate Maps / Website links.
+  const detail = await new AxeBuilder({ page: page as never }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
   const seriousDetail = detail.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
   expect(seriousDetail.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)} @ ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
 });

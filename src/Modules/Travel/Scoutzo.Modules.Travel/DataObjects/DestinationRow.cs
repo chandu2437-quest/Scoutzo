@@ -34,5 +34,12 @@ internal sealed class DestinationRow
 
     public string Summary { get; set; } = "";
 
+    /// <summary>The airport to fly into (IATA code), its name and straight-line km from the destination; all null when none is listed.</summary>
+    public string? AirportCode { get; set; }
+
+    public string? AirportName { get; set; }
+
+    public int? AirportKm { get; set; }
+
     public bool IsPublished { get; set; } = true;
 }

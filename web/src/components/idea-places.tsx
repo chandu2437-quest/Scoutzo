@@ -524,12 +524,6 @@ export function PlaceCard({
     }
   };
 
-  // The whole tile opens the details; links inside it (Maps, Website) keep their own behaviour.
-  const onTileClick = (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest("a")) return;
-    openDetails();
-  };
-
   const dialog = (
     <PlaceDialog
       dialogRef={dialogRef}
@@ -621,21 +615,9 @@ export function PlaceCard({
 
   return (
     <>
-      <article
-        role="button"
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-label={`${p.name}: details`}
-        onClick={onTileClick}
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            openDetails();
-          }
-        }}
-        className="group flex h-full cursor-pointer flex-col overflow-hidden rounded-xl border border-border bg-surface transition hover:-translate-y-0.5 hover:border-accent hover:shadow-lg focus-visible:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none motion-reduce:hover:translate-y-0"
-      >
+      {/* The name is the one button; its ::after covers the tile, so the whole tile opens the details while the
+          links below stay separate controls above it (no control inside another). */}
+      <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface transition hover:-translate-y-0.5 hover:border-accent hover:shadow-lg focus-within:border-accent motion-reduce:transition-none motion-reduce:hover:translate-y-0">
         <div className="relative aspect-[4/3] bg-surface-2">
           {p.photo && (
             <Image
@@ -644,9 +626,6 @@ export function PlaceCard({
               fill
               sizes="(min-width: 1280px) 240px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
               className="object-cover"
-              title={
-                p.photo.authorName ? `Photo: ${p.photo.authorName}` : undefined
-              }
             />
           )}
           {item.distanceMeters !== null && (
@@ -656,11 +635,20 @@ export function PlaceCard({
           )}
         </div>
         <div className="flex flex-1 flex-col gap-0.5 p-2.5 text-xs">
-          <h3
-            className="line-clamp-2 text-sm font-semibold leading-snug group-hover:text-accent"
-            title={p.name}
-          >
-            {p.name}
+          <h3 className="line-clamp-2 text-sm font-semibold leading-snug group-hover:text-accent">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={openDetails}
+              title={
+                p.photo?.authorName
+                  ? `${p.name} · Photo: ${p.photo.authorName}`
+                  : p.name
+              }
+              className="cursor-pointer text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
+            >
+              {p.name}
+            </button>
           </h3>
           <p className="truncate text-muted">
             {[p.category, priceLabel(p.priceLevel)].filter(Boolean).join(" · ")}
@@ -699,12 +687,12 @@ export function PlaceCard({
               <span className="truncate">{p.address}</span>
             </p>
           )}
-          <p className="mt-auto flex flex-wrap items-center gap-2.5 pt-1.5">
+          <p className="relative z-10 mt-auto flex flex-wrap items-center gap-1 pt-1.5">
             <a
               href={p.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-accent hover:underline"
+              className="-ml-1 inline-flex h-7 items-center rounded px-1 font-medium text-accent hover:underline"
             >
               Maps
             </a>
@@ -713,7 +701,7 @@ export function PlaceCard({
                 href={p.websiteUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-muted hover:text-accent"
+                className="inline-flex h-7 items-center rounded px-1 text-muted hover:text-accent"
               >
                 Website
               </a>

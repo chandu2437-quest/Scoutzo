@@ -39,6 +39,9 @@ internal sealed class TripsManager(
     /// <summary>Drives up to this much over the limit are shown as near misses, with the trade-off stated.</summary>
     private const double NearMissFactor = 1.35;
 
+    /// <summary>An airport further than this from the destination (straight line) is a trade-off, not a detail.</summary>
+    private const int FarAirportKm = 250;
+
     private const double WakingHoursPerDay = 14;
 
     public TripOptions? Options(string country)
@@ -262,8 +265,14 @@ internal sealed class TripsManager(
         else if (mode == TripMode.Fly)
         {
             travel = new TripTravel(TripMode.Fly, distanceKm, null, IsEstimate: false, "Flight times and fares aren't available yet",
-                "https://www.google.com/travel/flights?q=" + Uri.EscapeDataString($"Flights from {s.Origin.Label} to {d.Name}, {d.Region}"));
+                "https://www.google.com/travel/flights?q="
+                + Uri.EscapeDataString($"Flights from {s.Origin.Label} to {(d.Airport is { } into ? into.Code : $"{d.Name}, {d.Region}")}"));
             missing.Add("airfare");
+            if (d.Airport is { Km: > FarAirportKm } far)
+            {
+                tradeOffs.Add(new TripTradeOff("airport",
+                    $"The nearest airport with airline flights is {far.Name} ({far.Code}), about {Distance(far.Km, s.Country.DistanceUnit)} from {d.Name} in a straight line."));
+            }
         }
         else
         {
@@ -284,6 +293,10 @@ internal sealed class TripsManager(
         var reasons = new List<string>();
         var matched = q.Styles.Count == 0 ? d.Styles : [.. d.Styles.Intersect(q.Styles)];
         reasons.Add(string.Join(", ", matched.Take(3).Select(TripStyles.Label)));
+        if (mode == TripMode.Fly && d.Airport is { } airport)
+        {
+            reasons.Add($"Fly into {airport.Code}");
+        }
         if (inSeason)
         {
             reasons.Add($"Usually good in {CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(s.Month)}");
