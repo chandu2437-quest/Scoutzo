@@ -11,27 +11,24 @@ const options: { value: Theme; label: string; icon: string }[] = [
   { value: "system", label: "System", icon: "◐" },
 ];
 
-/** Sets data-theme on <html> (none = follow the OS) and remembers the choice in this browser. */
+/** Sets data-theme on <html> ("system" follows the OS; nothing saved means light) and remembers the choice in this browser. */
 function applyTheme(value: Theme) {
-  const root = document.documentElement;
-  if (value === "system") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", value);
+  document.documentElement.setAttribute("data-theme", value);
   try {
-    if (value === "system") localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
+    localStorage.setItem(key, value);
   } catch {
     // Storage blocked: the choice still applies to this page.
   }
 }
 
-/** Light / Dark / System, kept in this browser only (localStorage) and applied as data-theme on <html>. */
+/** Light (the default) / Dark / System, kept in this browser only (localStorage) and applied as data-theme on <html>. */
 export function ThemePicker() {
-  const [theme, setTheme] = useState<Theme>("system");
+  const [theme, setTheme] = useState<Theme>("light");
 
   useEffect(() => {
     const saved = document.documentElement.getAttribute("data-theme");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the DOM the head script already set
-    setTheme(saved === "light" || saved === "dark" ? saved : "system");
+    setTheme(saved === "dark" || saved === "system" ? saved : "light");
   }, []);
 
   const choose = (value: Theme) => {

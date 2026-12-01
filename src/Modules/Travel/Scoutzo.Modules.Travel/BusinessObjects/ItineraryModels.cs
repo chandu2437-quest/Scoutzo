@@ -5,12 +5,15 @@ namespace Scoutzo.Modules.Travel.BusinessObjects;
 /// <summary>
 /// A request for a day-by-day itinerary at one destination. <c>Choices</c> are the traveller's own picks and locks by
 /// slot ("stay", "d2-lunch"): they are kept as they are and the rest is planned around them. <c>Avoid</c> are places
-/// the traveller replaced.
+/// the traveller replaced. <c>LeaveAt</c> is when they set off on the first day (8 am when not given) and <c>HomeBy</c>
+/// when they want to be home on the last day; both shape a drive only, because no flight or train times are known.
 /// </summary>
 internal sealed record ItineraryQuery(
     TripQuery Trip,
     IReadOnlyDictionary<string, string> Choices,
-    IReadOnlySet<string> Avoid);
+    IReadOnlySet<string> Avoid,
+    TimeOnly? LeaveAt = null,
+    TimeOnly? HomeBy = null);
 
 /// <summary>
 /// A real place from the places provider, as it reported it for this request (nothing is stored but ids).

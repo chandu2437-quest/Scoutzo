@@ -6,6 +6,7 @@ import { browsePlaces, type BrowsePlacesResponse } from "@/app/actions/places";
 import { allowedPosition } from "./home-places";
 import { cached, PlaceCard } from "./idea-places";
 import { LoadError } from "./load-error";
+import { ExternalIcon } from "@/components/icons";
 
 /** How many cinemas the panel lists before "See all". */
 const shown = 6;
@@ -94,7 +95,7 @@ export function CinemasNearby({
       <p className="text-sm text-muted">
         Showtimes and ticket prices for {movieTitle} aren&apos;t connected yet, so check with the cinema before you go.{" "}
         <a href={showtimesSearch} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">
-          Search showtimes ↗
+          Search showtimes <ExternalIcon />
         </a>
       </p>
 

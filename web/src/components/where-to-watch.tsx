@@ -4,6 +4,7 @@ import type { Market } from "@/lib/api/reference";
 import { formatDate, formatPrice } from "@/lib/format";
 import { CountryPicker } from "./country-picker";
 import { isTmdbPath, tmdbSrc } from "./poster";
+import { ExternalIcon } from "@/components/icons";
 
 /** Sections in TMDB/JustWatch's order: what most people look for first. */
 const groups: { key: string; label: string; verb: string; accessTypes: AccessType[] }[] = [
@@ -94,7 +95,7 @@ export function WhereToWatch({ availability, market, markets, hrefFor }: Props) 
               rel="noopener noreferrer"
               className="shrink-0 rounded-lg border border-border px-3 py-1.5 font-medium text-fg hover:border-accent hover:text-accent"
             >
-              Prices &amp; all options ↗
+              Prices &amp; all options <ExternalIcon />
             </a>
           )}
         </div>

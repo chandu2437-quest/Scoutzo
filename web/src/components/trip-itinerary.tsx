@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { planTrip } from "@/app/actions/trips";
 import { handoffKey } from "@/lib/experience-plan";
 import {
@@ -22,8 +22,10 @@ import {
   type TripItinerary,
   type TripPlace,
 } from "@/lib/trip-itinerary";
+import { hotelLinks, type TripDates } from "@/lib/trip-links";
 import { formatMoney, latestOnly, type TripPrefs } from "@/lib/trips";
 import { LoadError } from "./load-error";
+import { ExternalIcon } from "@/components/icons";
 
 const kindIcon: Record<string, string> = { travel: "🚗", stay: "🛏️", meal: "🍽️", activity: "📍", free: "☕" };
 const button = "inline-flex h-11 items-center rounded-lg border border-border px-3 text-sm font-medium hover:border-accent hover:text-accent";
@@ -40,8 +42,8 @@ function facts(place: TripPlace): string {
 }
 
 /**
- * The day-by-day itinerary for the chosen destination (spec V3 §6). Built only when asked for: it searches the places
- * provider. Day tabs and a timeline with times, real places, the hop from the previous stop, Replace (other places for
+ * The suggested plan for the chosen destination (spec V3 §6): built as soon as the destination opens (owner's decision,
+ * 2026-11-30; it searches the places provider, and the API keeps a destination's places in memory). Day tabs and a timeline with times, real places, the hop from the previous stop, Replace (other places for
  * that slot) and Lock; the stay with other choices; the cost breakdown, where anything without a source reads "Not
  * priced yet"; and "Save as a plan", which hands the days to the Plan Builder. Picks live in this component and travel
  * with each request; nothing is stored until the plan is saved. Only the newest answer is shown.
@@ -51,17 +53,23 @@ export function TripItineraryPanel({
   destination,
   unit,
   outline,
+  dates,
+  onPlanned,
 }: {
   prefs: TripPrefs;
   destination: string;
   unit: string;
-  /** The trip's outline, shown until the itinerary is built. */
+  /** The trip's outline, shown while the plan is being built (and if it can't be). */
   outline: ReactNode;
+  /** The trip's dates when a leaving date is set, for the stay's price links. */
+  dates: TripDates | null;
+  /** Told each time a plan arrives, so the page can mark the suggested stay and what is near each hotel. */
+  onPlanned?: (itinerary: TripItinerary) => void;
 }) {
   const router = useRouter();
   const latest = useRef(latestOnly());
   const [itinerary, setItinerary] = useState<TripItinerary | null>(null);
-  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "error">("loading");
   const [picks, setPicks] = useState<Picks>(noPicks);
   const [day, setDay] = useState(1);
   const [open, setOpen] = useState<string | null>(null);
@@ -74,10 +82,30 @@ export function TripItineraryPanel({
     setOpen(null);
     void planTrip(prefs, next.choices, next.avoid).then((value) => {
       if (!latest.current.isLatest(ticket)) return;
-      if (value) setItinerary(value);
+      if (value) {
+        setItinerary(value);
+        onPlanned?.(value);
+      }
       setState(value ? "idle" : "error");
     });
   };
+
+  // The first plan, once, when the destination opens (this component is keyed by the trip).
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const ticket = latest.current.next();
+    void planTrip(prefs, noPicks.choices, noPicks.avoid).then((value) => {
+      if (!latest.current.isLatest(ticket)) return;
+      if (value) {
+        setItinerary(value);
+        onPlanned?.(value);
+      }
+      setState(value ? "idle" : "error");
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per trip
+  }, []);
 
   const save = () => {
     if (!itinerary) return;
@@ -91,19 +119,14 @@ export function TripItineraryPanel({
 
   if (!itinerary) {
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
-          <div className="min-w-0">
-            <h3 className="text-lg font-semibold tracking-tight">Plan the days</h3>
-            <p className="text-sm text-muted">
-              A day-by-day itinerary in {destination} with real places, times that fit their opening hours and a cost breakdown. Nothing is booked.
-            </p>
-          </div>
-          <button type="button" onClick={() => run(noPicks)} disabled={state === "loading"} className={primary}>
-            {state === "loading" ? "Planning…" : "Plan the days"}
-          </button>
-        </div>
-        {state === "error" && <LoadError message="The itinerary couldn't be built right now." onRetry={() => run(picks)} />}
+      <div className="space-y-4" aria-busy={state === "loading"}>
+        {state === "error" ? (
+          <LoadError message="The suggested plan couldn't be built right now." onRetry={() => run(picks)} />
+        ) : (
+          <p role="status" className="rounded-2xl border border-border bg-surface p-4 text-sm text-muted">
+            Building a suggested plan for {destination}: the journey, a stay, meals and sights with times…
+          </p>
+        )}
         {outline}
       </div>
     );
@@ -115,6 +138,13 @@ export function TripItineraryPanel({
   const missing = unpriced(itinerary.costs);
   const known = itinerary.knownLow != null && itinerary.knownHigh != null ? { low: Number(itinerary.knownLow), high: Number(itinerary.knownHigh) } : null;
   // Only what is known can be compared: above for certain when even the low end is, possibly when only the high end is.
+  // The journey in one line: when to leave and when you'd arrive, from the plan's own travel steps.
+  const out = days[0].items.find((i) => i.kind === "travel");
+  const back = [...last.items].reverse().find((i) => i.kind === "travel");
+  const journey = [
+    out?.start && out.end ? `Leave ${clock(out.start)} ${dayLabel(itinerary.startDate)}, arrive about ${clock(out.end)}` : out?.title,
+    back && back !== out ? (back.start && back.end ? `head home ${clock(back.start)} ${dayLabel(last.date)}, back about ${clock(back.end)}` : back.title) : null,
+  ].filter(Boolean);
   const overBudget = known && known.low > prefs.budget;
   const mayBeOver = known && !overBudget && known.high > prefs.budget;
 
@@ -123,13 +153,15 @@ export function TripItineraryPanel({
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
           <h3 id="trip-itinerary" className="text-lg font-semibold tracking-tight">
-            Your itinerary
+            Suggested plan
           </h3>
           <p className="text-sm text-muted">
             {days.length === 1 ? dayLabel(itinerary.startDate) : `${dayLabel(itinerary.startDate)} to ${dayLabel(last.date)}`}
             {itinerary.startDateAssumed && " (no date chosen: the next Saturday)"} · {itinerary.people} {itinerary.people === 1 ? "person" : "people"}
             {state === "loading" && " · updating…"}
           </p>
+          {journey.length > 0 && <p className="text-sm font-medium">{journey.join(" · ")}</p>}
+          <p className="text-xs text-muted">Our suggestion from real places and their hours. Replace or lock anything; nothing is booked.</p>
         </div>
         <button type="button" onClick={save} className={primary}>
           Save as a plan
@@ -203,10 +235,18 @@ export function TripItineraryPanel({
                 <>
                   <p className="font-medium">{itinerary.stay.name}</p>
                   <p className="text-sm text-muted">{facts(itinerary.stay) || itinerary.stay.address}</p>
-                  <p className="text-sm text-muted">Price and availability aren&apos;t checked.</p>
+                  <p className="text-sm text-muted">
+                    Check-in is planned for 3 pm, a common time. The hotel&apos;s own check-in and check-out times, price and availability
+                    aren&apos;t known to us: check them on a booking site{dates ? " for your dates" : ""}.
+                  </p>
                   <div className="flex flex-wrap gap-2">
+                    {hotelLinks(itinerary.stay.name, `${itinerary.destination.name}, ${itinerary.destination.region}`, dates, itinerary.people).map((l) => (
+                      <a key={l.site} href={l.href} target="_blank" rel="noopener noreferrer" className={button}>
+                        {l.label} <ExternalIcon /><span className="sr-only">: {itinerary.stay!.name} prices</span>
+                      </a>
+                    ))}
                     <a href={itinerary.stay.mapsUrl} target="_blank" rel="noreferrer" className={button}>
-                      View on the map ↗
+                      View on the map <ExternalIcon />
                     </a>
                     {itinerary.stayOptions.length > 0 && (
                       <button type="button" aria-expanded={open === staySlot} onClick={() => setOpen(open === staySlot ? null : staySlot)} className={button}>
@@ -329,7 +369,7 @@ function Line({
             <>
               <p className="font-medium">
                 <a href={place.mapsUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center underline decoration-border underline-offset-2 hover:text-accent">
-                  {place.name} ↗
+                  {place.name} <ExternalIcon />
                 </a>
                 {locked && (
                   <span className="ml-2 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">Locked</span>

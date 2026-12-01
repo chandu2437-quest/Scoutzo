@@ -67,7 +67,7 @@ async function Trips({ searchParams }: { searchParams: Props["searchParams"] }) 
         limits={limits}
         styles={options.styles}
         modes={options.modes}
-        cities={destinations.map((d) => ({ slug: d.slug, name: d.name, region: d.region }))}
+        cities={destinations.map((d) => ({ slug: d.slug, name: d.name, region: d.region, airport: d.airport?.code ?? null }))}
         country={location.country}
       />
     </>

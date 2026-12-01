@@ -56,7 +56,9 @@ internal static class TravelMappings
     public static ItineraryQuery ToModel(this TripItineraryRequestDto r) => new(
         (r.Trip ?? new TripDiscoverRequestDto(null, null, null, null, null, null, null, null, null, null, null)).ToModel(),
         new Dictionary<string, string>(r.Choices ?? new Dictionary<string, string>()),
-        (r.Avoid ?? []).Where(id => id is not null).ToHashSet());
+        (r.Avoid ?? []).Where(id => id is not null).ToHashSet(),
+        r.LeaveAt,
+        r.HomeBy);
 
     public static TripPlaceDto ToDto(this TripPlace p) => new(
         p.PlaceId, p.Name, p.Category, p.Address, p.Latitude, p.Longitude, p.Rating, p.RatingCount, p.PriceLevel,

@@ -2,7 +2,7 @@
 
 import { apiPost, type Schemas } from "@/lib/api/client";
 import { getViewerLocation } from "@/lib/location";
-import { maxDays, maxPeople, type TripPrefs } from "@/lib/trips";
+import { maxDays, maxPeople, tripTime, type TripPrefs } from "@/lib/trips";
 
 export type TripDiscovery = Schemas["TripDiscoverResponse"];
 
@@ -79,6 +79,8 @@ export async function planTrip(
       },
       choices: Object.fromEntries(picked),
       avoid: avoided,
+      leaveAt: tripTime(prefs.leave, "leave"),
+      homeBy: tripTime(prefs.back, "back"),
     });
   } catch {
     return null;

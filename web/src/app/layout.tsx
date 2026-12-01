@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   description: "Make your free time count: ideas for tonight, weekends, movie nights, dates and trips, and what to watch in your country.",
 };
 
-const themeScript = `try{var t=localStorage.getItem("scoutzo-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+const themeScript = `try{var t=localStorage.getItem("scoutzo-theme");if(t==="light"||t==="dark"||t==="system")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -47,6 +47,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
               <Link href="/activities" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:inline-block">
                 Activities
+              </Link>
+              {/* Trip discovery where the flag is on; otherwise this address shows getaway ideas. Also in the ☰ menu. */}
+              <Link href="/discover/vacation" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg md:inline-block">
+                Trips
               </Link>
               {/* Shown where there's room; always in the ☰ menu. */}
               <Link href="/plans" className="hidden rounded-full px-3 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg lg:inline-block">

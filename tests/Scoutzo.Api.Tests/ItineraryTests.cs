@@ -250,6 +250,45 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
     }
 
     [Fact]
+    public async Task A_drive_follows_the_leaving_time_and_gets_home_by_the_time_asked_for()
+    {
+        var client = Client(new AustinPlaces(), new RoutingWeatherTests.FakeRouting(Road));
+
+        // Leaving at 6:30 am: the drive (3 h 25 with its break) starts then, and the plan says so without "about".
+        var early = await PlanAsync(client, new { trip = Trip(), leaveAt = "06:30", homeBy = "14:00" });
+        var start = Saturday.ToDateTime(new TimeOnly(6, 30));
+        Assert.Equal((start, start.AddMinutes(205)), (Time(Item(early, "d1-out"), "start"), Time(Item(early, "d1-out"), "end")));
+        Assert.Contains(early.GetProperty("assumptions").EnumerateArray(), a => a.GetString()!.StartsWith("You leave at 6:30 am,", StringComparison.Ordinal));
+
+        // Home by 2 pm on the last day: back in time, so the morning sight and lunch that wouldn't fit are left out.
+        var lastDay = Saturday.AddDays(3);
+        var home = Item(early, "d4-home");
+        Assert.True(Time(home, "end") <= lastDay.ToDateTime(new TimeOnly(14, 0)), home.ToString());
+        var slots = Items(early, 4).Select(i => i.GetProperty("slot").GetString()).ToList();
+        Assert.Contains("d4-checkout", slots);
+        Assert.DoesNotContain("d4-lunch", slots);
+        Assert.DoesNotContain(early.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("after the", StringComparison.Ordinal));
+        Assert.Contains(early.GetProperty("assumptions").EnumerateArray(), a => a.GetString() == "The last day is planned to have you home by 2:00 pm.");
+
+        // Without the times nothing changes: 8 am out, and the last day keeps its sight and lunch.
+        var usual = await PlanAsync(client, new { trip = Trip() });
+        Assert.Contains("d4-lunch", Items(usual, 4).Select(i => i.GetProperty("slot").GetString()));
+        Assert.True(Time(Item(usual, "d4-home"), "end") > lastDay.ToDateTime(new TimeOnly(14, 0)));
+
+        // A time that can't be met is never met silently: check-out moves as early as it can, and the plan says how late it is.
+        var tooEarly = await PlanAsync(client, new { trip = Trip(), homeBy = "07:00" });
+        var warning = Assert.Single(tooEarly.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.StartsWith("This gets you home about", StringComparison.Ordinal));
+        Assert.Contains("after the 7:00 am you asked for", warning.GetString());
+        Assert.Contains("you'd need to set off by 3:35 am", warning.GetString());
+        Assert.Equal(lastDay.ToDateTime(new TimeOnly(5, 0)), Time(Item(tooEarly, "d4-checkout"), "start"));
+
+        // By air there are no times to shape, and the plan says the two times weren't used.
+        var flight = await PlanAsync(client, new { trip = Trip("new-york-city", 3, "fly"), leaveAt = "06:30", homeBy = "20:00" });
+        Assert.Equal(JsonValueKind.Null, Item(flight, "d1-out").GetProperty("start").ValueKind);
+        Assert.Contains(flight.GetProperty("assumptions").EnumerateArray(), a => a.GetString()!.StartsWith("Your leaving and home-by times aren't used", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_day_trip_goes_out_and_back_with_no_stay()
     {
         var trip = await PlanAsync(Client(new AustinPlaces()), new { trip = new { country = "US", origin = new { city = "Dallas" }, destination = "austin", days = 1, people = 4, mode = "drive" } });
@@ -273,6 +312,8 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
     [InlineData("""{"trip":{"country":"US","origin":{"city":"Dallas"},"destination":"austin"},"choices":{"d2-lunch":"not a place id!"}}""", "choices")]
     [InlineData("""{"trip":{"country":"US","origin":{"city":"Dallas"},"destination":"austin"},"avoid":["bad id"]}""", "avoid")]
     [InlineData("""{"trip":{"country":"US","origin":{"city":"Nowhere at all"},"destination":"austin"}}""", "origin.city")]
+    [InlineData("""{"trip":{"country":"US","origin":{"city":"Dallas"},"destination":"austin"},"leaveAt":"23:30"}""", "leaveAt")]
+    [InlineData("""{"trip":{"country":"US","origin":{"city":"Dallas"},"destination":"austin"},"homeBy":"02:00"}""", "homeBy")]
     public async Task Bad_requests_are_rejected(string json, string field)
     {
         var response = await Client(null).PostAsync("/api/trips/itinerary", new StringContent(json, System.Text.Encoding.UTF8, "application/json"));

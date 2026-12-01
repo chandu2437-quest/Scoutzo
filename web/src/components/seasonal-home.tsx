@@ -5,14 +5,6 @@ import { getViewerTime } from "@/lib/local-time";
 import { getViewerLocation } from "@/lib/location";
 import { localDate } from "@/lib/plan-link";
 
-/** Home's category shortcuts (spec V3 §2). Events appear only once an events provider covers the country (none yet). */
-const categories = [
-  { href: "/movies", label: "Movies", icon: "🎬" },
-  { href: "/restaurants", label: "Dining", icon: "🍽️" },
-  { href: "/activities", label: "Activities", icon: "🎳" },
-  { href: "/discover/vacation", label: "Trips", icon: "🧳" },
-];
-
 const vacation = "/discover/vacation";
 
 const occasionActions: Record<string, { label: string; href: string }> = {
@@ -27,9 +19,10 @@ function day(date: string): string {
 }
 
 /**
- * The seasonal top of Home (flag V3.SeasonalHome): category shortcuts, then the holiday campaign whose window includes
- * today in the viewer's zone (a long weekend promotes trips), and the next holidays. Every date names its source; with no
- * holiday near, only the shortcuts show and the evergreen sections below carry the page.
+ * The seasonal top of Home (flag V3.SeasonalHome): the holiday campaign whose window includes today in the viewer's zone
+ * (a long weekend promotes trips), and the next holidays. Every date names its source; with no holiday near, nothing
+ * shows and the sections below carry the page. (The category boxes that used to sit here repeated the header's links
+ * and were removed, 2026-11-30; Trips moved into the header.)
  */
 export async function SeasonalHome() {
   await connection();
@@ -41,18 +34,6 @@ export async function SeasonalHome() {
 
   return (
     <div className="flex flex-col gap-3">
-      <nav aria-label="Categories" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">
-        {categories.map((c) => (
-          <Link
-            key={c.href}
-            href={features.trips && c.href === vacation ? "/trips" : c.href}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-medium hover:border-accent hover:text-accent sm:rounded-xl"
-          >
-            <span aria-hidden>{c.icon}</span>
-            {c.label}
-          </Link>
-        ))}
-      </nav>
       {season && <SeasonBanner season={season} trips={features.trips} />}
     </div>
   );

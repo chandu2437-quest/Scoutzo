@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { browsePlaces, type BrowsePlacesResponse } from "@/app/actions/places";
@@ -12,18 +13,24 @@ import {
   maxDays,
   maxPeople,
   tripSearch,
+  tripTime,
   type TripLimits,
   type TripMode,
   type TripPrefs,
   type TripSort,
 } from "@/lib/trips";
+import type { TripItinerary } from "@/lib/trip-itinerary";
+import { distanceText, metersBetween } from "@/lib/workspace";
+import { carLinks, datesLabel, daysBetween, flightLinks, hotelLinks, returnDate, tripDates, type OutLink, type TripDates } from "@/lib/trip-links";
 import { BudgetSlider } from "./budget-slider";
+import { DateTimeInput } from "./date-time-input";
 import { cached, chip, PlaceCard } from "./idea-places";
 import { LoadError } from "./load-error";
 import { TripItineraryPanel } from "./trip-itinerary";
+import { ExternalIcon } from "@/components/icons";
 
 type Candidate = TripDiscovery["candidates"][number];
-type City = { slug: string; name: string; region: string };
+type City = { slug: string; name: string; region: string; airport: string | null };
 type Mode = { mode: TripMode; label: string; note: string | null };
 type Style = { code: string; label: string };
 
@@ -41,8 +48,8 @@ const perPage = 6;
 /**
  * Trip discovery (spec V3 §4–5, flag V3.Trips): compact controls, then destinations at once. From is the viewer's
  * city; To is optional ("Anywhere" lists destinations, a destination shows its outline and places on the same page).
- * Every change searches by itself (our own catalogue, no provider cost), and only the newest answer is shown. The
- * preferences live in the URL, so Back returns to the same list.
+ * The form is a draft: changing anything offers "Search again", and the results stay as they were until then. Only the
+ * newest answer is shown. The searched preferences live in the URL, so Back returns to the same list.
  */
 export function TripWorkspace({
   initial,
@@ -64,11 +71,14 @@ export function TripWorkspace({
   const id = useId();
   const params = useSearchParams();
   const [prefs, setPrefs] = useState(initial);
-  const [fromText, setFromText] = useState(initial.from);
+  // Today on this device, for the date pickers (no past dates) and for sending dates to booking sites.
+  const [today] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  });
   // The newest answer and the request it answers; while a newer request is out, the old list stays, dimmed.
   const [answer, setAnswer] = useState<{ key: string; value: TripDiscovery | "error" } | null>(null);
   const [shown, setShown] = useState(perPage);
-  const [more, setMore] = useState(initial.maxHours !== null || initial.start !== null);
   const [retry, setRetry] = useState(0);
   const latest = useRef(latestOnly());
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -87,11 +97,23 @@ export function TripWorkspace({
     },
     [limits, defaultFrom],
   );
-  const change = (patch: Partial<TripPrefs>) => {
+  // What is being edited in the form, kept only while it belongs to the search on screen: any applied change (a card
+  // opened, a widen tap, Back) starts the form again from what was searched.
+  const currentKey = JSON.stringify(current);
+  const [edits, setEdits] = useState<{ base: string; value: TripPrefs } | null>(null);
+  const draft = edits?.base === currentKey ? edits.value : current;
+  const dirty = JSON.stringify(draft) !== currentKey;
+  const edit = (patch: Partial<TripPrefs>) => setEdits({ base: currentKey, value: { ...draft, ...patch } });
+  const searchAgain = () => {
+    if (!dirty || !draft.from.trim()) return;
+    const next = { ...draft, from: draft.from.trim() };
     setShown(perPage);
-    update({ ...current, ...patch });
+    setEdits(null);
+    update(next, next.to !== current.to);
+    if (next.to !== current.to) resultsRef.current?.scrollIntoView({ block: "start" });
   };
   const open = (slug: string | null) => {
+    setEdits(null);
     update({ ...current, to: slug }, true);
     resultsRef.current?.scrollIntoView({ block: "start" });
   };
@@ -113,12 +135,6 @@ export function TripWorkspace({
   const result = current.from ? (answer?.value ?? null) : null;
   const loading = Boolean(current.from) && answer?.key !== key;
 
-  const commitFrom = () => {
-    const value = fromText.trim().slice(0, 80);
-    if (value && value !== current.from) change({ from: value });
-    else setFromText(current.from);
-  };
-
   const data = result === "error" ? null : result;
   const plan = data?.destination ?? null;
   const chosen = current.to ? cities.find((c) => c.slug === current.to) : null;
@@ -126,7 +142,10 @@ export function TripWorkspace({
   const others = (data?.candidates ?? []).filter((c) => c.destination.slug !== current.to);
   const nights = current.days - 1;
   const summary = `${current.days === 1 ? "Day trip" : `${current.days} days`} · ${current.people} ${current.people === 1 ? "person" : "people"} · ${modes.find((m) => m.mode === current.mode)?.label ?? "Any"} · ${formatMoney(current.budget, limits.currency)}`;
-  const modeNote = modes.find((m) => m.mode === current.mode)?.note;
+  const modeNote = modes.find((m) => m.mode === draft.mode)?.note;
+  const dates = tripDates(current.start, current.days, today);
+  const fromCode = cities.find((c) => c.name.toLowerCase() === current.from.trim().toLowerCase())?.airport ?? null;
+  const returning = draft.start ? returnDate(draft.start, draft.days) : "";
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
@@ -137,10 +156,13 @@ export function TripWorkspace({
 
       <form
         aria-label="Trip preferences"
-        onSubmit={(e) => e.preventDefault()}
-        className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-surface p-3 sm:gap-4 sm:p-4 [&>*]:min-w-0"
+        onSubmit={(e) => {
+          e.preventDefault();
+          searchAgain();
+        }}
+        className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-2xl border border-border bg-surface p-3 [&>*]:min-w-0"
       >
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1.2fr)_auto_auto_auto_auto_4.5rem_4.5rem]">
           <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor={`${id}-from`} className="text-xs font-medium text-muted">
               From
@@ -148,10 +170,8 @@ export function TripWorkspace({
             <input
               id={`${id}-from`}
               list={`${id}-cities`}
-              value={fromText}
-              onChange={(e) => setFromText(e.target.value)}
-              onBlur={commitFrom}
-              onKeyDown={(e) => e.key === "Enter" && commitFrom()}
+              value={draft.from}
+              onChange={(e) => edit({ from: e.target.value.slice(0, 80) })}
               placeholder="Your city"
               autoComplete="off"
               className={`${field} w-full`}
@@ -161,7 +181,7 @@ export function TripWorkspace({
             <label htmlFor={`${id}-to`} className="text-xs font-medium text-muted">
               To
             </label>
-            <select id={`${id}-to`} value={current.to ?? ""} onChange={(e) => open(e.target.value || null)} className={`${field} w-full`}>
+            <select id={`${id}-to`} value={draft.to ?? ""} onChange={(e) => edit({ to: e.target.value || null })} className={`${field} w-full`}>
               <option value="">Anywhere</option>
               {cities.map((c) => (
                 <option key={c.slug} value={c.slug}>
@@ -175,67 +195,132 @@ export function TripWorkspace({
               <option key={c.slug} value={c.name} />
             ))}
           </datalist>
+          <div className="flex min-w-0 flex-col gap-1 xl:min-w-40">
+            <label htmlFor={`${id}-start`} className="text-xs font-medium text-muted">
+              Leaving
+            </label>
+            <DateTimeInput
+              id={`${id}-start`}
+              type="date"
+              min={today}
+              value={draft.start ?? ""}
+              onChange={(e) => edit({ start: e.target.value || null })}
+              className={`${field} w-full`}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 xl:min-w-36">
+            <label htmlFor={`${id}-leave`} className="text-xs font-medium text-muted">
+              Leave at
+            </label>
+            <DateTimeInput
+              id={`${id}-leave`}
+              type="time"
+              min="03:00"
+              max="20:00"
+              step={300}
+              value={draft.leave ?? ""}
+              onChange={(e) => edit({ leave: e.target.value ? tripTime(e.target.value, "leave") : null })}
+              aria-describedby={`${id}-times`}
+              className={`${field} w-full`}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 xl:min-w-40">
+            <label htmlFor={`${id}-end`} className="text-xs font-medium text-muted">
+              Returning
+            </label>
+            <DateTimeInput
+              id={`${id}-end`}
+              type="date"
+              min={draft.start ?? today}
+              max={draft.start ? returnDate(draft.start, maxDays) : undefined}
+              value={returning}
+              disabled={!draft.start}
+              title={draft.start ? undefined : "Pick a leaving date first"}
+              onChange={(e) => {
+                // The two dates set the trip's length; one outside 1–14 days is left as it was.
+                const days = draft.start ? daysBetween(draft.start, e.target.value) : null;
+                if (days) edit({ days });
+              }}
+              className={`${field} w-full disabled:opacity-60`}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1 xl:min-w-36">
+            <label htmlFor={`${id}-back`} className="text-xs font-medium text-muted">
+              Home by
+            </label>
+            <DateTimeInput
+              id={`${id}-back`}
+              type="time"
+              min="06:00"
+              step={300}
+              value={draft.back ?? ""}
+              onChange={(e) => edit({ back: e.target.value ? tripTime(e.target.value, "back") : null })}
+              aria-describedby={`${id}-times`}
+              className={`${field} w-full`}
+            />
+          </div>
+          <NumberField id={`${id}-days`} label="Days" value={draft.days} min={1} max={maxDays} onChange={(days) => edit({ days })} />
+          <NumberField id={`${id}-people`} label="People" value={draft.people} min={1} max={maxPeople} onChange={(people) => edit({ people })} />
         </div>
 
-        <div className="flex flex-wrap items-end gap-3">
+        <p id={`${id}-times`} className="-mt-1 text-xs text-muted">
+          Leave at and Home by are optional and shape a drive: without them the plan leaves at 8 am. Leave between 3 am and 8 pm.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div role="radiogroup" aria-label="How you travel" className="inline-flex rounded-lg border border-border p-0.5">
             {modes.map((m) => (
               <button
                 key={m.mode}
                 type="button"
                 role="radio"
-                aria-checked={current.mode === m.mode}
-                onClick={() => change({ mode: m.mode })}
-                className={`h-10 rounded-md px-3 text-sm font-medium ${current.mode === m.mode ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"}`}
+                aria-checked={draft.mode === m.mode}
+                onClick={() => edit({ mode: m.mode })}
+                className={`h-10 rounded-md px-3 text-sm font-medium ${draft.mode === m.mode ? "bg-accent text-accent-fg" : "text-muted hover:text-fg"}`}
               >
                 {m.label}
               </button>
             ))}
           </div>
-          <label className="sr-only" htmlFor={`${id}-days`}>
-            Days
+          <label className="flex items-center gap-2 text-xs font-medium text-muted">
+            Longest drive each way
+            <select
+              value={draft.maxHours ?? ""}
+              onChange={(e) => edit({ maxHours: e.target.value ? Number(e.target.value) : null })}
+              className={`${field} h-10 text-fg`}
+            >
+              <option value="">Suggested for the days</option>
+              {[2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
+                <option key={h} value={h}>
+                  {h} hours
+                </option>
+              ))}
+            </select>
           </label>
-          <select id={`${id}-days`} value={current.days} onChange={(e) => change({ days: Number(e.target.value) })} className={field}>
-            {Array.from({ length: maxDays }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? "Day trip" : `${n} days`}
-              </option>
-            ))}
-          </select>
-          <label className="sr-only" htmlFor={`${id}-people`}>
-            People
-          </label>
-          <select id={`${id}-people`} value={current.people} onChange={(e) => change({ people: Number(e.target.value) })} className={field}>
-            {Array.from({ length: maxPeople }, (_, i) => i + 1).map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? "1 person" : `${n} people`}
-              </option>
-            ))}
-          </select>
+          {modeNote && <p className="basis-full text-xs text-muted">{modeNote}</p>}
         </div>
-        {modeNote && <p className="-mt-1 text-xs text-muted">{modeNote}</p>}
 
         <BudgetSlider
-          total={current.budget}
-          basis={current.basis}
-          people={current.people}
+          total={draft.budget}
+          basis={draft.basis}
+          people={draft.people}
           limits={limits}
-          onCommit={(budget) => change({ budget })}
-          onBasis={(basis) => change({ basis })}
+          onCommit={(budget) => edit({ budget })}
+          onBasis={(basis) => edit({ basis })}
         />
 
         <div className="-mx-3 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Kind of trip">
-          <button type="button" aria-pressed={current.styles.length === 0} onClick={() => change({ styles: [] })} className={chip(current.styles.length === 0)}>
+          <button type="button" aria-pressed={draft.styles.length === 0} onClick={() => edit({ styles: [] })} className={chip(draft.styles.length === 0)}>
             Anything
           </button>
           {styles.map((s) => {
-            const on = current.styles.includes(s.code);
+            const on = draft.styles.includes(s.code);
             return (
               <button
                 key={s.code}
                 type="button"
                 aria-pressed={on}
-                onClick={() => change({ styles: on ? current.styles.filter((x) => x !== s.code) : [...current.styles, s.code] })}
+                onClick={() => edit({ styles: on ? draft.styles.filter((x) => x !== s.code) : [...draft.styles, s.code] })}
                 className={chip(on)}
               >
                 <span aria-hidden>{styleIcon[s.code]}</span> {s.label}
@@ -244,38 +329,19 @@ export function TripWorkspace({
           })}
         </div>
 
-        <div>
-          <button
-            type="button"
-            aria-expanded={more}
-            aria-controls={`${id}-more`}
-            onClick={() => setMore((m) => !m)}
-            className="h-11 text-sm font-medium text-accent"
-          >
-            More filters <span aria-hidden>{more ? "▲" : "▼"}</span>
-          </button>
-          <div id={`${id}-more`} hidden={!more} className="mt-1 flex flex-wrap gap-3 [&[hidden]]:hidden">
-            <label className="flex flex-col gap-1 text-xs font-medium text-muted">
-              Longest drive each way
-              <select
-                value={current.maxHours ?? ""}
-                onChange={(e) => change({ maxHours: e.target.value ? Number(e.target.value) : null })}
-                className={`${field} text-fg`}
-              >
-                <option value="">Suggested for the days</option>
-                {[2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
-                  <option key={h} value={h}>
-                    {h} hours
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-muted">
-              Leaving on (optional)
-              <input type="date" value={current.start ?? ""} onChange={(e) => change({ start: e.target.value || null })} className={`${field} text-fg`} />
-            </label>
+        {dirty && (
+          <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/40 bg-accent/5 p-2">
+            <p className="min-w-0 flex-1 px-1 text-sm">
+              {draft.from.trim() ? "You changed the search. The results below are for the earlier one." : "Type the city you're starting from."}
+            </p>
+            <button type="button" onClick={() => setEdits(null)} className="h-11 rounded-lg border border-border bg-bg px-4 text-sm font-medium hover:border-accent hover:text-accent">
+              Undo changes
+            </button>
+            <button type="submit" disabled={!draft.from.trim()} className="h-11 rounded-lg bg-accent px-5 text-sm font-semibold text-accent-fg disabled:opacity-50">
+              Search again
+            </button>
           </div>
-        </div>
+        )}
       </form>
 
       <div ref={resultsRef} className="flex scroll-mt-20 flex-col gap-4 sm:gap-6" aria-busy={loading}>
@@ -295,7 +361,19 @@ export function TripWorkspace({
           <>
             {current.to &&
               (plan ? (
-                <DestinationPlan plan={plan} prefs={current} summary={summary} unit={unit} currency={limits.currency} country={country} nights={nights} onClear={() => open(null)} />
+                <DestinationPlan
+                  plan={plan}
+                  prefs={current}
+                  summary={summary}
+                  unit={unit}
+                  currency={limits.currency}
+                  country={country}
+                  nights={nights}
+                  dates={dates}
+                  fromCode={fromCode}
+                  fromLabel={data.origin.label}
+                  onClear={() => open(null)}
+                />
               ) : (
                 <GridSkeleton count={1} />
               ))}
@@ -310,7 +388,16 @@ export function TripWorkspace({
                 </div>
                 <label className="flex items-center gap-2 text-sm text-muted">
                   Sort
-                  <select value={current.sort} onChange={(e) => change({ sort: e.target.value as TripSort })} className={`${field} text-fg`}>
+                  <select
+                    value={current.sort}
+                    onChange={(e) => {
+                      // Sorting is about the results, so it applies at once (and unsaved form changes go with it).
+                      setShown(perPage);
+                      setEdits(null);
+                      update({ ...current, sort: e.target.value as TripSort });
+                    }}
+                    className={`${field} text-fg`}
+                  >
                     {sorts.map((s) => (
                       <option key={s.value} value={s.value}>
                         {s.label}
@@ -330,6 +417,7 @@ export function TripWorkspace({
                         type="button"
                         onClick={() => {
                           setShown(perPage);
+                          setEdits(null);
                           update(applyWiden(current, w.field, w.value));
                         }}
                         className="h-11 rounded-lg border border-border bg-bg px-4 text-sm font-medium hover:border-accent hover:text-accent"
@@ -392,6 +480,38 @@ export function TripWorkspace({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** A small whole-number box (days, people): typed freely, kept within its range, restored if left empty. */
+function NumberField({ id, label, value, min, max, onChange }: { id: string; label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <label htmlFor={id} className="text-xs font-medium text-muted">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        step={1}
+        value={text ?? value}
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number(e.target.value);
+          if (/^\d{1,3}$/.test(e.target.value) && n >= min && n <= max) onChange(n);
+        }}
+        onBlur={() => setText(null)}
+        aria-describedby={`${id}-range`}
+        className={`${field} w-full tabular-nums`}
+      />
+      <span id={`${id}-range`} className="sr-only">
+        {min} to {max}
+      </span>
     </div>
   );
 }
@@ -472,7 +592,6 @@ function DestinationCard({ c, unit, currency, nights, onOpen }: { c: Candidate; 
 const placeTabs = [
   { key: "do", label: "Things to do", category: "activities", query: "things to do" },
   { key: "food", label: "Food", category: "restaurants", query: null },
-  { key: "stay", label: "Stay", category: "activities", query: "hotels" },
 ] as const;
 
 /**
@@ -488,8 +607,16 @@ function DestinationPlan({
   currency,
   country,
   nights,
+  dates,
+  fromCode,
+  fromLabel,
   onClear,
 }: {
+  /** The trip's dates when a leaving date is set (sent to booking sites); null otherwise. */
+  dates: TripDates | null;
+  /** The starting city's airport code, when the city is in the catalogue. */
+  fromCode: string | null;
+  fromLabel: string;
   plan: NonNullable<TripDiscovery["destination"]>;
   prefs: TripPrefs;
   summary: string;
@@ -504,6 +631,16 @@ function DestinationPlan({
   const [tab, setTab] = useState<(typeof placeTabs)[number]["key"]>("do");
   const [loaded, setLoaded] = useState<{ key: string; value: BrowsePlacesResponse | null } | null>(null);
   const [again, setAgain] = useState(0);
+  // From the suggested plan, once it arrives: which hotel it stays at and the places it visits (for "near" on each hotel).
+  const [planned, setPlanned] = useState<{ stayId: string | null; stops: NearbyStop[] } | null>(null);
+  const onPlanned = useCallback((it: TripItinerary) => {
+    const seen = new Set<string>();
+    const stops = it.days
+      .flatMap((day) => day.items)
+      .filter((i) => i.place && (i.kind === "activity" || i.kind === "meal") && !seen.has(i.place.placeId) && seen.add(i.place.placeId))
+      .map((i) => ({ name: i.place!.name, latitude: i.place!.latitude, longitude: i.place!.longitude }));
+    setPlanned({ stayId: it.stay?.placeId ?? null, stops });
+  }, []);
   const spec = placeTabs.find((t) => t.key === tab)!;
   const placesKey = `trip2:${plan.searchArea}:${spec.key}:${again}`;
   const places = loaded?.key === placesKey ? loaded.value : "loading";
@@ -569,11 +706,6 @@ function DestinationPlan({
                 airlines fly there.
               </p>
             )}
-            {c.travel.searchUrl && (
-              <a href={c.travel.searchUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center text-sm font-medium text-accent underline">
-                Check flights on Google Flights ↗
-              </a>
-            )}
             <CostLines c={c} currency={currency} nights={nights} />
           </aside>
         </div>
@@ -581,10 +713,12 @@ function DestinationPlan({
 
       {/* Keyed by the trip itself, so a different trip starts from its outline again; the budget alone doesn't re-plan. */}
       <TripItineraryPanel
-        key={[prefs.from, prefs.to, prefs.days, prefs.people, prefs.mode, prefs.start, prefs.maxHours, prefs.styles.join(",")].join("|")}
+        key={[prefs.from, prefs.to, prefs.days, prefs.people, prefs.mode, prefs.start, prefs.leave, prefs.back, prefs.maxHours, prefs.styles.join(",")].join("|")}
         prefs={prefs}
         destination={d.name}
         unit={unit}
+        dates={dates}
+        onPlanned={onPlanned}
         outline={
           <div className="space-y-2">
             <h3 className="text-lg font-semibold tracking-tight">Trip outline</h3>
@@ -607,6 +741,24 @@ function DestinationPlan({
             </ol>
           </div>
         }
+      />
+
+      <TripBooking
+        key={plan.searchArea}
+        area={plan.searchArea}
+        name={d.name}
+        region={d.region}
+        airport={d.airport?.code ?? null}
+        mode={c.travel.mode}
+        from={prefs.from}
+        fromCode={fromCode}
+        fromLabel={fromLabel}
+        dates={dates}
+        people={prefs.people}
+        country={country}
+        unit={unit}
+        recommendedId={planned?.stayId ?? null}
+        stops={planned?.stops ?? []}
       />
 
       <div className="space-y-3">
@@ -639,10 +791,199 @@ function DestinationPlan({
                   </li>
                 ))}
               </ul>
-              {places.provider && <p className="mt-2 text-xs text-muted">Results from {places.provider}. No prices or availability are shown for stays.</p>}
+              {places.provider && <p className="mt-2 text-xs text-muted">Results from {places.provider}.</p>}
             </>
           )}
         </div>
+      </div>
+    </section>
+  );
+}
+
+const outLink = "inline-flex h-9 items-center rounded-lg border border-border bg-bg px-3 text-sm font-medium text-accent hover:border-accent";
+
+function OutLinks({ links, about }: { links: OutLink[]; about: string }) {
+  return (
+    <span className="flex flex-wrap gap-2">
+      {links.map((l) => (
+        <a key={l.site} href={l.href} target="_blank" rel="noopener noreferrer" className={outLink}>
+          {l.label} <ExternalIcon />
+          <span className="sr-only">
+            : {about} (opens {l.site})
+          </span>
+        </a>
+      ))}
+    </span>
+  );
+}
+
+type NearbyStop = { name: string; latitude: number; longitude: number };
+
+const firstHotels = 5;
+
+/**
+ * Where to stay and how to get there, on the destination itself: real hotels from the places provider (one search, kept
+ * in this tab's memory) and links to the sites that sell rooms, flights and rental cars, carrying the trip's dates and
+ * party. No price is shown here: Scoutzo has no licensed price feed, so the price is the one the site shows.
+ */
+function TripBooking({
+  area,
+  name,
+  region,
+  airport,
+  mode,
+  from,
+  fromCode,
+  fromLabel,
+  dates,
+  people,
+  country,
+  unit,
+  recommendedId,
+  stops,
+}: {
+  unit: string;
+  /** The hotel the suggested plan stays at, shown first and marked. */
+  recommendedId: string | null;
+  /** Places the suggested plan visits, to say what is near each hotel (straight-line, no extra searches). */
+  stops: NearbyStop[];
+  area: string;
+  name: string;
+  region: string;
+  airport: string | null;
+  mode: string;
+  from: string;
+  fromCode: string | null;
+  fromLabel: string;
+  dates: TripDates | null;
+  people: number;
+  country: string;
+}) {
+  const [again, setAgain] = useState(0);
+  const key = `trip2:${area}:stay:${again}`;
+  const [loaded, setLoaded] = useState<{ key: string; value: BrowsePlacesResponse | null } | null>(null);
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void cached(key, () => browsePlaces({ category: "activities", kind: null, query: "hotels", area, city: null, latitude: null, longitude: null })).then(
+      (value) => live && setLoaded({ key, value }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, area]);
+  const hotels = loaded?.key === key ? loaded.value : "loading";
+  const place = `${name}, ${region}`;
+  const loadedHotels = hotels && hotels !== "loading" ? hotels.places : [];
+  // The plan's hotel first; the rest in the provider's order.
+  const list = [...loadedHotels.filter((h) => h.place.externalId === recommendedId), ...loadedHotels.filter((h) => h.place.externalId !== recommendedId)];
+  const near = (h: { latitude: number | null; longitude: number | null }) =>
+    h.latitude == null || h.longitude == null
+      ? []
+      : stops
+          .map((s) => ({ name: s.name, meters: metersBetween({ latitude: h.latitude!, longitude: h.longitude! }, s) }))
+          .sort((a, b) => a.meters - b.meters)
+          .slice(0, 2);
+  const flying = mode === "fly";
+
+  return (
+    <section aria-labelledby="trip-book" className="space-y-3">
+      <div>
+        <h3 id="trip-book" className="text-lg font-semibold tracking-tight">
+          Stay and getting there
+        </h3>
+        <p className="text-sm text-muted">
+          {dates
+            ? `Links open each site for ${datesLabel(dates)} and ${people} ${people === 1 ? "person" : "people"}.`
+            : "Pick a leaving date above and search again to check prices for your dates."}{" "}
+          Prices, availability and check-in and check-out times are on those sites: Scoutzo doesn&apos;t have live prices yet and nothing is booked here.
+        </p>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-medium">Hotels in {name}</h4>
+            <OutLinks links={hotelLinks(null, place, dates, people)} about={`all hotels in ${name}`} />
+          </div>
+          {hotels === "loading" ? (
+            <ul aria-hidden className="grid gap-2">
+              {Array.from({ length: 3 }, (_, i) => (
+                <li key={i} className="h-20 animate-pulse rounded-xl bg-surface-2" />
+              ))}
+            </ul>
+          ) : hotels === null ? (
+            <LoadError message={`Hotels in ${name} couldn't be loaded.`} onRetry={() => setAgain((n) => n + 1)} />
+          ) : list.length === 0 ? (
+            <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
+              {hotels.available ? `No hotels found in ${name}. The links above search the booking sites directly.` : "Hotels aren't available right now. The links above search the booking sites directly."}
+            </p>
+          ) : (
+            <>
+              <ul className="grid gap-2" aria-label={`Hotels in ${name}`}>
+                {(all ? list : list.slice(0, firstHotels)).map(({ place: h }) => (
+                  <li key={h.externalId} className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2">
+                    <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-surface-2">
+                      {h.photo && <Image src={`/place-photo?name=${encodeURIComponent(h.photo.name)}`} alt="" fill sizes="64px" className="object-cover" unoptimized />}
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="truncate text-sm font-medium">
+                        {h.name}
+                        {h.externalId === recommendedId && (
+                          <span className="ml-2 rounded-full bg-accent/12 px-2 py-0.5 text-xs font-medium text-accent">In the suggested plan</span>
+                        )}
+                      </p>
+                      <p className="truncate text-xs text-muted">
+                        {[
+                          h.category,
+                          h.rating ? `★ ${h.rating.toFixed(1)}${h.ratingCount ? ` (${h.ratingCount.toLocaleString("en")})` : ""}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                      {near(h).length > 0 && (
+                        <p className="text-xs text-muted">
+                          Near in the plan:{" "}
+                          {near(h)
+                            .map((n) => `${n.name} (${distanceText(n.meters, unit === "mi" ? "miles" : "km")})`)
+                            .join(", ")}{" "}
+                          · straight line
+                        </p>
+                      )}
+                      <span className="flex flex-wrap gap-2">
+                        <OutLinks links={hotelLinks(h.name, place, dates, people)} about={`${h.name} prices`} />
+                        <a href={h.sourceUrl} target="_blank" rel="noopener noreferrer" className={outLink}>
+                          Map <ExternalIcon />
+                          <span className="sr-only">: {h.name} on Google Maps</span>
+                        </a>
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {!all && list.length > firstHotels && (
+                <button type="button" onClick={() => setAll(true)} className="h-11 rounded-lg border border-border px-4 text-sm hover:border-accent hover:text-accent">
+                  Show {list.length - firstHotels} more hotels
+                </button>
+              )}
+              {hotels.provider && <p className="text-[11px] text-muted">Hotels from {hotels.provider}. The links open the booking sites.</p>}
+            </>
+          )}
+        </div>
+        <aside aria-label="Flights and cars" className="h-fit space-y-3 rounded-xl border border-border bg-surface p-3">
+          {flying && airport && (
+            <div className="space-y-1">
+              <h4 className="font-medium">
+                Flights to {name} ({airport})
+              </h4>
+              <OutLinks links={flightLinks(from, fromCode, airport, dates, people, country)} about={`flights to ${airport}`} />
+            </div>
+          )}
+          <div className="space-y-1">
+            <h4 className="font-medium">{flying ? `Rental car in ${name}` : `Rental car from ${fromLabel}`}</h4>
+            <p className="text-xs text-muted">{flying ? "For getting around once you land." : "If you'd rather not take your own car."}</p>
+            <OutLinks links={carLinks(flying ? place : fromLabel, dates, country)} about="rental cars" />
+          </div>
+        </aside>
       </div>
     </section>
   );

@@ -29,6 +29,9 @@ async function noHorizontalOverflow(page: Page) {
 
 const amount = (page: Page) => page.getByRole("textbox", { name: /budget/i });
 const results = (page: Page) => page.getByRole("heading", { name: /\d+ places? from/ });
+/** The form is a draft: a change offers "Search again", and nothing is searched until it is pressed. */
+const searchAgain = (page: Page) => page.getByRole("button", { name: "Search again" });
+const future = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 test("D: the budget works by keyboard, by typing and per person, in USD and INR; the newest search wins", async ({ page, baseURL }, info) => {
   await page.goto("/trips");
@@ -36,18 +39,27 @@ test("D: the budget works by keyboard, by typing and per person, in USD and INR;
   await expect(amount(page)).toHaveValue("$1,500");
   await expect(page.getByText("$750 per person")).toBeVisible();
 
-  // Keyboard: one arrow step on the slider is one step of the budget, and it searches.
+  // Nothing has changed yet, so there is nothing to search again.
+  await expect(searchAgain(page)).toHaveCount(0);
+
+  // Keyboard: one arrow step on the slider is one step of the budget. It offers a new search and doesn't run one.
   const slider = page.getByRole("slider", { name: "Group budget" });
   await slider.focus();
   await page.keyboard.press("ArrowRight");
   await expect(amount(page)).toHaveValue("$1,600");
+  await expect(page.getByText("You changed the search. The results below are for the earlier one.")).toBeVisible();
+  await expect(page).not.toHaveURL(/budget=1600/);
+  await expect(page.getByText(/^\d days · 2 people · Any · \$1,500$/)).toBeVisible();
+  await searchAgain(page).click();
   await expect(page).toHaveURL(/budget=1600/);
+  await expect(searchAgain(page)).toHaveCount(0);
   await expect(slider).toHaveAttribute("aria-valuetext", "$1,600 for the group, $800 per person");
 
   // Per person shows the same money another way: the group total doesn't change.
   await page.getByRole("radio", { name: "Per person" }).click();
   await expect(amount(page)).toHaveValue("$800");
   await expect(page.getByText("$1,600 for the group")).toBeVisible();
+  await searchAgain(page).click();
   await expect(page).toHaveURL(/budget=1600.*per=person/);
 
   // Typing: per person, beyond the slider's range.
@@ -56,7 +68,14 @@ test("D: the budget works by keyboard, by typing and per person, in USD and INR;
   await expect(amount(page)).toHaveValue("$9,000");
   await expect(page.getByText("$18,000 for the group")).toBeVisible();
   await expect(page.getByText("$10,000+")).toBeVisible();
+  await searchAgain(page).click();
   await expect(page).toHaveURL(/budget=18000/);
+
+  // Undo puts the form back to what was searched.
+  await page.getByLabel("People", { exact: true }).fill("5");
+  await page.getByRole("button", { name: "Undo changes" }).click();
+  await expect(page.getByLabel("People", { exact: true })).toHaveValue("2");
+  await expect(searchAgain(page)).toHaveCount(0);
 
   // Something that isn't an amount is refused in words and changes nothing.
   await amount(page).fill("lots");
@@ -64,11 +83,18 @@ test("D: the budget works by keyboard, by typing and per person, in USD and INR;
   await amount(page).press("Enter");
   await expect(amount(page)).toHaveValue("$9,000");
 
-  // Quick changes in a row: what is shown is the answer to the last one.
+  // Days and people are typed. Two searches in a row: what is shown is the answer to the last one.
   const days = page.getByLabel("Days", { exact: true });
-  await days.selectOption("2");
-  await days.selectOption("6");
-  await days.selectOption("4");
+  await days.fill("6");
+  await searchAgain(page).click();
+  await days.fill("3");
+  await searchAgain(page).click();
+  await expect(page.getByText(/^3 days · 2 people · Any · \$18,000$/)).toBeVisible();
+  // Leaving and returning dates set the length: four days from the leaving date.
+  await page.getByLabel("Leaving", { exact: true }).fill(future(30));
+  await page.getByLabel("Returning", { exact: true }).fill(future(33));
+  await expect(days).toHaveValue("4");
+  await searchAgain(page).click();
   await expect(page.getByText(/^4 days · 2 people · Any · \$18,000$/)).toBeVisible();
   await expect(page.locator("[aria-busy=false]")).toBeVisible();
   await expect(page.getByText("Suits 3 nights").first()).toBeVisible();
@@ -102,10 +128,12 @@ test("E: a blank destination lists several places; choosing one shows its outlin
   await expect(page).toHaveURL(/to=austin/);
   await expect(page.getByRole("heading", { name: "Austin", level: 2 })).toBeVisible();
   await expect(page.getByLabel("To", { exact: true })).toHaveValue("austin");
-  await expect(page.getByRole("heading", { name: "Trip outline" })).toBeVisible();
-  await expect(page.getByText("Day 4")).toBeVisible();
-  await expect(page.getByText(/Travel to Austin: about .* drive each way/)).toBeVisible();
-  await expect(page.getByText("Travel home")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Suggested plan" })).toBeVisible({ timeout: 30_000 });
+  // The plan is suggested straight away: four days, when to leave and when you'd arrive, and where to stay.
+  const suggested = page.getByRole("region", { name: "Suggested plan" });
+  await expect(suggested.getByRole("tab", { name: /Day 4/ })).toBeVisible();
+  await expect(suggested.getByText(/^Leave 8 am .+, arrive about \d+(:\d\d)? (am|pm) · head home .+, back about \d+(:\d\d)? (am|pm)$/)).toBeVisible();
+  await expect(suggested.getByText(/Check-in is planned for 3 pm, a common time\./)).toBeVisible();
 
   // Local inventory: real places in Austin from the places provider (or an honest message when it has none).
   const panel = page.getByRole("tabpanel", { name: "Things to do" });
@@ -113,6 +141,13 @@ test("E: a blank destination lists several places; choosing one shows its outlin
   await expect(page.getByRole("heading", { name: "More destinations" })).toBeVisible();
   await shot(page, "trips-destination", info.project.name);
   await noHorizontalOverflow(page);
+
+  // Hotels are on the destination itself, each with links out to check prices (none shown here).
+  const hotels = page.getByRole("list", { name: "Hotels in Austin" });
+  await expect(hotels.getByRole("listitem").first().or(page.getByText(/No hotels found|Hotels aren't available|couldn't be loaded/))).toBeVisible();
+  await expect(page.getByRole("link", { name: /Booking\.com.*all hotels in Austin/ })).toHaveAttribute("href", /booking\.com\/searchresults\.html\?ss=Austin%2C\+Texas&group_adults=4/);
+  await expect(page.getByRole("heading", { name: /^Rental car from Dallas/ })).toBeVisible();
+  await expect(page.getByText("Pick a leaving date above and search again to check prices for your dates.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Food" }).click();
   await expect(page.getByRole("tabpanel", { name: "Food" })).toBeVisible();
@@ -127,9 +162,10 @@ test("E: a blank destination lists several places; choosing one shows its outlin
   // A far destination is offered by air without an invented time or fare.
   await page.getByLabel("How you travel").getByRole("radio", { name: "Any" }).click();
   await page.getByLabel("To", { exact: true }).selectOption("new-york-city");
+  await searchAgain(page).click();
   await expect(page.getByRole("heading", { name: "New York City", level: 2 })).toBeVisible();
   await expect(page.getByLabel("Getting there and costs").getByText("Flight times and fares aren't available yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: /Check flights on Google Flights/ })).toHaveAttribute("href", /google\.com\/travel\/flights/);
+  await expect(page.getByRole("link", { name: /Google Flights/ })).toHaveAttribute("href", /google\.com\/travel\/flights/);
   await expect(page.getByLabel("Getting there and costs").getByText(/Not priced yet: airfare, stay, food, activities/)).toBeVisible();
 });
 
@@ -138,10 +174,28 @@ test("Flying: the destination names the airport to fly into, with no invented ti
   const getting = page.getByRole("complementary", { name: "Getting there and costs" });
   await expect(getting).toContainText("Flight times and fares aren't available yet");
   await expect(getting).toContainText("Fly into Louis Armstrong New Orleans International Airport (MSY), about 12 mi from New Orleans in a straight line.");
-  await expect(getting.getByRole("link", { name: /Check flights/ })).toHaveAttribute("href", /to%20MSY$/);
   await expect(page.getByRole("list", { name: "Why it fits" }).first()).toContainText("Fly into MSY");
+  // Without dates: a flight search to the airport's code, and no site that needs dates.
+  const book = page.getByRole("complementary", { name: "Flights and cars" });
+  await expect(book.getByRole("link", { name: /Google Flights/ })).toHaveAttribute("href", /q=Flights\+from\+DFW\+to\+MSY$/);
+  await expect(book.getByRole("link", { name: /Kayak.*flights/ })).toHaveCount(0);
+
+  // With dates the links carry them, and the party size.
+  const [start, end] = [future(30), future(33)];
+  await page.goto(`/trips?days=4&people=2&mode=fly&to=new-orleans&start=${start}`);
+  await expect(book.getByRole("link", { name: /Kayak.*flights to MSY/ })).toHaveAttribute("href", `https://www.kayak.com/flights/DFW-MSY/${start}/${end}/2adults`);
+  await expect(book.getByRole("heading", { name: "Rental car in New Orleans" })).toBeVisible();
+  await expect(book.getByRole("link", { name: /Kayak.*rental cars/ })).toHaveAttribute("href", new RegExp(`kayak\\.com/cars/New%20Orleans%2CLouisiana/${start}/${end}$`));
+  await expect(page.getByRole("link", { name: /Booking\.com.*all hotels in New Orleans/ })).toHaveAttribute("href", new RegExp(`checkin=${start}&checkout=${end}`));
+  await expect(page.getByLabel("Returning", { exact: true })).toHaveValue(end);
+  // Still no price or fare of our own anywhere.
+  await expect(page.getByText(/Scoutzo doesn't have live prices yet and nothing is booked here\./)).toBeVisible();
   await noHorizontalOverflow(page);
   await shot(page, "trips-fly", info.project.name);
+  const hotels = page.getByRole("list", { name: "Hotels in New Orleans" });
+  await expect(hotels.getByRole("listitem").first().or(page.getByText(/No hotels found|Hotels aren't available|couldn't be loaded/))).toBeVisible();
+  await page.getByRole("heading", { name: "Stay and getting there" }).evaluate((h) => window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - 90));
+  await shot(page, "trips-book", info.project.name);
 });
 
 test("Nothing fits: one-tap ways to widen, nothing relaxed silently", async ({ page }) => {
@@ -155,7 +209,13 @@ test("Nothing fits: one-tap ways to widen, nothing relaxed silently", async ({ p
 
 test("Trips are reachable from Home, the vacation occasion and the header search", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("navigation", { name: "Categories" }).getByRole("link", { name: "Trips" }).click();
+  // Trips sits in the header where there is room, and in the ☰ menu on phones.
+  const inHeader = page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Trips" });
+  if (await inHeader.isVisible()) await inHeader.click();
+  else {
+    await page.getByRole("button", { name: /menu/i }).click();
+    await page.getByRole("menuitem", { name: "Trips" }).or(page.getByRole("link", { name: "Trips" })).first().click();
+  }
   await expect(page).toHaveURL(/\/trips$/);
   await expect(page.getByRole("heading", { name: "Where to next?" })).toBeVisible();
 
@@ -184,7 +244,7 @@ test("J: the trips page has no serious accessibility violations", async ({ page 
   expect(serious.map((v) => `${v.id}: ${v.nodes[0]?.html.slice(0, 120)}`)).toEqual([]);
 
   await page.getByRole("button", { name: /^View trip to / }).first().click();
-  await expect(page.getByRole("heading", { name: "Trip outline" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Suggested plan" })).toBeVisible({ timeout: 30_000 });
   const panel = page.getByRole("tabpanel", { name: "Things to do" });
   await expect(panel.getByRole("listitem").first().or(panel.getByText(/aren't available|couldn't be loaded|Nothing found/))).toBeVisible();
   // Back to the top first: controls scrolled under the sticky header would count as too small to tap.

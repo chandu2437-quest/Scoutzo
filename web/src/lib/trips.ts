@@ -37,6 +37,10 @@ export type TripPrefs = {
   maxHours: number | null;
   /** ISO date the trip starts, for the season; null = this month. */
   start: string | null;
+  /** "HH:MM" to set off on the first day; null = 8 am. Shapes a drive only. */
+  leave: string | null;
+  /** "HH:MM" to be home by on the last day; null = no limit. Shapes a drive only. */
+  back: string | null;
 };
 
 export const maxDays = 14;
@@ -57,7 +61,15 @@ export function defaultPrefs(limits: TripLimits, from: string): TripPrefs {
     sort: "best",
     maxHours: null,
     start: null,
+    leave: null,
+    back: null,
   };
+}
+
+/** A typed time the plan can use: leaving 03:00–20:00, home by 06:00 or later (the API's limits). */
+export function tripTime(value: string | null | undefined, kind: "leave" | "back"): string | null {
+  if (!value || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return null;
+  return kind === "leave" ? (value >= "03:00" && value <= "20:00" ? value : null) : value >= "06:00" ? value : null;
 }
 
 const int = (value: string | undefined, min: number, max: number): number | null => {
@@ -89,6 +101,8 @@ export function parseTripParams(params: Params, limits: TripLimits, from: string
     sort: sorts.includes(sort) ? sort : d.sort,
     maxHours: Number.isFinite(hours) && hours >= 0.5 && hours <= 24 ? hours : null,
     start: start && /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : null,
+    leave: tripTime(one(params.leave), "leave"),
+    back: tripTime(one(params.back), "back"),
   };
 }
 
@@ -107,6 +121,8 @@ export function tripSearch(prefs: TripPrefs, limits: TripLimits, defaultFrom: st
   if (prefs.sort !== d.sort) q.set("sort", prefs.sort);
   if (prefs.maxHours !== null) q.set("max", String(prefs.maxHours));
   if (prefs.start) q.set("start", prefs.start);
+  if (prefs.leave) q.set("leave", prefs.leave);
+  if (prefs.back) q.set("back", prefs.back);
   return q.toString();
 }
 

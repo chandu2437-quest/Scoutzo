@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/providers/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How each outside provider has been answering this API process since it started.
+         * @description Per provider: status (notConfigured | noCallsYet | healthy | degraded | down), calls and failures, the median and 95th-percentile time of the latest successful calls, and when and how it last failed. Counts and timings only. In memory per process: a restart or another replica starts from zero, and the Worker keeps its own.
+         */
+        get: operations["Admin_GetProviderHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/preferences/options": {
         parameters: {
             query?: never;
@@ -2608,6 +2628,35 @@ export interface components {
             text: string;
             disclosure: null | string;
         };
+        ProviderHealthReport: {
+            id: string;
+            name: string;
+            status: components["schemas"]["ProviderHealthStatus"];
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            failures: number;
+            /** Format: int32 */
+            recentCalls: number;
+            /** Format: int32 */
+            recentFailures: number;
+            /** Format: int32 */
+            medianMs: null | number;
+            /** Format: int32 */
+            p95Ms: null | number;
+            /** Format: date-time */
+            lastSuccessAt: null | string;
+            /** Format: date-time */
+            lastFailureAt: null | string;
+            lastFailureKind: null | string;
+        };
+        ProviderHealthResponse: {
+            /** Format: date-time */
+            since: string;
+            providers: components["schemas"]["ProviderHealthReport"][];
+        };
+        /** @enum {unknown} */
+        ProviderHealthStatus: "notConfigured" | "noCallsYet" | "healthy" | "degraded" | "down";
         RecentSearchesResponse: {
             items: components["schemas"]["RecentSearchItem"][];
         };
@@ -3243,6 +3292,10 @@ export interface components {
                 [key: string]: string;
             };
             avoid: null | string[];
+            /** Format: time */
+            leaveAt?: null | string;
+            /** Format: time */
+            homeBy?: null | string;
         };
         TripItineraryResponse: {
             origin: components["schemas"]["TripOriginResolved"];
@@ -3520,6 +3573,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Market"][];
                 };
+            };
+        };
+    };
+    Admin_GetProviderHealth: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderHealthResponse"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

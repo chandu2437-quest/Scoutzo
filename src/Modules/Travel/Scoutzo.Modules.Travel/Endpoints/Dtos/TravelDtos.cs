@@ -144,10 +144,14 @@ public sealed record TripOptionsDto(
 /// <param name="Trip">Destination is required. StartDate is optional: without it the next Saturday is planned, and said.</param>
 /// <param name="Choices">The traveller's picks and locks: slot ("stay", "d2-lunch") → place id. Kept as they are; the rest is planned around them.</param>
 /// <param name="Avoid">Place ids the traveller replaced: not offered again.</param>
+/// <param name="LeaveAt">Local time to set off on the first day, "HH:mm" (default 08:00). Drives only.</param>
+/// <param name="HomeBy">Local time to be home by on the last day, "HH:mm". Drives only.</param>
 public sealed record TripItineraryRequestDto(
     TripDiscoverRequestDto? Trip,
     IReadOnlyDictionary<string, string>? Choices,
-    IReadOnlyList<string>? Avoid);
+    IReadOnlyList<string>? Avoid,
+    TimeOnly? LeaveAt = null,
+    TimeOnly? HomeBy = null);
 
 public sealed record TripPlacePhotoDto(string Name, string? AuthorName, string? AuthorUrl);
 

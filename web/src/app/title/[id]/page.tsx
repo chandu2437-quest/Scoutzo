@@ -44,6 +44,7 @@ import {
 } from "@/lib/format";
 import { languageName } from "@/lib/languages";
 import { isoDate } from "@/lib/release-items";
+import { ExternalIcon } from "@/components/icons";
 
 export async function generateMetadata(
   props: PageProps<"/title/[id]">,
@@ -588,7 +589,7 @@ async function StatusAction({
         title="Opens a web search: Scoutzo doesn't have live showtimes"
         className={primary}
       >
-        Find showtimes ↗
+        Find showtimes <ExternalIcon />
       </a>
     );
   }
@@ -914,7 +915,7 @@ function Facts({
                 rel="noreferrer"
                 className="rounded-md border border-border px-2 py-1 text-xs hover:border-accent"
               >
-                {label} ↗
+                {label} <ExternalIcon />
               </a>
             ) : (
               <span

@@ -141,3 +141,15 @@ export const CompassIcon = (p: IconProps) => (
     <path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z" />
   </Svg>
 );
+
+/**
+ * Marks a link that leaves Scoutzo (opens in a new tab): a small box with an arrow leaving it, sized to the text beside
+ * it. Use it after the link's words instead of a "↗" character.
+ */
+export const ExternalIcon = ({ className = "ml-1 inline-block size-[0.95em] shrink-0 align-[-0.12em] opacity-80" }: IconProps) => (
+  <Svg className={className}>
+    <path d="M15 3h6v6" />
+    <path d="M10 14 21 3" />
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+  </Svg>
+);

@@ -42,6 +42,9 @@ internal sealed partial class ItineraryManager(
     private const int WalkUpToMeters = 1_200;
 
     private static readonly TimeOnly Depart = new(8, 0);
+    private static readonly TimeOnly EarliestLeave = new(3, 0);
+    private static readonly TimeOnly LatestLeave = new(20, 0);
+    private static readonly TimeOnly EarliestHome = new(6, 0);
     private static readonly TimeOnly CheckIn = new(15, 0);
     private static readonly TimeOnly CheckOut = new(10, 0);
 
@@ -78,6 +81,16 @@ internal sealed partial class ItineraryManager(
         if (q.Choices.Count > MaxChoices || q.Choices.Any(c => !SlotPattern().IsMatch(c.Key) || !PlaceIdPattern().IsMatch(c.Value)))
         {
             errors["choices"] = [$"choices map a slot (\"stay\", \"d2-lunch\") to a place id, at most {MaxChoices}."];
+        }
+
+        if (q.LeaveAt is { } leave && (leave < EarliestLeave || leave > LatestLeave))
+        {
+            errors["leaveAt"] = [$"leaveAt must be between {EarliestLeave:HH\\:mm} and {LatestLeave:HH\\:mm}."];
+        }
+
+        if (q.HomeBy is { } home && home < EarliestHome)
+        {
+            errors["homeBy"] = [$"homeBy must be {EarliestHome:HH\\:mm} or later."];
         }
 
         if (q.Avoid.Count > MaxAvoid || q.Avoid.Any(id => !PlaceIdPattern().IsMatch(id)))
@@ -144,6 +157,11 @@ internal sealed partial class ItineraryManager(
         var wayOut = travel.Mode switch { TripMode.Fly => $"Fly to {d.Name}", TripMode.Train => $"Train to {d.Name}", _ => $"Drive to {d.Name}" };
         var wayBack = travel.Mode switch { TripMode.Fly => $"Fly home to {origin.Label}", TripMode.Train => $"Train home to {origin.Label}", _ => $"Drive home to {origin.Label}" };
         var unknownTimes = $"{travel.Label}, so this day only holds what doesn't depend on them.";
+        var leave = q.LeaveAt ?? Depart;
+        // To be home by a time, a drive has to set off by then minus the drive. Null: no limit (or not a drive).
+        var lastDate = startDate.AddDays(days - 1);
+        DateTime? leaveBy = drive && q.HomeBy is { } homeBy ? lastDate.ToDateTime(homeBy).AddMinutes(-oneWay) : null;
+        bool FitsBefore(TimeOnly ends) => leaveBy is not { } by || lastDate.ToDateTime(ends).AddMinutes(15) <= by;
 
         var result = new List<ItineraryDay>();
         for (var day = 1; day <= days; day++)
@@ -155,11 +173,11 @@ internal sealed partial class ItineraryManager(
 
             if (first)
             {
-                composer.StartDay(date.ToDateTime(Depart), at: null);
+                composer.StartDay(date.ToDateTime(leave), at: null);
                 if (drive)
                 {
-                    composer.Travel(Slot("out"), wayOut, date.ToDateTime(Depart), oneWay, driveNote);
-                    if (date.ToDateTime(Depart).AddMinutes(oneWay) > date.ToDateTime(new TimeOnly(21, 15)))
+                    composer.Travel(Slot("out"), wayOut, date.ToDateTime(leave), oneWay, driveNote);
+                    if (date.ToDateTime(leave).AddMinutes(oneWay) > date.ToDateTime(new TimeOnly(21, 15)))
                     {
                         warnings.Add("The drive takes most of the first day, so nothing else is planned for it.");
                     }
@@ -172,15 +190,32 @@ internal sealed partial class ItineraryManager(
             }
             else
             {
-                composer.StartDay(date.ToDateTime(new TimeOnly(8, 0)), composer.StayPoint);
-                composer.Stop(Slot("breakfast"), ItineraryKinds.Meal, "Breakfast", pools.Breakfast, new TimeOnly(8, 30), null, 45);
+                // An early start home (to be home by a time) begins the last day early and may leave no room for breakfast.
+                var early = last && leaveBy is { } by && by < date.ToDateTime(new TimeOnly(10, 30));
+                composer.StartDay(early ? TripClock.Later(date.ToDateTime(new TimeOnly(5, 0)), leaveBy!.Value.AddMinutes(-45)) : date.ToDateTime(new TimeOnly(8, 0)), composer.StayPoint);
+                if (!early)
+                {
+                    composer.Stop(Slot("breakfast"), ItineraryKinds.Meal, "Breakfast", pools.Breakfast, new TimeOnly(8, 30), null, 45);
+                }
             }
 
             if (days == 1)
             {
-                composer.Stop(Slot("morning"), ItineraryKinds.Activity, "Morning activity", pools.Sights, Depart, new TimeOnly(12, 0), 120);
-                composer.Stop(Slot("lunch"), ItineraryKinds.Meal, "Lunch", pools.Food, new TimeOnly(12, 30), new TimeOnly(14, 30), 60);
-                composer.Stop(Slot("afternoon"), ItineraryKinds.Activity, "Afternoon activity", pools.Sights, new TimeOnly(14, 0), new TimeOnly(16, 30), 120);
+                // A day trip: each stop only if it ends in time to be home by the time asked for.
+                if (FitsBefore(new TimeOnly(12, 0)))
+                {
+                    composer.Stop(Slot("morning"), ItineraryKinds.Activity, "Morning activity", pools.Sights, Depart, new TimeOnly(12, 0), 120);
+                }
+
+                if (FitsBefore(new TimeOnly(13, 30)))
+                {
+                    composer.Stop(Slot("lunch"), ItineraryKinds.Meal, "Lunch", pools.Food, new TimeOnly(12, 30), new TimeOnly(14, 30), 60);
+                }
+
+                if (FitsBefore(new TimeOnly(16, 0)))
+                {
+                    composer.Stop(Slot("afternoon"), ItineraryKinds.Activity, "Afternoon activity", pools.Sights, new TimeOnly(14, 0), new TimeOnly(16, 30), 120);
+                }
             }
             else if (first)
             {
@@ -203,11 +238,22 @@ internal sealed partial class ItineraryManager(
             }
             else if (last)
             {
-                composer.StayStop(Slot("checkout"), "Check out", CheckOut, 15, "Check-out is usually by 11 am: confirm with the stay.");
+                // Check out at the usual time, or earlier when that's what being home in time needs.
+                var checkOut = leaveBy is { } by && by.AddMinutes(-30) < date.ToDateTime(CheckOut)
+                    ? TimeOnly.FromDateTime(TripClock.Later(date.ToDateTime(new TimeOnly(5, 0)), by.AddMinutes(-30)))
+                    : CheckOut;
+                composer.StayStop(Slot("checkout"), "Check out", checkOut, 15, "Check-out is usually by 11 am: confirm with the stay.");
                 if (drive && oneWay <= 300)
                 {
-                    composer.Stop(Slot("morning"), ItineraryKinds.Activity, "Morning activity", pools.Sights, new TimeOnly(10, 30), null, 120);
-                    composer.Stop(Slot("lunch"), ItineraryKinds.Meal, "Lunch", pools.Food, new TimeOnly(12, 30), new TimeOnly(14, 0), 60);
+                    if (FitsBefore(new TimeOnly(12, 30)))
+                    {
+                        composer.Stop(Slot("morning"), ItineraryKinds.Activity, "Morning activity", pools.Sights, new TimeOnly(10, 30), null, 120);
+                    }
+
+                    if (FitsBefore(new TimeOnly(13, 30)))
+                    {
+                        composer.Stop(Slot("lunch"), ItineraryKinds.Meal, "Lunch", pools.Food, new TimeOnly(12, 30), new TimeOnly(14, 0), 60);
+                    }
                 }
             }
             else
@@ -223,7 +269,14 @@ internal sealed partial class ItineraryManager(
             {
                 if (drive)
                 {
-                    composer.Travel(Slot("home"), wayBack, composer.LeaveAt(), oneWay, driveNote);
+                    var setOff = composer.LeaveAt();
+                    composer.Travel(Slot("home"), wayBack, setOff, oneWay, driveNote);
+                    // Never silently late: if even this plan can't make the time asked for, say by how much and why.
+                    if (q.HomeBy is { } wanted && setOff.AddMinutes(oneWay) > date.ToDateTime(wanted))
+                    {
+                        warnings.Add($"This gets you home about {TripClock.Clock(setOff.AddMinutes(oneWay))}, after the {TripClock.Clock(date.ToDateTime(wanted))} you asked for: "
+                            + $"the drive home takes {TripClock.Duration(oneWay)} with breaks, so you'd need to set off by {TripClock.Clock(date.ToDateTime(wanted).AddMinutes(-oneWay))}.");
+                    }
                 }
                 else
                 {
@@ -270,7 +323,15 @@ internal sealed partial class ItineraryManager(
 
         if (drive)
         {
-            assumptions.Add($"You leave at about 8 am, with a {BreakMinutes}-minute break for every two hours of driving.");
+            assumptions.Add($"You leave at {(q.LeaveAt is null ? "about " : "")}{TripClock.Clock(startDate.ToDateTime(leave))}, with a {BreakMinutes}-minute break for every two hours of driving.");
+            if (q.HomeBy is { } wanted)
+            {
+                assumptions.Add($"The last day is planned to have you home by {TripClock.Clock(lastDate.ToDateTime(wanted))}.");
+            }
+        }
+        else if (q.LeaveAt is not null || q.HomeBy is not null)
+        {
+            assumptions.Add("Your leaving and home-by times aren't used: they shape a drive, and no flight or train times are known.");
         }
 
         if (pools.Styled.Count > 0)

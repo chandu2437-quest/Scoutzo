@@ -173,7 +173,8 @@ the existing screens show.
 | Cursor paging, per-section scope and radius | ✅ 2026-11-30 (occasion workspaces) |
 | Destination photos (owner picks and credits) | ⬜ owner task |
 | Provider health | ✅ 2026-11-30 (`GET /api/admin/providers/health`) |
-| Partner submissions/moderation, weather/departure reminders, analytics | ⬜ |
+| Weather in reminders | ✅ 2026-11-30 (departure/traffic reminders not built: see §12) |
+| Partner submissions/moderation, analytics | ⬜ |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
 ## 6. Acceptance tests
@@ -271,3 +272,110 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
 - **Also:** `/restaurants` and `/activities` got "Load more" (`ShowMoreList` `after`); Playwright "K2".
 - **Browser run:** 27 of 28 passed in the full run; "C" (locked pick, mobile) failed once and passed 6 of 6 when
   re-run alone (3 per screen size). Cause not found: the second mobile flake seen in full runs (see §9).
+
+## 12. P1 weather in reminders (2026-11-30)
+
+- **What:** each reminder email (the day before, 2 hours before) now carries the forecast for the plan's hours at its
+  first place with a known position (`PlanWeather`, `RemindersManager.WeatherAsync`). One forecast request per email,
+  made by the Worker when it sends; nothing stored; no extra database wake-ups. This is the spec's "recheck weather
+  24 h and 2 h before", for plans whose owner turned reminders on.
+- **Wording:** a plain line ("Forecast near Lake Park: partly cloudy, 26–27°C, 20% chance of rain (from WeatherAPI.com;
+  forecasts change)."), or a "Heads up" with "(check the weather)" in the subject when rain is likely (60%+, the
+  composer's threshold) or an official warning is in effect during the plan (its name, word for word). °F in the US.
+- **Not classified as outdoor or indoor:** plans don't record that, so every plan with a place gets the line rather than
+  a guess about which steps are outside.
+- **No line when:** no step has a place, the plan's country can't be told (plans store no country: the currency says
+  it, else the time zone for the two markets), no provider covers the country, the forecast has no hours for the
+  plan's time, or the provider fails. The reminder goes out as before.
+- **Deploy:** the Worker now needs `WeatherApi__ApiKey` (`infra/worker.bicep`, `SettingsTests`). The Worker's template
+  is deployed by `scripts/azure/add-worker.sh`, not by the normal deploy: **owner to re-run it**; until then production
+  reminders simply have no weather line.
+- **Departure / traffic reminders: not built.** They need where the traveller leaves from, and Scoutzo stores no home
+  or position (by design: the location cookie holds a city, never coordinates). **Owner decision:** store an optional
+  "leaving from" on a plan, or leave this to the Directions links.
+- **Tests:** `RemindersTests.A_reminder_carries_the_forecast_…`, `The_weather_line_uses_the_plans_country_…`.
+
+## 13. Trips: search form, dates, and stay / flights / cars on the destination (2026-11-30, owner's request)
+
+- **Form:** one compact row (From, To, Leaving, Returning, Days, People), then mode + longest drive, budget, styles.
+  Days and People are typed number boxes (1–14, 1–20). Leaving and Returning are date pickers (the browser's calendar;
+  no past dates): the two dates set Days, and Days moves Returning. Only `start` and `days` are stored (URL unchanged).
+- **Search again:** the form is a draft. Any change shows "You changed the search" with **Search again** and **Undo
+  changes**; results stay for the earlier search until then. Enter in the form searches. Applied at once: opening a
+  destination card, Change destination, Sort, the "widen" buttons, Back. (Before: every change searched by itself.)
+- **Stay and getting there** (`TripBooking`, on the destination, above the itinerary): real hotels from the places
+  provider (name, type, rating; 5 then Show more), each with links to Booking.com and Google Hotels for the trip's dates
+  and party, plus Map; flights to the destination's airport on Google Flights (and Kayak when both airport codes and
+  dates are known); rental cars on Kayak (at the destination when flying, from the starting city when driving).
+  `lib/trip-links.ts` builds the links. The "Stay" tab is gone (the hotels moved up). **Cost:** one more places search
+  per destination opened (hotels used to load only when the Stay tab was opened).
+- **No prices shown.** The links are plain public searches (no partnership, no commission); the page says prices are on
+  those sites. Without a leaving date the links carry no dates and the page asks for one.
+- **Owner decisions:** (1) a live price provider for hotels / flights / cars (needs an account, key and terms: none is
+  configured); (2) affiliate programmes for the links; (3) an LLM for "details" (no LLM key is configured; AGENTS.md
+  names Claude; an LLM may never supply prices, availability or dates).
+- **Tests:** Vitest 35 (`trip-links.test.ts` new); Playwright D, E, Flying rewritten for the draft flow, dates and links;
+  screenshots `trips-*`, `trips-book-*`. "K" now checks duplicates by map link (two branches of a chain share a name).
+
+## 14. Trips: the suggested plan shows by itself (2026-11-30, owner's request)
+
+- **Suggested plan:** opening a destination builds the itinerary straight away (was: only on "Plan the days"). The
+  outline shows only while it builds or if it fails. Heading "Suggested plan", with the journey in one line ("Leave
+  8 am Sat 5 Dec, arrive about 3:45 pm · head home …, back about …") taken from the plan's own travel steps.
+  **Cost:** each destination opened now makes the itinerary's 4–6 places searches and a route request (the API keeps a
+  destination's places in memory `Travel:PlacesCacheMinutes`). **Owner's decision; reverses "only on request".**
+- **Stay in the plan:** the stay box links the suggested hotel to Booking.com and Google Hotels for the dates, and says
+  check-in is *planned* for 3 pm (a common time; `ItineraryManager.CheckIn`) because hotels' own check-in and check-out
+  times aren't in the places provider's data.
+- **Hotel list** (now below the plan): the plan's hotel first, marked "In the suggested plan"; each hotel says the two
+  nearest places the plan visits with straight-line distance (computed in the browser, no extra searches).
+- **Flying:** no flight times exist (no provider), so the plan's flight steps carry no times; nothing is invented.
+- **Still not shown:** hotel prices, real check-in/check-out times, flight and car prices: need a licensed provider.
+- **Local web server:** it stopped by itself three times today, once mid-run (a wall of "connection refused"
+  failures). Cause not found. The earlier single mobile failures in full runs may be the same thing.
+- **Tests:** Playwright 28 of 28 after restarting the server; F, E and J updated for the automatic plan.
+
+## 15. Trips: Leave at and Home by (2026-11-30, owner's request)
+
+- **Form:** two optional time inputs beside the dates: **Leave at** (first day, 3 am–8 pm) and **Home by** (last day,
+  6 am or later). In the URL as `leave` and `back`; part of the draft, so they offer "Search again".
+- **API:** `leaveAt` and `homeBy` ("HH:mm") on `POST /api/trips/itinerary`. A drive leaves at `leaveAt` (8 am when not
+  given). With `homeBy`, the last day checks out earlier if needed and keeps a stop only if it ends in time; if the time
+  still can't be met the plan says when it gets home and when you'd have to set off (never silently late).
+- **Flying and trains:** the times aren't used (no schedules are known) and the plan says so.
+- **Tests:** `ItineraryTests.A_drive_follows_the_leaving_time_…` and two bad-request cases; Playwright "Leave at and
+  Home by…"; screenshot `trips-times-*`.
+
+## 16. Date and time boxes (2026-11-30, owner's report)
+
+- **Bug:** on `/trips`, typing a time or date didn't move from hours to minutes to am/pm (or month to day to year). The
+  form stored something other than what was typed (a time briefly outside 3 am–8 pm on the way to "10" became "none";
+  a return date became a number of days), so React rewrote the box on each key and the browser reset its parts.
+  **Fix:** `DateTimeInput` shows exactly what is typed while the box has focus and takes the form's value back on blur.
+  Playwright "Typing a time or a date…" types key by key.
+- **Look, site-wide** (`globals.css`, every `date` / `time` / `datetime-local` input): tabular digits, spacing between
+  parts, muted separators, and a calendar / clock icon in the theme's text colour in place of the browser's. The
+  pop-up calendar itself is still the browser's own; a custom calendar was not built.
+- **Local web server stopping:** found. `npm run typecheck` runs `next typegen` first, and that (like `next build`)
+  shuts down a running `next dev`. Use `npx tsc --noEmit` while the dev server is up. The "mobile flakes" in earlier
+  full runs coincided with it.
+- **Tests:** Playwright 32 of 32, Vitest 35.
+
+## 17. Light, colourful theme and motion (2026-11-30, owner's request)
+
+- **Theme:** light is now the default for everyone (was: dark unless the device asked for light). New light palette:
+  violet accent `#6a35e0` (white text on it 6.5:1), lavender-tinted surfaces and borders, soft colour washes behind the
+  page (`--page-wash`), and seven tint/ink pairs (`--tint-N` / `--ink-N`) used for the occasion icons. Dark is unchanged
+  and still in the ☰ menu; "System" now sets `data-theme="system"`. A browser that had saved "dark" stays dark.
+  **Replaces** the earlier decision to keep the amber accent (`#8f5d00`) and not adopt a new palette.
+- **Motion** (`globals.css`, off under `prefers-reduced-motion`): pages fade in, cards rise in one after another and lift
+  under the pointer, occasion icons pop in, buttons and links ease between states and give when pressed, dialogs rise in.
+- **Checks:** the axe colour-contrast checks pass on occasion and trips pages in the new theme. Playwright: 31 of 32 in
+  the full run (one timed out waiting for the network in a slow first run), then 14 of 14 for that file on re-run.
+
+## 18. Home: the category boxes are gone (2026-11-30, owner's request)
+
+- The row of boxes at the top of Home (Movies, Dining, Activities, Trips; spec V3 "category shortcuts") repeated the
+  header's links, so it was removed. The holiday banner stays.
+- Trips was the one link the header lacked: it is now in the header (from tablet width up) and in the ☰ menu, pointing
+  at `/discover/vacation` (which goes to `/trips` where the flag is on).

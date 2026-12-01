@@ -1,8 +1,42 @@
 @import "tailwindcss";
 
-/* Design tokens. Dark by default (a cinema-style UI); "System" follows the OS; the ☰ menu's Theme choice (data-theme on
-   <html>, set before first paint by the script in layout.tsx) overrides both. */
+/* Design tokens. Light and colourful by default (owner's decision, 2026-11-30); the ☰ menu's Theme choice sets
+   data-theme on <html> before first paint (script in layout.tsx): "dark", or "system" to follow the OS.
+   --tint-N / --ink-N are seven soft colour pairs (ink reads on its tint at WCAG AA) for icons and tiles. */
 :root,
+:root[data-theme="light"] {
+  --bg: #fbf9ff;
+  --surface: #ffffff;
+  --surface-2: #f0ecfb;
+  --border: #e2dcf3;
+  --fg: #1c1633;
+  --muted: #5d5878;
+  --accent: #6a35e0;
+  --accent-fg: #ffffff;
+  --danger: #c0183f;
+  --warn: #7a3a00;
+  --warn-bg: #fff1d1;
+  --warn-border: #e8a33a;
+  --tint-1: #ebe4ff;
+  --ink-1: #5b2bd1;
+  --tint-2: #ffe1ef;
+  --ink-2: #b0185f;
+  --tint-3: #ffe8d4;
+  --ink-3: #a8440a;
+  --tint-4: #d5f5ee;
+  --ink-4: #0b6b5c;
+  --tint-5: #dbeaff;
+  --ink-5: #1d4fc4;
+  --tint-6: #fff1c2;
+  --ink-6: #7a5200;
+  --tint-7: #dff5d8;
+  --ink-7: #2c6b1a;
+  /* Soft colour washes behind the page; none in the dark theme. */
+  --page-wash: radial-gradient(60rem 30rem at 0% -5%, #efe6ff 0%, transparent 60%), radial-gradient(50rem 28rem at 100% 0%, #ffe9f3 0%, transparent 55%),
+    radial-gradient(60rem 30rem at 50% 110%, #e3f1ff 0%, transparent 60%);
+  color-scheme: light;
+}
+
 :root[data-theme="dark"] {
   --bg: #0b0d12;
   --surface: #141821;
@@ -16,41 +50,55 @@
   --warn: #fdd28a;
   --warn-bg: #3a2608;
   --warn-border: #8a5a12;
+  --tint-1: #2a2150;
+  --ink-1: #c9b8ff;
+  --tint-2: #4a1e35;
+  --ink-2: #ffb3d3;
+  --tint-3: #4a2a12;
+  --ink-3: #ffc79c;
+  --tint-4: #123f38;
+  --ink-4: #8fe6d4;
+  --tint-5: #16305f;
+  --ink-5: #a9c8ff;
+  --tint-6: #453608;
+  --ink-6: #ffe08a;
+  --tint-7: #1f3d17;
+  --ink-7: #b4e8a4;
+  --page-wash: none;
   color-scheme: dark;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #f7f7f9;
-    --surface: #ffffff;
-    --surface-2: #eceef3;
-    --border: #dfe2ea;
-    --fg: #141821;
-    --muted: #5b6477;
-    --accent: #8f5d00;
-    --accent-fg: #ffffff;
-    --danger: #b91c1c;
-  --warn: #7a3a00;
-  --warn-bg: #fff1d1;
-  --warn-border: #e8a33a;
-    color-scheme: light;
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --bg: #0b0d12;
+    --surface: #141821;
+    --surface-2: #1c2130;
+    --border: #262c3b;
+    --fg: #eef0f5;
+    --muted: #9aa3b5;
+    --accent: #f5b642;
+    --accent-fg: #1a1203;
+    --danger: #f87171;
+    --warn: #fdd28a;
+    --warn-bg: #3a2608;
+    --warn-border: #8a5a12;
+    --tint-1: #2a2150;
+    --ink-1: #c9b8ff;
+    --tint-2: #4a1e35;
+    --ink-2: #ffb3d3;
+    --tint-3: #4a2a12;
+    --ink-3: #ffc79c;
+    --tint-4: #123f38;
+    --ink-4: #8fe6d4;
+    --tint-5: #16305f;
+    --ink-5: #a9c8ff;
+    --tint-6: #453608;
+    --ink-6: #ffe08a;
+    --tint-7: #1f3d17;
+    --ink-7: #b4e8a4;
+    --page-wash: none;
+    color-scheme: dark;
   }
-}
-
-:root[data-theme="light"] {
-  --bg: #f7f7f9;
-  --surface: #ffffff;
-  --surface-2: #eceef3;
-  --border: #dfe2ea;
-  --fg: #141821;
-  --muted: #5b6477;
-  --accent: #8f5d00;
-  --accent-fg: #ffffff;
-  --danger: #b91c1c;
-  --warn: #7a3a00;
-  --warn-bg: #fff1d1;
-  --warn-border: #e8a33a;
-  color-scheme: light;
 }
 
 @theme inline {
@@ -71,7 +119,7 @@
 }
 
 body {
-  background: var(--bg);
+  background: var(--page-wash) fixed, var(--bg);
   color: var(--fg);
 }
 
@@ -147,5 +195,194 @@ body {
   to {
     transform: translateY(0);
     opacity: 1;
+  }
+}
+
+/*
+ * Date and time boxes, everywhere: tabular digits, a little room around each part (hour, minute, am/pm, month, day,
+ * year), muted separators, and our own calendar / clock icon in the text colour instead of the browser's (which ignores
+ * the theme). The highlight on the part being typed stays the browser's own: Chrome doesn't let pages restyle it. The icon is still the browser's picker button, so it opens the same picker.
+ */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper,
+input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+input::-webkit-datetime-edit-month-field,
+input::-webkit-datetime-edit-day-field,
+input::-webkit-datetime-edit-year-field,
+input::-webkit-datetime-edit-hour-field,
+input::-webkit-datetime-edit-minute-field,
+input::-webkit-datetime-edit-ampm-field {
+  padding: 1px 2px;
+  border-radius: 4px;
+}
+
+input::-webkit-datetime-edit-text {
+  color: var(--muted);
+  padding: 0 1px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  width: 1.1em;
+  height: 1.1em;
+  margin-left: 0.4em;
+  padding: 0.25em;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0.75;
+  background-color: currentColor;
+  background-image: none;
+  -webkit-mask: var(--picker-icon) center / 1.1em no-repeat;
+  mask: var(--picker-icon) center / 1.1em no-repeat;
+}
+
+input[type="date"],
+input[type="datetime-local"] {
+  --picker-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+}
+
+input[type="time"] {
+  --picker-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: var(--accent);
+}
+
+input[type="date"]:disabled::-webkit-calendar-picker-indicator,
+input[type="time"]:disabled::-webkit-calendar-picker-indicator {
+  cursor: default;
+  opacity: 0.35;
+}
+
+/*
+ * Motion (owner's request, 2026-11-30): small and quick, and switched off for people who ask their device for less
+ * motion. Pages fade in; cards rise in and lift a little under the pointer; buttons and links ease between states and
+ * give slightly when pressed. Opacity only on page sections: a transform there would move fixed bars inside them.
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main > * {
+    animation: fade-in 0.35s ease-out backwards;
+  }
+
+  main > *:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+
+  main > *:nth-child(n + 3) {
+    animation-delay: 0.1s;
+  }
+
+  article {
+    animation: rise-in 0.35s ease-out backwards;
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      border-color 0.18s ease;
+  }
+
+  /* Cards in a list arrive one after another (the first few; the rest together). */
+  li:nth-child(2) > article {
+    animation-delay: 0.04s;
+  }
+
+  li:nth-child(3) > article {
+    animation-delay: 0.08s;
+  }
+
+  li:nth-child(4) > article {
+    animation-delay: 0.12s;
+  }
+
+  li:nth-child(n + 5) > article {
+    animation-delay: 0.16s;
+  }
+
+  @media (hover: hover) {
+    article:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 45%, transparent);
+    }
+  }
+
+  nav[aria-label="Occasions"] li {
+    animation: pop-in 0.3s ease-out backwards;
+  }
+
+  nav[aria-label="Occasions"] li:nth-child(2) {
+    animation-delay: 0.04s;
+  }
+
+  nav[aria-label="Occasions"] li:nth-child(3) {
+    animation-delay: 0.08s;
+  }
+
+  nav[aria-label="Occasions"] li:nth-child(4) {
+    animation-delay: 0.12s;
+  }
+
+  nav[aria-label="Occasions"] li:nth-child(5) {
+    animation-delay: 0.16s;
+  }
+
+  nav[aria-label="Occasions"] li:nth-child(6) {
+    animation-delay: 0.2s;
+  }
+
+  nav[aria-label="Occasions"] li:nth-child(n + 7) {
+    animation-delay: 0.24s;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease,
+      box-shadow 0.15s ease,
+      transform 0.1s ease;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+
+  [role="dialog"] > * {
+    animation: rise-in 0.2s ease-out backwards;
   }
 }

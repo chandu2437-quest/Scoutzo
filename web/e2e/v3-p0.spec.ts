@@ -25,7 +25,9 @@ async function noHorizontalOverflow(page: Page) {
 
 test("A: Home → Movie Night shows useful results in one click, no second occasion page", async ({ page }, info) => {
   await page.goto("/");
-  await expect(page.getByRole("navigation", { name: "Categories" })).toBeVisible();
+  // The header carries the sections once; Home doesn't repeat them as boxes.
+  await expect(page.getByRole("navigation", { name: "Categories" })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Occasions" })).toBeVisible();
   await shot(page, "home", info.project.name);
   await noHorizontalOverflow(page);
 
@@ -140,8 +142,9 @@ test("K: a section loads more a page at a time and can look within its own dista
   const loaded = await picks.count();
   await food.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(async () => expect(await picks.count()).toBeGreaterThan(loaded)).toPass();
-  const names = await food.locator("p.font-medium").allInnerTexts();
-  expect(new Set(names).size).toBe(names.length);
+  // By map link, not by name: two branches of a chain share a name and are different places.
+  const maps = await food.getByRole("link", { name: /Google Maps/ }).evaluateAll((links) => links.map((a) => (a as HTMLAnchorElement).href));
+  expect(new Set(maps).size).toBe(maps.length);
 
   // Food within a mile of the centre; the other sections keep looking where they did.
   await food.getByRole("button", { name: /Where Food looks/ }).click();

@@ -28,6 +28,7 @@ import {
   type SectionSpec,
   type WorkspaceState,
 } from "@/lib/workspace";
+import { ExternalIcon } from "@/components/icons";
 
 export type WorkspaceFilm = { id: string; title: string; posterPath: string | null; note: string | null };
 
@@ -672,7 +673,7 @@ function PlaceRow({
         <p className="truncate text-xs text-muted">{[p.category, ...facts].filter(Boolean).join(" · ")}</p>
         {warning && <p className="text-xs text-warn">{warning}</p>}
         <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">
-          Google Maps ↗
+          Google Maps <ExternalIcon />
         </a>
       </div>
       <button

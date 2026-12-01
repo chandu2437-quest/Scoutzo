@@ -308,6 +308,9 @@ checks the database every run.
   and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
   loader; never re-host), credit photographer + Unsplash with `utm_source=scoutzo&utm_medium=referral` links (idea page, footer),
   skip Unsplash+ photos. Key: user-secrets `Unsplash:AccessKey`. Demo keys allow 50 requests/hour.
+- **Theme and motion** (owner's decision, 2026-11-30): light and colourful by default (violet accent, tinted surfaces,
+  `--tint-N`/`--ink-N` colour pairs, tokens in `globals.css`); Dark and System stay in the ☰ menu. Subtle motion is
+  global CSS and must stay off under `prefers-reduced-motion`. Use the tokens, never hard-coded colours.
 - **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
   (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
   so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.
@@ -424,6 +427,8 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       provider); saved plans are re-checked against Google's live facts (`PlaceCheck`: closed for good/for now, or not open
       for the step's time by regular hours) on the owner's plan page (`check` per step, no extra calls) and in reminder emails
       ("Heads up", no extra database wake-ups; the Worker needs `GooglePlaces__ApiKey`). Showtimes aren't re-checked yet.
+      Reminder emails also carry the forecast for the plan's hours at its first place (`PlanWeather`; "Heads up" for
+      likely rain or an official warning; the Worker needs `WeatherApi__ApiKey`).
     - **Step 7:** at-home movie night: films streaming in the viewer's country (Catalog `GetPopularAsync` + Availability
       `IWatchOptions`, TMDB/JustWatch), language first, optional genre or a film from its page ("Watch it at home");
       Snacks then the film for its runtime; included before rent/buy; no prices.
@@ -453,7 +458,10 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     the budget. Web: `/trips` (`TripWorkspace`, `BudgetSlider`, logic in `lib/trips.ts`): the budget is one group total
     shown per group or per person; preferences live in the URL; only the newest search's answer is shown; a
     destination's places come from `places/browse` with `city: null` (one search per tab). `/discover/vacation`
-    redirects to `/trips`; the header search offers Trips.
+    redirects to `/trips`; the header search offers Trips. The form is a draft: a change offers **Search again** (nothing
+    searches by itself); Days and People are number boxes; Leaving/Returning dates set the days. A destination shows
+    **Stay and getting there** (`TripBooking`): real hotels plus dated links out to booking sites for hotels, flights
+    and rental cars (`lib/trip-links.ts`). No prices are shown until a licensed price provider exists.
   - **Trip itinerary** (P1): `POST /api/trips/itinerary` (`ItineraryManager`, deterministic, nothing stored): the journey
     out and back (HERE route when available: `TripsManager` also routes the best `Travel:RouteTop` drives in discover),
     a stay, meals and sights with times, hops (labelled estimates), warnings and a cost breakdown. Four places searches
@@ -461,7 +469,7 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     the slot (no hours = "unverified", said). `choices` (slot → place id: "stay", "d2-lunch") are the traveller's picks
     and locks, never moved; `avoid` are replaced places. **Costs:** fuel estimate, food from Google's published
     `priceRange` per person (search tier), everything else `notPriced` (never zero); "Known so far" is not a total.
-    Web: `TripItineraryPanel` ("Plan the days", only on request; Replace, Lock, Change stay; logic in
+    Web: `TripItineraryPanel` ("Suggested plan", built when a destination opens: owner's decision 2026-11-30; Replace, Lock, Change stay; logic in
     `lib/trip-itinerary.ts`); "Save as a plan" hands a multi-day draft to the Plan Builder (`itineraryToDraft`).
     **Sights:** plus one search per trip style (at most two; `TripStyles.SightSearch`), mornings to the styles and
     afternoons to general sights; tour sellers and visitor centres are never planned.
