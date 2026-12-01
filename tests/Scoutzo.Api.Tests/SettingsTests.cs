@@ -83,7 +83,6 @@ public sealed class SettingsTests
         ["Tmdb:ReadAccessToken"] = "no catalog imports in the Worker",
         ["Tmdb:ApiKey"] = "no catalog imports in the Worker",
         ["Here:ApiKey"] = "no travel times in reminders",
-        ["WeatherApi:ApiKey"] = "no weather in reminders",
         ["MovieGlu:Client"] = "showtimes aren't re-checked yet",
         [AdminKeyEndpointFilter.ConfigKey] = "no endpoints",
     };

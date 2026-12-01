@@ -131,7 +131,9 @@ export function PlanReminders({
           {reminders.email && blocked === null && (
             <p className="text-xs text-muted">
               By email to {reminders.email}, up to an hour early. Changing the
-              plan&apos;s time moves them; cancelling it stops them.
+              plan&apos;s time moves them; cancelling it stops them. Each one
+              re-checks your stops&apos; hours and, where a stop has a place,
+              the forecast for the plan&apos;s hours.
             </p>
           )}
         </>
