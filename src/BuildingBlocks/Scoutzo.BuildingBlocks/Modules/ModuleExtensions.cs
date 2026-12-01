@@ -24,6 +24,16 @@ public static class ModuleExtensions
             module.RegisterServices(services, configuration);
         }
 
+        // Data Protection reads its key ring as the app starts. With the ring in the database (Users) that woke the
+        // serverless database on every start of the API and every run of the Worker, even when nobody signs in: the
+        // ring is read on first use instead (a sign-in cookie, an email link). Done after every module has registered,
+        // because AddAuthentication and Identity add the warm-up back when it is missing. Nothing about the keys changes.
+        foreach (var warmUp in services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                     && d.ImplementationType?.Name == "DataProtectionHostedService").ToList())
+        {
+            services.Remove(warmUp);
+        }
+
         return services;
     }
 
