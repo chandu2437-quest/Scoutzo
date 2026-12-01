@@ -104,11 +104,18 @@ async function Welcome() {
   return (
     <section
       aria-labelledby="welcome"
-      className="space-y-3 rounded-2xl bg-gradient-to-br from-accent/12 via-accent/5 to-transparent p-4 ring-1 ring-accent/20 sm:p-5"
+      className="hero space-y-4 rounded-3xl p-4 ring-1 ring-accent/20 sm:p-6"
     >
+      {/* Decoration only: soft colour blobs behind the panel. */}
+      <div aria-hidden className="hero-glow">
+        <i />
+        <i />
+        <i />
+        <i />
+      </div>
       <TimeZoneSync current={time.browserZone} />
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-fg/80">
           <span>
             {greetingFor(time.hour)}
             {name ? `, ${name}` : ""} · {time.label} · {where}
@@ -123,10 +130,10 @@ async function Welcome() {
         <Suspense fallback={null}>
           <WeatherAlertLoader {...weatherAt} />
         </Suspense>
-        <h1 id="welcome" className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-4xl">
+        <h1 id="welcome" className="text-gradient w-fit text-[2rem] leading-tight font-bold tracking-tight sm:text-5xl">
           Make your free time count.
         </h1>
-        <p className="text-base text-muted">What are you in the mood for?</p>
+        <p className="text-base text-fg/80">What are you in the mood for?</p>
       </div>
       {occasions.length > 0 && <OccasionGrid occasions={occasions} />}
       {/* Without a city we can't show anything nearby: one clear way to fix that, and general ideas meanwhile. */}

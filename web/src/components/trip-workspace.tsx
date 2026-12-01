@@ -150,7 +150,7 @@ export function TripWorkspace({
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Where to next?</h1>
+        <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">Where to next?</h1>
         <p className="text-sm text-muted">Tell us how long and how much. Leave the destination open and we&apos;ll suggest places.</p>
       </header>
 

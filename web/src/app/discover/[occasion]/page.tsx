@@ -415,7 +415,7 @@ async function Discover({
       </nav>
 
       <header className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">
           {config.headline}
         </h1>
         {config.tag && <SectionTag>{config.tag}</SectionTag>}
@@ -1025,7 +1025,7 @@ async function Workspace({
           </Link>
         ))}
       </nav>
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{headline}</h1>
+      <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">{headline}</h1>
 
       {city ? (
         <OccasionWorkspace

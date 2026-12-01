@@ -72,7 +72,7 @@ export default function MoviesPage(props: PageProps<"/movies">) {
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">
           Movies &amp; shows
         </h1>
         <Link

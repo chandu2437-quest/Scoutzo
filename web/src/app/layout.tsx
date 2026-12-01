@@ -35,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">
             <Link href="/" className="flex h-14 shrink-0 items-center gap-2 font-semibold tracking-tight" aria-label="Scoutzo home">
               <LogoMark className="size-7 text-accent" />
-              <span className="hidden sm:inline">Scoutzo</span>
+              <span className="text-gradient hidden text-lg font-bold sm:inline">Scoutzo</span>
             </Link>
             <nav aria-label="Sections" className="flex shrink-0 items-center">
               <Link href="/movies" className="rounded-full px-2.5 py-1.5 text-sm text-muted transition hover:bg-surface hover:text-fg sm:px-3">

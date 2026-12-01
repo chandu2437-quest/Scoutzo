@@ -266,7 +266,7 @@ export function PlacesBrowser({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{copy.headline}</h1>
+      <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight">{copy.headline}</h1>
       {/* One bar: what (dish, cuisine or activity) · area · Near me · Filters; then one line of shortcuts. */}
       <PlaceToolbar
         lead={

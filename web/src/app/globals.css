@@ -13,6 +13,10 @@
   --muted: #5d5878;
   --accent: #6a35e0;
   --accent-fg: #ffffff;
+  --accent-2: #c2189b;
+  --accent-3: #f0642b;
+  --shadow-card: 0 1px 2px rgb(60 30 140 / 0.06), 0 10px 24px -14px rgb(60 30 140 / 0.28);
+  --shadow-lift: 0 2px 4px rgb(60 30 140 / 0.08), 0 18px 36px -16px rgb(106 53 224 / 0.45);
   --danger: #c0183f;
   --warn: #7a3a00;
   --warn-bg: #fff1d1;
@@ -32,8 +36,9 @@
   --tint-7: #dff5d8;
   --ink-7: #2c6b1a;
   /* Soft colour washes behind the page; none in the dark theme. */
-  --page-wash: radial-gradient(60rem 30rem at 0% -5%, #efe6ff 0%, transparent 60%), radial-gradient(50rem 28rem at 100% 0%, #ffe9f3 0%, transparent 55%),
-    radial-gradient(60rem 30rem at 50% 110%, #e3f1ff 0%, transparent 60%);
+  --page-wash: radial-gradient(48rem 26rem at 8% 0%, #dccbff 0%, transparent 62%), radial-gradient(42rem 24rem at 92% 6%, #ffd0e6 0%, transparent 58%),
+    radial-gradient(40rem 24rem at 70% 55%, #ffe6c9 0%, transparent 60%), radial-gradient(50rem 28rem at 15% 95%, #cfe6ff 0%, transparent 60%),
+    radial-gradient(40rem 22rem at 95% 100%, #d3f6ea 0%, transparent 60%);
   color-scheme: light;
 }
 
@@ -46,6 +51,10 @@
   --muted: #9aa3b5;
   --accent: #f5b642;
   --accent-fg: #1a1203;
+  --accent-2: #ff8a5c;
+  --accent-3: #ff6fa3;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -14px rgb(0 0 0 / 0.7);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -16px rgb(245 182 66 / 0.35);
   --danger: #f87171;
   --warn: #fdd28a;
   --warn-bg: #3a2608;
@@ -78,6 +87,10 @@
     --muted: #9aa3b5;
     --accent: #f5b642;
     --accent-fg: #1a1203;
+    --accent-2: #ff8a5c;
+    --accent-3: #ff6fa3;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 24px -14px rgb(0 0 0 / 0.7);
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 18px 36px -16px rgb(245 182 66 / 0.35);
     --danger: #f87171;
     --warn: #fdd28a;
     --warn-bg: #3a2608;
@@ -110,6 +123,8 @@
   --color-muted: var(--muted);
   --color-accent: var(--accent);
   --color-accent-fg: var(--accent-fg);
+  --color-accent-2: var(--accent-2);
+  --color-accent-3: var(--accent-3);
   --color-danger: var(--danger);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
@@ -119,8 +134,22 @@
 }
 
 body {
-  background: var(--page-wash) fixed, var(--bg);
+  background: var(--bg);
   color: var(--fg);
+}
+
+/* The colour washes sit on their own fixed layer behind the page so they can drift without repainting it. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--page-wash);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 /* Scrollable but without a visible scrollbar (rows use arrow buttons instead; touch and trackpad still scroll). */
@@ -306,7 +335,7 @@ input[type="time"]:disabled::-webkit-calendar-picker-indicator {
     animation-delay: 0.1s;
   }
 
-  article {
+  article[class*="rounded"] {
     animation: rise-in 0.35s ease-out backwards;
     transition:
       transform 0.18s ease,
@@ -332,9 +361,9 @@ input[type="time"]:disabled::-webkit-calendar-picker-indicator {
   }
 
   @media (hover: hover) {
-    article:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 45%, transparent);
+    article[class*="rounded"]:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lift);
     }
   }
 
@@ -386,3 +415,345 @@ input[type="time"]:disabled::-webkit-calendar-picker-indicator {
     animation: rise-in 0.2s ease-out backwards;
   }
 }
+
+/*
+ * Colour and depth (owner's request, 2026-11-30: "not just a flat page"). Everything reads the tokens, so the dark
+ * theme follows. Panels and cards sit on a soft shadow; primary buttons are a two-colour gradient; headings marked
+ * .text-gradient use the ink colours (large text only: the last stop is AA for large text, not body text).
+ */
+main :is(article, section, a, div, li, form):is(.rounded-2xl, .rounded-xl).bg-surface {
+  box-shadow: var(--shadow-card);
+}
+
+.text-gradient {
+  background-image: linear-gradient(100deg, var(--ink-1), var(--ink-2) 45%, var(--ink-3) 80%, var(--ink-1));
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Primary buttons and selected chips: gradient with a light sheen that crosses on hover. */
+:is(button, a, span).bg-accent {
+  background-image: linear-gradient(110deg, transparent 42%, rgb(255 255 255 / 0.32) 50%, transparent 58%), linear-gradient(135deg, var(--accent), var(--accent-2));
+  background-size: 260% 100%, 100% 100%;
+  background-position: 160% 0, 0 0;
+  background-repeat: no-repeat;
+}
+
+:is(button, a).bg-accent:not(:disabled) {
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+/* Header: a colour line under it, a gradient wordmark and links that underline from the middle. */
+body > header::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3), var(--accent-2), var(--accent));
+  background-size: 200% 100%;
+  opacity: 0.85;
+}
+
+nav[aria-label="Sections"] a {
+  background-image: linear-gradient(90deg, var(--accent), var(--accent-2));
+  background-repeat: no-repeat;
+  background-position: 50% calc(100% - 3px);
+  background-size: 0% 2px;
+}
+
+nav[aria-label="Sections"] a:is(:hover, :focus-visible) {
+  background-size: 55% 2px;
+  color: var(--accent);
+}
+
+/* The welcome panel: a tinted gradient with soft colour blobs behind the content (their own clipped layer, so
+   popovers inside the panel are not cut off). */
+.hero {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(120deg, var(--tint-1), var(--tint-2) 55%, var(--tint-3));
+  box-shadow: var(--shadow-card);
+}
+
+.hero-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.hero-glow > i {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(48px);
+  opacity: 0.55;
+}
+
+.hero-glow > i:nth-child(1) {
+  width: 22rem;
+  height: 22rem;
+  left: -6rem;
+  top: -10rem;
+  background: var(--ink-1);
+  opacity: 0.18;
+}
+
+.hero-glow > i:nth-child(2) {
+  width: 20rem;
+  height: 20rem;
+  right: 8%;
+  top: -9rem;
+  background: var(--ink-2);
+  opacity: 0.18;
+}
+
+.hero-glow > i:nth-child(3) {
+  width: 18rem;
+  height: 18rem;
+  right: -5rem;
+  bottom: -9rem;
+  background: var(--accent-3);
+  opacity: 0.24;
+}
+
+.hero-glow > i:nth-child(4) {
+  width: 16rem;
+  height: 16rem;
+  left: 35%;
+  bottom: -10rem;
+  background: var(--ink-5);
+  opacity: 0.16;
+}
+
+/* Occasion tiles: small raised cards in the occasion's own colour (--tile-tint / --tile-ink set per tile). */
+.occasion-tile {
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tile-ink) 18%, transparent);
+  box-shadow: 0 6px 16px -12px var(--tile-ink);
+  backdrop-filter: blur(6px);
+}
+
+.occasion-tile:is(:hover, :focus-visible) {
+  background: var(--tile-tint);
+  border-color: color-mix(in srgb, var(--tile-ink) 45%, transparent);
+  box-shadow: 0 14px 24px -14px var(--tile-ink);
+  color: var(--tile-ink);
+}
+
+.occasion-tile > span:first-child {
+  background: linear-gradient(140deg, var(--tile-tint), color-mix(in srgb, var(--tile-ink) 22%, var(--tile-tint)));
+  color: var(--tile-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tile-ink) 14%, transparent);
+}
+
+/* Filter chips take a soft colour each, in turn, until one is selected (selected chips are the accent). */
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n + 1),
+main li:nth-child(7n + 1) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-1);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n + 2),
+main li:nth-child(7n + 2) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-2);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n + 3),
+main li:nth-child(7n + 3) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-3);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n + 4),
+main li:nth-child(7n + 4) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-4);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n + 5),
+main li:nth-child(7n + 5) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-5);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n + 6),
+main li:nth-child(7n + 6) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-6);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:nth-child(7n),
+main li:nth-child(7n) > :is(a, button).rounded-full.border-border.bg-surface {
+  --chip: var(--ink-7);
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface {
+  border-color: color-mix(in srgb, var(--chip, var(--accent)) 28%, var(--border));
+  background-color: color-mix(in srgb, var(--chip, var(--accent)) 6%, var(--surface));
+}
+
+main :is(a, button).rounded-full.border-border.bg-surface:hover {
+  border-color: var(--chip, var(--accent));
+  color: var(--chip, var(--accent));
+  background-color: color-mix(in srgb, var(--chip, var(--accent)) 12%, var(--surface));
+}
+
+/* Loading placeholders shimmer instead of blinking. */
+.animate-pulse {
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--accent) 10%, var(--surface)) 50%, transparent 70%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 160% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+@keyframes drift {
+  from {
+    transform: translate3d(-2%, -1%, 0) rotate(0deg) scale(1);
+  }
+  to {
+    transform: translate3d(3%, 2%, 0) rotate(6deg) scale(1.08);
+  }
+}
+
+@keyframes float-a {
+  50% {
+    transform: translate3d(3rem, 1.5rem, 0) scale(1.15);
+  }
+}
+
+@keyframes float-b {
+  50% {
+    transform: translate3d(-2.5rem, 2rem, 0) scale(0.9);
+  }
+}
+
+@keyframes hue-slide {
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes bob {
+  30% {
+    transform: translateY(-5px) rotate(-8deg) scale(1.12);
+  }
+  60% {
+    transform: translateY(0) rotate(6deg) scale(1.08);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}
+
+@keyframes reveal {
+  from {
+    translate: 0 32px;
+    scale: 0.94;
+  }
+}
+
+/* More motion, same rule: none of it for people who ask their device for less. */
+@media (prefers-reduced-motion: no-preference) {
+  body::before {
+    animation: drift 28s ease-in-out infinite alternate;
+  }
+
+  .hero-glow > i:nth-child(odd) {
+    animation: float-a 14s ease-in-out infinite;
+  }
+
+  .hero-glow > i:nth-child(even) {
+    animation: float-b 18s ease-in-out infinite;
+  }
+
+  .text-gradient {
+    animation: hue-slide 9s linear infinite;
+  }
+
+  body > header::after {
+    animation: hue-slide 8s linear infinite;
+  }
+
+  .animate-pulse {
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+
+  nav[aria-label="Sections"] a {
+    transition:
+      background-size 0.25s ease,
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  :is(button, a).bg-accent {
+    transition:
+      background-position 0.6s ease,
+      box-shadow 0.2s ease,
+      transform 0.15s ease,
+      opacity 0.15s ease;
+  }
+
+  .occasion-tile {
+    transition:
+      transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1.4),
+      box-shadow 0.2s ease,
+      background-color 0.2s ease,
+      border-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  main img {
+    transition: scale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @media (hover: hover) {
+    :is(button, a).bg-accent:not(:disabled):hover {
+      background-position: -60% 0, 0 0;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+    }
+
+    .occasion-tile:hover {
+      transform: translateY(-4px);
+    }
+
+    .occasion-tile:hover > span:first-child {
+      animation: bob 0.5s ease-out forwards;
+    }
+
+    /* Photos and posters ease in a little closer under the pointer (their frames already clip them). */
+    :is(article, a, li):hover > :is(div, span).overflow-hidden img,
+    .group:hover .overflow-hidden > img {
+      scale: 1.06;
+    }
+
+    /* Cards that are links lift like the place cards do. */
+    main li > a:is(.rounded-2xl, .rounded-xl).bg-surface:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-lift);
+    }
+
+    main :is(a, button).rounded-full.border-border.bg-surface:hover {
+      transform: translateY(-1px);
+    }
+  }
+
+  /* As the page scrolls, cards rise into place (browsers with scroll-driven animations; the rest keep the load
+     animations above). Movement only, never opacity: text must keep its contrast while it arrives. */
+  @supports (animation-timeline: view()) {
+    main li > :is(article, a):is(.rounded-2xl, .rounded-xl) {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 180px;
+    }
+  }
+}
+
