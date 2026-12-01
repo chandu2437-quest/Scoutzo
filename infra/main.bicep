@@ -54,6 +54,8 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   properties: {
     sku: { name: 'PerGB2018' }
     retentionInDays: 30
+    // Stays inside the 5 GB a month that is free; a log storm stops at the cap instead of billing (Nov 2026: 16 GB in three days).
+    workspaceCapping: { dailyQuotaGb: json('0.2') }
   }
 }
 
@@ -137,7 +139,7 @@ resource database 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
     capacity: 2
   }
   properties: {
-    autoPauseDelay: 60
+    autoPauseDelay: 15 // the shortest allowed: every idle quarter-hour is unbilled
     minCapacity: json('0.5')
     maxSizeBytes: 34359738368 // 32 GB
     useFreeLimit: useFreeOffer

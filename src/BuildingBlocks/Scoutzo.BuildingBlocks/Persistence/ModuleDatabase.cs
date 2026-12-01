@@ -22,6 +22,9 @@ public static class ModuleDatabase
     /// <summary>Config key that turns on applying migrations at startup (on in appsettings.Development.json).</summary>
     public const string MigrateOnStartupKey = "Database:MigrateOnStartup";
 
+    /// <summary>How long a "this build is migrated" note stands before the database is checked again anyway.</summary>
+    private static readonly TimeSpan MigrationNoteValidFor = TimeSpan.FromDays(30);
+
     public static bool IsConfigured(IConfiguration configuration) =>
         !string.IsNullOrWhiteSpace(configuration.GetConnectionString(ConnectionStringName));
 
@@ -51,12 +54,26 @@ public static class ModuleDatabase
         sql.EnableRetryOnFailure();
     }
 
-    /// <summary>Applies pending migrations for one module when a database is configured and migrate-on-startup is on.</summary>
+    /// <summary>
+    /// Applies pending migrations for one module when a database is configured and migrate-on-startup is on: once per
+    /// build where a durable cache is configured (see the note below), otherwise on every start.
+    /// </summary>
     public static async Task MigrateModuleDatabaseAsync<TContext>(IServiceProvider services, CancellationToken cancellationToken)
         where TContext : DbContext
     {
         var configuration = services.GetRequiredService<IConfiguration>();
         if (!IsConfigured(configuration) || !configuration.GetValue<bool>(MigrateOnStartupKey))
+        {
+            return;
+        }
+
+        // Checked for this build already (noted outside the database, so a start that has nothing to apply doesn't
+        // wake the serverless database): the note holds the module assembly's build id, which changes whenever its
+        // migrations do. No durable cache (local, tests): always checked.
+        var notes = services.GetService<IDurableCache>();
+        var noteKey = $"migrated-{typeof(TContext).Name}";
+        var build = typeof(TContext).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+        if (notes is { Enabled: true } && await notes.ReadAsync<string>(noteKey, cancellationToken) == build)
         {
             return;
         }
@@ -72,6 +89,11 @@ public static class ModuleDatabase
             logger.LogInformation("Applying {Count} migration(s) for {Context} ({Environment}): {Migrations}",
                 pending.Count, typeof(TContext).Name, environment.EnvironmentName, string.Join(", ", pending));
             await db.Database.MigrateAsync(cancellationToken);
+        }
+
+        if (notes is { Enabled: true })
+        {
+            await notes.WriteAsync(noteKey, build, MigrationNoteValidFor, cancellationToken);
         }
     }
 }

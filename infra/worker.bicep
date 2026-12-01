@@ -85,6 +85,8 @@ resource identityCanUseBlobs 'Microsoft.Authorization/roleAssignments@2022-04-01
 }
 
 var wakeupBlobUri = '${storage.properties.primaryEndpoints.blob}worker/reminders.json'
+// Where the API keeps its durable cache (public lists, the "this build is migrated" notes): small JSON blobs.
+var cacheBlobPrefixUri = '${storage.properties.primaryEndpoints.blob}worker/cache'
 
 // Only what the Worker needs: the database, the email provider, Google Places (reminders re-check each stop's hours)
 // and WeatherAPI.com (reminders carry the forecast for the plan's hours).
@@ -144,4 +146,5 @@ resource worker 'Microsoft.App/jobs@2024-03-01' = {
 
 output workerName string = worker.name
 output wakeupBlobUri string = wakeupBlobUri
+output cacheBlobPrefixUri string = cacheBlobPrefixUri
 output identityClientId string = identity.properties.clientId

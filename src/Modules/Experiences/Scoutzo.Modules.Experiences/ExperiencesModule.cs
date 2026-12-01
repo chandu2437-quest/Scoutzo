@@ -22,14 +22,16 @@ public sealed class ExperiencesModule : IModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<ExperiencesDbContext>(ExperiencesDbContext.Schema);
 
-        // Repositories: SQL Server when ConnectionStrings:Scoutzo is set, otherwise the in-memory seed ideas.
+        // Repositories. Ideas and templates are editorial: the tables are seeded from the same definitions the code
+        // holds (EF fails a migration when they differ) and nothing edits them, so they are served from the code and
+        // never wake the database. Experiences:FromDatabase = true reads the tables instead (for when they become editable).
         services.AddSingleton<SeedExperienceSource>();
         // With a database, the published ideas are served from memory (refreshed every 10 minutes; see CachedExperienceSource).
         services.AddMemoryCache();
         services.AddScoped<EfExperienceSource>();
         services.AddScoped(sp => new CachedExperienceSource(
             sp.GetRequiredService<EfExperienceSource>(), sp.GetRequiredService<IMemoryCache>(), sp.GetRequiredService<IConfiguration>()));
-        services.AddScoped<IExperienceSource>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+        services.AddScoped<IExperienceSource>(sp => FromDatabase(sp)
             ? sp.GetRequiredService<CachedExperienceSource>()
             : sp.GetRequiredService<SeedExperienceSource>());
 
@@ -38,7 +40,7 @@ public sealed class ExperiencesModule : IModule
         // Experience templates: from SQL Server when configured, otherwise the seed definitions; cached 10 minutes.
         services.AddScoped<EfTemplateSource>();
         services.AddSingleton<SeedTemplateSource>();
-        services.AddScoped<ITemplateSource>(sp => ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>())
+        services.AddScoped<ITemplateSource>(sp => FromDatabase(sp)
             ? sp.GetRequiredService<EfTemplateSource>()
             : sp.GetRequiredService<SeedTemplateSource>());
         services.AddScoped<ITemplateRepository, TemplateRepository>();
@@ -48,6 +50,12 @@ public sealed class ExperiencesModule : IModule
         // Managers (the experience queries contract is answered by the manager)
         services.AddScoped<ExperiencesManager>();
         services.AddScoped<IExperienceQueries>(sp => sp.GetRequiredService<ExperiencesManager>());
+    }
+
+    private static bool FromDatabase(IServiceProvider services)
+    {
+        var configuration = services.GetRequiredService<IConfiguration>();
+        return ModuleDatabase.IsConfigured(configuration) && configuration.GetValue("Experiences:FromDatabase", false);
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

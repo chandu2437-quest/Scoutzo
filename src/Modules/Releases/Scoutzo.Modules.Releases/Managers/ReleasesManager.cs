@@ -1,3 +1,4 @@
+using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Releases.BusinessObjects;
 using Scoutzo.Modules.Releases.Contracts;
@@ -10,9 +11,15 @@ namespace Scoutzo.Modules.Releases.Managers;
 /// Release calendars and per-title releases, and importing a source's releases (<see cref="IReleaseImporter"/>).
 /// Title details come from the Catalog through its public contract, never from its tables.
 /// </summary>
-internal sealed class ReleasesManager(IReleasesRepository releases, ICatalogQueries catalog, TimeProvider time) : IReleaseImporter
+internal sealed class ReleasesManager(IReleasesRepository releases, ICatalogQueries catalog, TimeProvider time, IDurableCache durable) : IReleaseImporter
 {
-    public async Task<PagedResult<ReleaseCalendarEntry>> GetCalendarAsync(ReleaseCalendarQuery query, CancellationToken cancellationToken)
+    /// <summary>A calendar is the same for everyone and changes only with an import: kept this long where a durable cache is configured.</summary>
+    private static readonly TimeSpan CalendarValidFor = TimeSpan.FromHours(6);
+
+    public Task<PagedResult<ReleaseCalendarEntry>> GetCalendarAsync(ReleaseCalendarQuery query, CancellationToken cancellationToken) =>
+        durable.GetOrCreateAsync($"release-calendar|{query}", CalendarValidFor, ct => LoadCalendarAsync(query, ct), cancellationToken);
+
+    private async Task<PagedResult<ReleaseCalendarEntry>> LoadCalendarAsync(ReleaseCalendarQuery query, CancellationToken cancellationToken)
     {
         var events = await releases.FindAsync(query.Country, query.From, query.To, query.Channel, cancellationToken);
         if (events.Count == 0)

@@ -37,9 +37,10 @@ az deployment group create -g "$RG" -n quest-worker --template-file "$ROOT/infra
 out() { az deployment group show -g "$RG" -n quest-worker --query "properties.outputs.$1.value" -o tsv; }
 WORKER_JOB="$(out workerName)"
 
-step "Pointing the API at the wake-up note"
+step "Pointing the API at the wake-up note and its durable cache"
 az containerapp update -g "$RG" -n "$API_APP" \
-  --set-env-vars "Reminders__WakeupBlobUri=$(out wakeupBlobUri)" "AZURE_CLIENT_ID=$(out identityClientId)" --output none
+  --set-env-vars "Reminders__WakeupBlobUri=$(out wakeupBlobUri)" "DurableCache__BlobPrefixUri=$(out cacheBlobPrefixUri)" \
+  "AZURE_CLIENT_ID=$(out identityClientId)" --output none
 
 gh variable set WORKER_JOB --repo "$REPO" --body "$WORKER_JOB"
 

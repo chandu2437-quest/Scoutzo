@@ -1,3 +1,4 @@
+using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Catalog.BusinessObjects;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Catalog.Repositories;
@@ -9,22 +10,30 @@ namespace Scoutzo.Modules.Catalog.Managers;
 /// The catalog for the HTTP endpoints and for other modules: lookups (<see cref="ICatalogQueries"/>) and provider imports
 /// (<see cref="ICatalogImporter"/>). An import must name the provider id that identifies the title.
 /// </summary>
-internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider time) : ICatalogQueries, ICatalogImporter
+internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider time, IDurableCache durable) : ICatalogQueries, ICatalogImporter
 {
+    /// <summary>
+    /// Lists (browse pages, popular rows) and the small reference lists are the same for everyone and change only with
+    /// an import, so where a durable cache is configured they are answered from it: a cold start doesn't wake the
+    /// database for them, and a new import shows within this time.
+    /// </summary>
+    private static readonly TimeSpan ListsValidFor = TimeSpan.FromHours(6);
+    private static readonly TimeSpan ReferenceValidFor = TimeSpan.FromHours(24);
+
     public Task<PagedResult<CatalogItemSummary>> SearchItemsAsync(CatalogItemQuery query, CancellationToken cancellationToken) =>
-        catalog.SearchItemsAsync(query, cancellationToken);
+        durable.GetOrCreateAsync($"catalog-items|{query}", ListsValidFor, ct => catalog.SearchItemsAsync(query, ct), cancellationToken);
 
     public Task<CatalogItemDetails?> GetItemAsync(Guid id, CancellationToken cancellationToken) =>
         catalog.GetItemAsync(id, cancellationToken);
 
     public Task<IReadOnlyList<ContentKindItem>> GetKindsAsync(CancellationToken cancellationToken) =>
-        catalog.GetKindsAsync(cancellationToken);
+        durable.GetOrCreateAsync("catalog-kinds", ReferenceValidFor, catalog.GetKindsAsync, cancellationToken);
 
     public Task<IReadOnlyList<VocabularyItem>> GetVocabulariesAsync(CancellationToken cancellationToken) =>
-        catalog.GetVocabulariesAsync(cancellationToken);
+        durable.GetOrCreateAsync("catalog-vocabularies", ReferenceValidFor, catalog.GetVocabulariesAsync, cancellationToken);
 
     public Task<IReadOnlyList<TaxonomyTermItem>?> GetTermsAsync(string vocabularyCode, CancellationToken cancellationToken) =>
-        catalog.GetTermsAsync(vocabularyCode, cancellationToken);
+        durable.GetOrCreateAsync($"catalog-terms|{vocabularyCode}", ReferenceValidFor, ct => catalog.GetTermsAsync(vocabularyCode, ct), cancellationToken);
 
     public Task<Guid?> FindIdByExternalIdAsync(string source, string value, CancellationToken cancellationToken) =>
         catalog.FindIdByExternalIdAsync(source, value, cancellationToken);
@@ -36,7 +45,7 @@ internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider ti
         catalog.GetSummariesAsync(ids, cancellationToken);
 
     public async Task<IReadOnlyList<CatalogItemSummary>> GetPopularAsync(PopularTitlesQuery query, CancellationToken cancellationToken) =>
-        (await catalog.SearchItemsAsync(new CatalogItemQuery(null, query.Kind, query.Language, query.Genre, null, null, null, null,
+        (await SearchItemsAsync(new CatalogItemQuery(null, query.Kind, query.Language, query.Genre, null, null, null, null,
             query.MinRating, CatalogSort.Popularity, 1, Math.Clamp(query.Take, 1, 50)), cancellationToken)).Items;
 
     public Task<CatalogImportResult> UpsertAsync(ImportedCatalogItem source, CancellationToken cancellationToken)

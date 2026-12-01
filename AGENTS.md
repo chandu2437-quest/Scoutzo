@@ -311,6 +311,9 @@ checks the database every run.
 - **Theme and motion** (owner's decision, 2026-11-30): light and colourful by default (violet accent, tinted surfaces,
   `--tint-N`/`--ink-N` colour pairs, tokens in `globals.css`); Dark and System stay in the ☰ menu. Subtle motion is
   global CSS and must stay off under `prefers-reduced-motion`. Use the tokens, never hard-coded colours.
+  Depth and colour are global too (`globals.css`): soft shadows on panels and cards, gradient primary buttons, a drifting
+  colour wash behind the page, the home `.hero` panel, `.text-gradient` page headlines (large text only), chips tinted
+  in turn, cards that rise in on scroll. Scroll effects move, never fade: text must keep its contrast (axe checks it).
 - **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
   (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
   so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.
@@ -489,6 +492,18 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   - **Ideas from memory:** Experiences serves the published ideas from memory (`CachedExperienceSource`, refreshed every
     `Experiences:CacheMinutes` = 10), so listing ideas doesn't touch SQL. New per-request database reads on public pages
     should be cached the same way.
+  - **Cold starts don't wake the database** (2026-12-01: the API scales to zero and was started ~80 times a day; the
+    database never slept and cost about $9 a day): with `DurableCache:BlobPrefixUri` set (Azure; env var on the API),
+    `IDurableCache` (BuildingBlocks `Persistence/DurableCache`: memory, then one JSON blob per key, then the source)
+    answers catalog lists, release calendars and a city's now-showing list (6 h / 1 h, so an import shows late by that
+    much); migrations are checked once per build (a note per module, keyed by its assembly's build id; delete the
+    `worker/cache/migrated-*` blobs after restoring or resetting the database); ideas and templates are served from the
+    code's seed definitions (`Experiences:FromDatabase` reads the tables); the key ring is read on first use, not at
+    start. Never put personal data in the durable cache. Unset (local, tests): no caching, every start checks.
+  - **Bots** (`web/src/proxy.ts`): self-declared bots get 403 everywhere except `/`, `/about`, `/p/…` and `/i/…`; every
+    page request logs one line (`visit GET /title/* person`: first path segment only, a bot's user agent, never IPs).
+  - **Azure settings:** database auto-pause 15 minutes; the log workspace is capped at 0.2 GB a day; EF command logs are
+    at Warning.
 - The Data Protection key ring (auth cookie, email-link tokens) is stored in `users.DataProtectionKeys` when a database is
   configured, so sign-ins survive restarts, scale-to-zero and multiple replicas.
 - Database tests (`tests/Scoutzo.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.

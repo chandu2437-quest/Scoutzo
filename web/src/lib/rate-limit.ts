@@ -14,6 +14,31 @@ const windowMs = 60_000;
 const maxTracked = 10_000;
 const bot = /bot|crawl|spider|slurp|scrape|fetch|python|curl|wget|httpclient|go-http|java\/|headless|phantom/i;
 
+/** Self-declared bots and scripts (and requests with no user agent at all). */
+export function isBot(userAgent: string | null): boolean {
+  return !userAgent || bot.test(userAgent);
+}
+
+/**
+ * Pages a self-declared bot may load: the home page (all robots.txt allows), About, and shared plan and invitation
+ * links (so chat apps can show a preview). Everything else is refused before any page work starts: crawlers that ignore
+ * robots.txt were waking the API and the database around the clock (Dec 2026).
+ */
+export function botMayVisit(path: string): boolean {
+  return path === "/" || path === "/about" || path.startsWith("/p/") || path.startsWith("/i/");
+}
+
+/**
+ * What a request is logged as: the first path segment only ("/title/*"), never ids, tokens or query strings, and for a
+ * bot the start of its user agent (a product name, not personal data). No IP.
+ */
+export function visitLine(method: string, path: string, userAgent: string | null): string {
+  const first = path.split("/")[1] ?? "";
+  const shape = first === "" ? "/" : path.split("/").length > 2 ? `/${first}/*` : `/${first}`;
+  const who = isBot(userAgent) ? `bot ${JSON.stringify((userAgent ?? "").slice(0, 60))}` : "person";
+  return `visit ${method} ${shape} ${who}`;
+}
+
 type Window = { start: number; count: number };
 const windows = new Map<string, Window>();
 
@@ -22,7 +47,7 @@ export type Verdict = { allowed: true } | { allowed: false; retryAfterSeconds: n
 /** Counts one request for `ip` and says whether it is within its budget. Unknown IPs are never limited. */
 export function take(ip: string | null, userAgent: string | null, now = Date.now()): Verdict {
   if (!ip) return { allowed: true };
-  const limit = !userAgent || bot.test(userAgent) ? botLimit : visitorLimit;
+  const limit = isBot(userAgent) ? botLimit : visitorLimit;
   const key = `${limit}:${ip}`;
   let w = windows.get(key);
   if (!w || now - w.start >= windowMs) {
