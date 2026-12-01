@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
@@ -21,10 +23,13 @@ internal sealed class MovieGluOptions
     public const string Section = "MovieGlu";
     public const string SandboxTerritory = "XX";
 
+    [Required]
     public Uri BaseUrl { get; set; } = new("https://api-gate2.movieglu.com/");
 
+    [Secret]
     public string? Client { get; set; }
 
+    [Required]
     public string ApiVersion { get; set; } = "v201";
 
     public bool Sandbox { get; set; }
@@ -42,8 +47,10 @@ internal sealed class MovieGluOptions
 
 internal sealed class MovieGluTerritory
 {
+    [Secret]
     public string? ApiKey { get; set; }
 
+    [Secret]
     public string? Authorization { get; set; }
 
     public bool IsComplete => IsSet(ApiKey) && IsSet(Authorization);

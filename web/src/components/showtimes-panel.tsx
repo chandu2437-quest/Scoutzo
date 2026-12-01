@@ -7,6 +7,7 @@ import { AddToPlan, type PlanOption } from "./add-to-plan";
 import { allowedPosition } from "./home-places";
 import { cached, distanceLabel } from "./idea-places";
 import { LoadError } from "./load-error";
+import { ExternalIcon } from "@/components/icons";
 
 type Selected = { cinemaId: string; cinemaName: string; format: string; start: string; end: string | null };
 
@@ -157,7 +158,7 @@ export function ShowtimesPanel({
           <p>
             Try another date, or{" "}
             <a href={showtimesSearch} target="_blank" rel="noopener noreferrer" className="font-medium text-accent hover:underline">
-              search showtimes on the web ↗
+              search showtimes on the web <ExternalIcon />
             </a>
           </p>
         </div>
@@ -221,7 +222,7 @@ export function ShowtimesPanel({
               disabled={pending}
               className="inline-flex h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg hover:opacity-90 disabled:opacity-60"
             >
-              {pending ? "Checking…" : `Book on ${result.provider ?? "provider"} ↗`}
+              {pending ? "Checking…" : <>Book on {result.provider ?? "provider"} <ExternalIcon /></>}
             </button>
             <AddToPlan
               item={{

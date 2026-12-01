@@ -104,8 +104,10 @@ web/                                 Next.js frontend (see "Frontend" below)
 | Plans | `plans` | Plans with ordered items (ideas, titles, custom), local times + UTC instants, budget, status |
 | Experiences | `experiences` | Things to do (editorial ideas now; places/events from licensed providers later) tagged by occasion, category and who they suit; the occasion list |
 | Notifications | `notifications` | Alert rules and delivery |
+| Context | `context` | Regional holidays, long weekends, seasonal campaigns; the V3 feature flags |
+| Travel | `travel` | Destination catalogue (spatial), trip discovery from a starting city |
 
-Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Travel`, `Analytics`, `Concierge` (conversational assistant), `Monetization`.
+Planned via `scripts/new-module.sh` (see `docs/experience-platform.md` §4): sharing/invites inside `Plans` first, then `Analytics`, `Concierge` (conversational assistant), `Monetization`.
 A second host, `src/Host/Scoutzo.Worker`, runs the modules' `IScheduledJob`s (BuildingBlocks `Jobs/`: `JobRunner` runs
 each job in its own scope; `--once` runs them once and exits, for a scheduled Azure Container Apps Job; otherwise every
 `Worker:IntervalMinutes`). It registers the same modules as the API (both `Program.cs` files have the module markers;
@@ -306,6 +308,12 @@ checks the database every run.
   and sends the required download pings). Follow Unsplash's API guidelines: hotlink `images.unsplash.com` (sized by the image
   loader; never re-host), credit photographer + Unsplash with `utm_source=scoutzo&utm_medium=referral` links (idea page, footer),
   skip Unsplash+ photos. Key: user-secrets `Unsplash:AccessKey`. Demo keys allow 50 requests/hour.
+- **Theme and motion** (owner's decision, 2026-11-30): light and colourful by default (violet accent, tinted surfaces,
+  `--tint-N`/`--ink-N` colour pairs, tokens in `globals.css`); Dark and System stay in the ☰ menu. Subtle motion is
+  global CSS and must stay off under `prefers-reduced-motion`. Use the tokens, never hard-coded colours.
+  Depth and colour are global too (`globals.css`): soft shadows on panels and cards, gradient primary buttons, a drifting
+  colour wash behind the page, the home `.hero` panel, `.text-gradient` page headlines (large text only), chips tinted
+  in turn, cards that rise in on scroll. Scroll effects move, never fade: text must keep its contrast (axe checks it).
 - **Images**: the database stores only TMDB image paths (never image files). `next/image` uses a custom loader
   (`src/lib/tmdb-image-loader.ts`) that points each srcset entry at the nearest TMDB size on `image.tmdb.org`,
   so the Next.js server does not re-encode them. Stub paths (`/stub/...`) and missing posters render a generated tile.
@@ -351,6 +359,18 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
 - NuGet versions live only in `Directory.Packages.props` (central package management). Never put a version in a `.csproj`.
 - Create new modules only with `scripts/new-module.sh <PascalName> "<purpose>"` (run it from Git Bash on Windows).
 - Secrets (TMDB token, Anthropic key, connection strings) go in user-secrets or environment variables, never in git.
+- **Settings** (`BuildingBlocks/Settings/ScoutzoSettings`):
+  - **Where:** `config/appsettings.json` holds the settings the API and Worker share, with production's values;
+    `config/appsettings.{Development|Staging|Production}.json` only what differs (Staging = UAT; it matches production
+    for now, so it's empty). Both hosts copy `config/` next to the app as `shared/` and load it before their own
+    `appsettings*.json`, which hold only what that host alone needs (API: CORS, migrations on; Worker: migrations off).
+  - **Checked:** bind options with `services.AddSettings<T>(configuration, T.Section)`: unknown keys are errors, data
+    annotations (`[Required]`, `[Range]`, …) run when the app starts (it won't start with a bad setting). Mark secrets
+    `[Secret]`.
+  - **Build checks** (`SettingsTests`): each host starts in each environment from the files alone; no file holds a
+    secret; every section in a file is one the code reads; host files don't repeat shared settings; every secret is
+    passed on by `infra/main.bicep` and `infra/worker.bicep` (or listed with why that host doesn't need it); every country
+    MovieGlu is on for in production has its keys in the template.
 - **Auth & security** (do not weaken): ASP.NET Core Identity with the HTTP-only, SameSite=Lax `scoutzo.auth` cookie;
   personal endpoints use `.RequireAuthorization()` and `ICurrentUser.RequiredUserId`, and every query filters by that
   user id (another user's data is a 404). Every state-changing `/api` request needs header `X-Scoutzo-Csrf: 1`
@@ -410,6 +430,8 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       provider); saved plans are re-checked against Google's live facts (`PlaceCheck`: closed for good/for now, or not open
       for the step's time by regular hours) on the owner's plan page (`check` per step, no extra calls) and in reminder emails
       ("Heads up", no extra database wake-ups; the Worker needs `GooglePlaces__ApiKey`). Showtimes aren't re-checked yet.
+      Reminder emails also carry the forecast for the plan's hours at its first place (`PlanWeather`; "Heads up" for
+      likely rain or an official warning; the Worker needs `WeatherApi__ApiKey`).
     - **Step 7:** at-home movie night: films streaming in the viewer's country (Catalog `GetPopularAsync` + Availability
       `IWatchOptions`, TMDB/JustWatch), language first, optional genre or a film from its page ("Watch it at home");
       Snacks then the film for its runtime; included before rent/buy; no prices.
@@ -417,6 +439,51 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
       a night in puts films on your services first and marks them "yours".
     - **Home** shows the city's weather and official warnings (`POST /api/discovery/weather`): a badge beside the city with details in a popover, and warnings highlighted under the greeting.
     - **More:** `docs/routing-weather-implementation.md`.
+- **Scoutzo V3** (spec *Context-aware discovery & connected travel planning*; record and tracker in
+  `docs/scoutzo-v3-implementation.md`, flags `V3.*` served by `GET /api/context/features`):
+  - **Context module:** `GET /api/context/season` (holidays from Nager.Date for the US, India's fixed national holidays,
+    verified extras in `Context:Holidays` with their source; long weekends; the campaign whose window, 14 days before
+    to the end of the long weekend, includes today in the viewer's zone).
+  - **Occasion workspaces** (`V3.Workspaces`): `/discover/[occasion]` opens on results (`OccasionWorkspace`, sections in
+    `lib/workspaces.ts`, logic in `lib/workspace.ts`): picking a place re-centres the other sections; a new explore area
+    re-centres everything; locks and far-pick warnings; picks kept on the device a day; "Make it a plan" → Plan Builder.
+    Each places section has its own "Near … ▾" control (`SectionScope`: around the picks, the explore location or a typed
+    area; a distance slider in mi/km sent as `radiusKm`, a hard limit) and "Load more" (`cursor`/`nextCursor` on
+    `places/browse`: one more billed search per tap, only on that tap).
+  - **Seasonal home** (`V3.SeasonalHome`): category shortcuts and the holiday banner above the welcome panel.
+  - **Trips** (`V3.Trips`, off in production, on in Development): the `Travel` module (`travel.Destinations`, an editorial
+    catalogue with a `geography` point per destination; EF Core + NetTopologySuite, spatial index in the migration;
+    answers cached `Travel:CacheMinutes`). `POST /api/trips/discover` (`TripsManager`): from a starting city (catalogue
+    match, else one cached places-provider lookup) → ranked candidates, near misses with their trade-off, one-tap widen
+    suggestions; with a destination, a day-by-day outline (kinds of things only). `GET /api/trips/options|destinations`.
+    **Only driving has numbers** (time from distance, fuel as a range from `Travel:Countries:*`, both labelled estimates);
+    stays, food, activities, airfare and train fares are listed as "not priced yet", never zero, and nothing claims to fit
+    the budget. Web: `/trips` (`TripWorkspace`, `BudgetSlider`, logic in `lib/trips.ts`): the budget is one group total
+    shown per group or per person; preferences live in the URL; only the newest search's answer is shown; a
+    destination's places come from `places/browse` with `city: null` (one search per tab). `/discover/vacation`
+    redirects to `/trips`; the header search offers Trips. The form is a draft: a change offers **Search again** (nothing
+    searches by itself); Days and People are number boxes; Leaving/Returning dates set the days. A destination shows
+    **Stay and getting there** (`TripBooking`): real hotels plus dated links out to booking sites for hotels, flights
+    and rental cars (`lib/trip-links.ts`). No prices are shown until a licensed price provider exists.
+  - **Trip itinerary** (P1): `POST /api/trips/itinerary` (`ItineraryManager`, deterministic, nothing stored): the journey
+    out and back (HERE route when available: `TripsManager` also routes the best `Travel:RouteTop` drives in discover),
+    a stay, meals and sights with times, hops (labelled estimates), warnings and a cost breakdown. Four places searches
+    per destination, kept in memory `Travel:PlacesCacheMinutes`; a place is planned only where its regular hours cover
+    the slot (no hours = "unverified", said). `choices` (slot → place id: "stay", "d2-lunch") are the traveller's picks
+    and locks, never moved; `avoid` are replaced places. **Costs:** fuel estimate, food from Google's published
+    `priceRange` per person (search tier), everything else `notPriced` (never zero); "Known so far" is not a total.
+    Web: `TripItineraryPanel` ("Suggested plan", built when a destination opens: owner's decision 2026-11-30; Replace, Lock, Change stay; logic in
+    `lib/trip-itinerary.ts`); "Save as a plan" hands a multi-day draft to the Plan Builder (`itineraryToDraft`).
+    **Sights:** plus one search per trip style (at most two; `TripStyles.SightSearch`), mornings to the styles and
+    afternoons to general sights; tour sellers and visitor centres are never planned.
+  - **Airports:** each destination names the airport to fly into (`DestinationAirportData`, an editorial choice checked
+    against OurAirports; code, name, straight-line km), shown when flying and used in the flight search link; over
+    250 km away is a trade-off. Never airlines, routes, times or fares.
+  - **Provider health:** add `.TrackProviderHealth(id, name, isConfigured)` (before the resilience handler) to every new
+    provider's typed HttpClient; `GET /api/admin/providers/health` (admin key) reports status, counts and timings per
+    provider since the process started. In memory per process; never URLs, keys, queries or positions.
+  - **Tests:** `npm test` (Vitest), `npm run e2e` (Playwright against running apps; screenshots in
+    `docs/screenshots/v3/`).
 - **Traffic and the serverless database** (2026-11-23: crawler traffic used up the Azure SQL free allowance in two days):
   - **`robots.txt`** (`web/src/app/robots.ts`) allows only `/`.
   - **Rate limit:** `web/src/proxy.ts` limits each IP to 120 page or server-action requests a minute, or 20 for bots and
@@ -425,6 +492,18 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   - **Ideas from memory:** Experiences serves the published ideas from memory (`CachedExperienceSource`, refreshed every
     `Experiences:CacheMinutes` = 10), so listing ideas doesn't touch SQL. New per-request database reads on public pages
     should be cached the same way.
+  - **Cold starts don't wake the database** (2026-12-01: the API scales to zero and was started ~80 times a day; the
+    database never slept and cost about $9 a day): with `DurableCache:BlobPrefixUri` set (Azure; env var on the API),
+    `IDurableCache` (BuildingBlocks `Persistence/DurableCache`: memory, then one JSON blob per key, then the source)
+    answers catalog lists, release calendars and a city's now-showing list (6 h / 1 h, so an import shows late by that
+    much); migrations are checked once per build (a note per module, keyed by its assembly's build id; delete the
+    `worker/cache/migrated-*` blobs after restoring or resetting the database); ideas and templates are served from the
+    code's seed definitions (`Experiences:FromDatabase` reads the tables); the key ring is read on first use, not at
+    start. Never put personal data in the durable cache. Unset (local, tests): no caching, every start checks.
+  - **Bots** (`web/src/proxy.ts`): self-declared bots get 403 everywhere except `/`, `/about`, `/p/…` and `/i/…`; every
+    page request logs one line (`visit GET /title/* person`: first path segment only, a bot's user agent, never IPs).
+  - **Azure settings:** database auto-pause 15 minutes; the log workspace is capped at 0.2 GB a day; EF command logs are
+    at Warning.
 - The Data Protection key ring (auth cookie, email-link tokens) is stored in `users.DataProtectionKeys` when a database is
   configured, so sign-ins survive restarts, scale-to-zero and multiple replicas.
 - Database tests (`tests/Scoutzo.Api.Tests/Database`) run against SQL Server in Testcontainers: Docker/OrbStack must be running.

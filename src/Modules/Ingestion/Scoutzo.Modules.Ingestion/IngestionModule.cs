@@ -1,5 +1,7 @@
 using System.Net.Http.Headers;
+using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Modules;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Ingestion.Endpoints;
 using Scoutzo.Modules.Ingestion.ExternalServices;
@@ -26,7 +28,7 @@ public sealed class IngestionModule : IModule
 
     public void RegisterServices(IServiceCollection services, IConfiguration configuration)
     {
-        services.AddOptions<TmdbOptions>().Bind(configuration.GetSection(TmdbOptions.Section));
+        services.AddSettings<TmdbOptions>(configuration, TmdbOptions.Section);
         services.AddHttpClient<TmdbClient>((sp, http) =>
             {
                 var options = sp.GetRequiredService<IOptions<TmdbOptions>>().Value;
@@ -37,6 +39,7 @@ public sealed class IngestionModule : IModule
                     http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
                 }
             })
+            .TrackProviderHealth("tmdb", "TMDB", sp => sp.GetRequiredService<IOptions<TmdbOptions>>().Value.IsConfigured)
             .AddStandardResilienceHandler();
         services.AddScoped<TmdbImportManager>();
         services.AddScoped<ITitleImporter>(sp => sp.GetRequiredService<TmdbImportManager>());
@@ -44,12 +47,13 @@ public sealed class IngestionModule : IModule
         // Places (plan v3 §6): Google Places when GooglePlaces:ApiKey is set (user-secrets), otherwise an adapter that
         // returns nothing, so the UI says places aren't available instead of inventing any. Read at resolve time.
         services.TryAddSingleton(TimeProvider.System);
-        services.AddOptions<GooglePlacesOptions>().Bind(configuration.GetSection(GooglePlacesOptions.Section));
+        services.AddSettings<GooglePlacesOptions>(configuration, GooglePlacesOptions.Section);
         services.AddHttpClient<GooglePlacesClient>((sp, http) =>
             {
                 http.BaseAddress = sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.BaseUrl;
                 http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
+            .TrackProviderHealth("google-places", "Google Places", sp => sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.IsConfigured)
             .AddStandardResilienceHandler();
         services.AddSingleton<NotConfiguredPlacesClient>();
         services.AddScoped<IPlacesClient>(sp => sp.GetRequiredService<IOptions<GooglePlacesOptions>>().Value.IsConfigured
@@ -64,7 +68,8 @@ public sealed class IngestionModule : IModule
         // ILiveDataSource (none yet). Each needs credentials, LiveData:Providers:{id}:Countries and the flag
         // FeatureManagement:LiveData.{id} before the registry will use it.
         services.AddFeatureManagement();
-        services.AddOptions<LiveDataOptions>().Bind(configuration.GetSection(LiveDataOptions.Section));
+        services.AddSettings<LiveDataOptions>(configuration, LiveDataOptions.Section)
+            .Validate<IConfiguration>((o, config) => LiveDataOptions.Problems(o, config).Count == 0, LiveDataOptions.InvalidMessage);
         services.AddScoped<LiveDataRegistry>();
         services.AddScoped<ILiveDataCoverage>(sp => sp.GetRequiredService<LiveDataRegistry>());
         services.AddScoped<IShowtimeProvider, ShowtimesManager>();
@@ -72,12 +77,13 @@ public sealed class IngestionModule : IModule
         // MovieGlu showtimes and booking links (MovieGlu:Client + MovieGlu:Territories:{country}; Sandbox in development).
         // One retry at most: every request counts against MovieGlu's quota.
         services.AddMemoryCache();
-        services.AddOptions<MovieGluOptions>().Bind(configuration.GetSection(MovieGluOptions.Section));
+        services.AddSettings<MovieGluOptions>(configuration, MovieGluOptions.Section);
         services.AddHttpClient<MovieGluClient>((sp, http) =>
             {
                 http.BaseAddress = sp.GetRequiredService<IOptions<MovieGluOptions>>().Value.BaseUrl;
                 http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             })
+            .TrackProviderHealth("movieglu", "MovieGlu", sp => sp.GetRequiredService<IOptions<MovieGluOptions>>().Value is { } m && m.Territories.Keys.Any(c => m.CredentialsFor(c) is not null))
             .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<MovieGluClient>());
 
@@ -85,11 +91,15 @@ public sealed class IngestionModule : IModule
         // composer. One retry at most (quotas); answers cached in memory only.
         services.AddScoped<IRoutingProvider, RoutingManager>();
         services.AddScoped<IWeatherProvider, WeatherManager>();
-        services.AddOptions<HereOptions>().Bind(configuration.GetSection(HereOptions.Section));
-        services.AddHttpClient<HereClient>().AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddSettings<HereOptions>(configuration, HereOptions.Section);
+        services.AddHttpClient<HereClient>()
+            .TrackProviderHealth("here", "HERE", sp => sp.GetRequiredService<IOptions<HereOptions>>().Value.IsConfigured)
+            .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<HereClient>());
-        services.AddOptions<WeatherApiOptions>().Bind(configuration.GetSection(WeatherApiOptions.Section));
-        services.AddHttpClient<WeatherApiClient>().AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
+        services.AddSettings<WeatherApiOptions>(configuration, WeatherApiOptions.Section);
+        services.AddHttpClient<WeatherApiClient>()
+            .TrackProviderHealth("weatherapi", "WeatherAPI", sp => sp.GetRequiredService<IOptions<WeatherApiOptions>>().Value.IsConfigured)
+            .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<WeatherApiClient>());
     }
 

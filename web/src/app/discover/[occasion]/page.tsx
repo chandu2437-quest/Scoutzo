@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import { PlanItNow } from "@/components/plan-it-now";
+import { ChooseCityButton } from "@/components/choose-city-button";
+import { OccasionWorkspace, type WorkspaceFilm } from "@/components/occasion-workspace";
+import { getFeatures } from "@/lib/api/context";
+import { getNowShowing } from "@/lib/api/discovery";
+import { workspaceSections } from "@/lib/workspaces";
 import { getPlannableFor } from "@/lib/api/experiences";
 import { LateHour, localDate, tomorrow, weekendDate } from "@/lib/plan-link";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import {
@@ -224,6 +229,24 @@ async function Discover({
   if (!occasion) notFound();
   const plannable = await getPlannableFor(occasion.code, location.country);
 
+  const features = await getFeatures();
+  // Vacation is trip discovery once it is on (flag V3.Trips): destinations for your days and budget, not an idea grid.
+  if (occasion.code === "vacation" && features.trips) redirect("/trips");
+  const sections = features.workspaces ? workspaceSections[occasion.code] : undefined;
+  if (sections) {
+    return (
+      <Workspace
+        occasion={occasion}
+        occasions={occasions}
+        sections={sections}
+        headline={(configs[occasion.code] ?? defaultConfig).headline}
+        location={location}
+        timeZone={time.timeZone}
+        browserZone={time.browserZone}
+      />
+    );
+  }
+
   const config = configs[occasion.code] ?? defaultConfig;
   const offers = (f: Filter) => config.filters.includes(f);
   // Only known values reach the API; anything else is ignored rather than shown as an error.
@@ -392,7 +415,7 @@ async function Discover({
       </nav>
 
       <header className="flex items-center gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">
           {config.headline}
         </h1>
         {config.tag && <SectionTag>{config.tag}</SectionTag>}
@@ -920,4 +943,124 @@ function DiscoverSkeleton() {
       <ExperienceGridSkeleton />
     </div>
   );
+}
+
+type Occasions = Awaited<ReturnType<typeof getOccasions>>;
+type ViewerLocation = Awaited<ReturnType<typeof getViewerLocation>>;
+
+/**
+ * V3 occasion workspace (flag V3.Workspaces): one tap from Home to real results. The occasion's sections (films,
+ * cinemas, food, things to do) come first and react to each other; the editorial ideas follow as "More ideas".
+ */
+async function Workspace({
+  occasion,
+  occasions,
+  sections,
+  headline,
+  location,
+  timeZone,
+  browserZone,
+}: {
+  occasion: Occasions[number];
+  occasions: Occasions;
+  sections: (typeof workspaceSections)[string];
+  headline: string;
+  location: ViewerLocation;
+  timeZone: string;
+  browserZone: string | null;
+}) {
+  const needsFilms = (id: string) => sections.some((s) => s.kind === "films" && s.id === id);
+  const [showing, releases, popular, ideas] = await Promise.all([
+    needsFilms("now") ? getNowShowing(location.country, location.city) : null,
+    needsFilms("now")
+      ? getReleaseCalendar({ country: location.country, channel: "theatrical", from: isoDate(-42), to: isoDate(), order: "desc", pageSize: 40 })
+      : null,
+    needsFilms("stream")
+      ? searchCatalogItems({ language: location.language, releasedTo: isoDate(), sort: "popularity", pageSize: 24 })
+      : null,
+    recommend({
+      occasion: occasion.code,
+      country: location.country,
+      timeZone: browserZone,
+      setting: occasion.code === "stay-in" ? "atHome" : null,
+      goodFor: occasion.code === "date-night" ? "couple" : null,
+      maxCost: null,
+      maxMinutes: null,
+      interests: null,
+      limit: 24,
+    }),
+  ]);
+  // In cinemas: what the showtimes provider lists near the city; otherwise recent cinema releases, labelled as such.
+  const now: WorkspaceFilm[] = showing?.titles.length
+    ? showing.titles.map((t) => ({ id: t.id, title: t.title, posterPath: t.posterPath, note: null }))
+    : (releases?.items ?? []).map((e) => ({ id: e.itemId, title: e.title, posterPath: e.posterPath, note: `Released ${formatShortDate(e.releaseDate)}` }));
+  const stream: WorkspaceFilm[] = popular?.ok
+    ? popular.data.items.map((t) => ({ id: t.id, title: t.title, posterPath: t.posterPath, note: t.releaseYear ? String(t.releaseYear) : null }))
+    : [];
+  const films = { now: dedupe(now), stream: dedupe(stream) };
+  const nowSection = sections.find((s) => s.id === "now");
+  const shownSections = sections.map((s) =>
+    s === nowSection && !showing?.titles.length ? { ...s, title: "Recent cinema releases", hint: "No showtimes here: check the cinema" } : s,
+  );
+  const city = location.city;
+
+  return (
+    <div className="flex flex-col gap-4 sm:gap-6">
+      <TimeZoneSync current={browserZone} />
+      <nav
+        aria-label="Occasions"
+        className="-mx-4 flex items-center gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6"
+      >
+        {occasions.map((o) => (
+          <Link
+            key={o.code}
+            href={`/discover/${o.code}`}
+            aria-current={o.code === occasion.code ? "page" : undefined}
+            className={`-mb-px inline-flex h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm whitespace-nowrap transition ${
+              o.code === occasion.code ? "border-accent font-semibold text-fg" : "border-transparent text-muted hover:text-fg"
+            }`}
+          >
+            <OccasionIcon code={o.code} className="size-4" />
+            {o.name}
+          </Link>
+        ))}
+      </nav>
+      <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">{headline}</h1>
+
+      {city ? (
+        <OccasionWorkspace
+          occasion={occasion.code}
+          planName={occasion.name}
+          sections={shownSections}
+          films={films}
+          city={city}
+          country={location.country}
+          unit={location.country === "US" ? "miles" : "km"}
+          date={localDate(timeZone)}
+          note={showing?.attribution ?? undefined}
+        />
+      ) : (
+        <div className="rounded-xl border border-border bg-surface p-6 text-center">
+          <p className="font-medium">Choose your city to see places near you.</p>
+          <div className="mt-3 flex justify-center">
+            <ChooseCityButton />
+          </div>
+        </div>
+      )}
+
+      {(ideas?.results.length ?? 0) > 0 && (
+        <section aria-labelledby="more-ideas" className="space-y-2">
+          <h2 id="more-ideas" className="text-lg font-semibold tracking-tight">
+            More ideas
+          </h2>
+          <IdeaGrid ideas={ideas!.results} occasion={occasion.code} />
+        </section>
+      )}
+    </div>
+  );
+}
+
+function dedupe(films: WorkspaceFilm[]): WorkspaceFilm[] {
+  const seen = new Set<string>();
+  return films.filter((f) => !seen.has(f.id) && seen.add(f.id));
 }

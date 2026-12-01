@@ -20,5 +20,11 @@
     <ProjectReference Include="..\..\Modules\Collections\Scoutzo.Modules.Collections\Scoutzo.Modules.Collections.csproj" />
     <ProjectReference Include="..\..\Modules\Experiences\Scoutzo.Modules.Experiences\Scoutzo.Modules.Experiences.csproj" />
     <ProjectReference Include="..\..\Modules\Plans\Scoutzo.Modules.Plans\Scoutzo.Modules.Plans.csproj" />
+    <ProjectReference Include="..\..\Modules\Context\Scoutzo.Modules.Context\Scoutzo.Modules.Context.csproj" />
+    <ProjectReference Include="..\..\Modules\Travel\Scoutzo.Modules.Travel\Scoutzo.Modules.Travel.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Settings shared by the API and the Worker (config/), copied next to the app as shared/ (ScoutzoSettings). -->
+    <Content Include="..\..\..\config\appsettings*.json" Link="shared\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,3 +1,4 @@
+using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.Modules.Catalog.Contracts;
 using Scoutzo.Modules.Discovery.BusinessObjects;
@@ -19,6 +20,7 @@ internal sealed class NowShowingManager(
     ITitleImporter importer,
     CityPoints cityPoints,
     IMarkets markets,
+    IDurableCache durable,
     ILogger<NowShowingManager> logger)
 {
     public const int MaxImportsPerRequest = 3;
@@ -44,8 +46,17 @@ internal sealed class NowShowingManager(
         return errors;
     }
 
-    /// <summary>Call only after <see cref="Validate"/> returned no errors.</summary>
-    public async Task<NowShowingResponse> GetAsync(NowShowingRequest request, CancellationToken ct)
+    /// <summary>
+    /// Call only after <see cref="Validate"/> returned no errors. A city's list (no position) is the same for everyone:
+    /// where a durable cache is configured it is kept an hour, so a cold start doesn't wake the database to match films.
+    /// </summary>
+    public Task<NowShowingResponse> GetAsync(NowShowingRequest request, CancellationToken ct) =>
+        request.Latitude is null && !string.IsNullOrWhiteSpace(request.City)
+            ? durable.GetOrCreateAsync($"now-showing|{request.Country!.Trim().ToUpperInvariant()}|{request.City.Trim().ToLowerInvariant()}",
+                TimeSpan.FromHours(1), token => LoadAsync(request, token), ct)
+            : LoadAsync(request, ct);
+
+    private async Task<NowShowingResponse> LoadAsync(NowShowingRequest request, CancellationToken ct)
     {
         var country = markets.Find(request.Country!.Trim())!.Country;
         var support = (await coverage.GetCoverageAsync(country, ct)).Capabilities.First(c => c.Capability == LiveDataCapability.Showtimes);

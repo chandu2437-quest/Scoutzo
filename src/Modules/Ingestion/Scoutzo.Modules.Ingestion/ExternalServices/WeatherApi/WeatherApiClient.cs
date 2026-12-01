@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,8 +16,10 @@ internal sealed class WeatherApiOptions
 {
     public const string Section = "WeatherApi";
 
+    [Required]
     public Uri BaseUrl { get; set; } = new("https://api.weatherapi.com/v1/");
 
+    [Secret]
     public string? ApiKey { get; set; }
 
     /// <summary>A real key: not empty and not the provisioning placeholder "not-configured".</summary>

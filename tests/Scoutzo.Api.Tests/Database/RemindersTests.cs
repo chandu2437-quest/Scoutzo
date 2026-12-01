@@ -139,6 +139,76 @@ public class RemindersTests(SqlServerFixture db)
         Assert.DoesNotContain(heads, h => h.Contains("Lake Park", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_reminder_carries_the_forecast_for_the_plans_hours_and_flags_rain_or_warnings()
+    {
+        var (owner, email) = await OwnerAsync(confirm: true);
+        var created = await owner.PostAsJsonAsync("/api/plans", new
+        {
+            title = "Lake evening", timeZone = "Asia/Kolkata", startDate = $"{Day:yyyy-MM-dd}", clientDraftId = Guid.NewGuid(),
+            items = new object[]
+            {
+                new { itemType = "custom", title = "Walk", startsAt = $"{Day:yyyy-MM-dd}T19:00:00", endsAt = $"{Day:yyyy-MM-dd}T20:30:00", placeId = "ChIJpark", placeName = "Lake Park" },
+            },
+        });
+        var id = (await created.Json()).GetProperty("plan").GetProperty("id").GetGuid();
+        await ScheduleAsync(owner, id);
+        await owner.PutAsJsonAsync($"/api/plans/{id}/reminders", new { leadMinutes = new[] { 1440, 120 } });
+
+        var places = new HomePlacesTests.FakePlaces();
+        places.Known["ChIJpark"] = Place("ChIJpark", "Lake Park", [new OpeningPeriod(0, "00:00", null, null)]);
+        // 18:30 and 19:30 local are the hours the plan covers; the wet 22:30 hour is after it and doesn't count.
+        WeatherHour Hour(double offsetHours, double c, int rain, string condition) =>
+            new(Start.AddHours(offsetHours), "", c, rain, 10, condition, false);
+        WeatherForecast Forecast(int rain, params WeatherAlert[] alerts) => new("WeatherAPI.com", null, "Asia/Kolkata", [],
+            [Hour(-0.5, 27.4, 10, "Partly cloudy"), Hour(0.5, 25.6, rain, "Light rain"), Hour(3.5, 22, 95, "Heavy rain")], alerts, null, Start.AddHours(-24));
+
+        // The day before: a calm forecast is one plain line, and the subject is unchanged.
+        var calm = new RoutingWeatherTests.FakeWeather(Forecast(20));
+        await using (var scope = db.Factory.Services.CreateAsyncScope())
+        {
+            await ActivatorUtilities.CreateInstance<RemindersManager>(scope.ServiceProvider, new FixedTime(Start.AddHours(-24)), places, calm).SendDueAsync(CancellationToken.None);
+        }
+
+        var first = Assert.Single(Sent(email));
+        Assert.Equal("Tomorrow: Lake evening at 7 pm", first.Subject);
+        Assert.Contains("Forecast near Lake Park: partly cloudy, 26–27°C, 20% chance of rain (from WeatherAPI.com; forecasts change).", first.Paragraphs);
+        Assert.DoesNotContain(first.Paragraphs, p => p.StartsWith("Heads up:", StringComparison.Ordinal));
+        Assert.Equal((17.4, 78.4), calm.Asked); // the first place's position, rounded
+
+        // Two hours before: rain is now likely and a warning is in effect, so the email leads with it.
+        var warning = new WeatherAlert("Thunderstorm Warning", "Thunderstorm warning for Hyderabad", "Severe", null, Start.AddHours(-3), Start.AddHours(2), null, null);
+        var expired = new WeatherAlert("Heat Advisory", "Heat advisory", "Moderate", null, Start.AddHours(-30), Start.AddHours(-6), null, null);
+        await using (var scope = db.Factory.Services.CreateAsyncScope())
+        {
+            await ActivatorUtilities.CreateInstance<RemindersManager>(scope.ServiceProvider, new FixedTime(Start.AddHours(-2)), places,
+                new RoutingWeatherTests.FakeWeather(Forecast(70, warning, expired))).SendDueAsync(CancellationToken.None);
+        }
+
+        var second = Sent(email)[1];
+        Assert.Equal("Today: Lake evening at 7 pm (check the weather)", second.Subject);
+        var heads = Assert.Single(second.Paragraphs, p => p.StartsWith("Heads up:", StringComparison.Ordinal));
+        Assert.Contains("Official weather warning near Lake Park during your plan: Thunderstorm Warning.", heads);
+        Assert.Contains("Rain is likely during your plan (70% chance).", heads);
+        Assert.DoesNotContain("Heat Advisory", heads);
+        Assert.DoesNotContain("95%", heads);
+    }
+
+    [Fact]
+    public void The_weather_line_uses_the_plans_country_and_says_nothing_without_one_or_without_hours()
+    {
+        Assert.Equal("US", PlanWeather.CountryOf("USD", "Europe/London"));
+        Assert.Equal("IN", PlanWeather.CountryOf(null, "Asia/Kolkata"));
+        Assert.Equal("US", PlanWeather.CountryOf(null, "America/Chicago"));
+        Assert.Null(PlanWeather.CountryOf(null, "America/Toronto"));
+        Assert.Null(PlanWeather.CountryOf("EUR", "Europe/Paris"));
+
+        var forecast = new WeatherForecast("WeatherAPI.com", null, null, [], [new(Start, "", 20, 0, 5, "Clear", false)], [], null, Start);
+        Assert.Equal("Forecast near Klyde Warren Park: clear, 68°F, 0% chance of rain (from WeatherAPI.com; forecasts change).",
+            PlanWeather.Describe(forecast, Start, Start.AddHours(2), "US", "Klyde Warren Park")!.Text);
+        Assert.Null(PlanWeather.Describe(forecast, Start.AddDays(2), Start.AddDays(2).AddHours(2), "US", "x")); // beyond the forecast: no guess
+    }
+
     private static PlaceCandidate Place(string id, string name, IReadOnlyList<OpeningPeriod>? periods) =>
         new("google", id, name, "Restaurant", null, 17.4, 78.4, 4.5, 100, null, AvailabilityStatus.Unknown,
             ["Monday: 11:00 AM – 6:00 PM", "Tuesday: 11:00 AM – 6:00 PM", "Wednesday: 11:00 AM – 6:00 PM", "Thursday: 11:00 AM – 6:00 PM",

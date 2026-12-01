@@ -21,6 +21,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/providers/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How each outside provider has been answering this API process since it started.
+         * @description Per provider: status (notConfigured | noCallsYet | healthy | degraded | down), calls and failures, the median and 95th-percentile time of the latest successful calls, and when and how it last failed. Counts and timings only. In memory per process: a restart or another replica starts from zero, and the Worker keeps its own.
+         */
+        get: operations["Admin_GetProviderHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/users/preferences/options": {
         parameters: {
             query?: never;
@@ -1352,6 +1372,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/context/season": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Upcoming holidays, long weekends and today's seasonal campaign for a country and state, in the viewer's time zone.
+         * @description country: ISO 3166-1 alpha-2. region: state code without the country (TX, TG). timeZone: IANA zone that decides today (default: the country's main zone). Every holiday names its source.
+         */
+        get: operations["Context_GetSeason"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/context/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which V3 screens are switched on (FeatureManagement:V3.*), so the web shows new screens only when ready. */
+        get: operations["Context_GetFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the trip controls offer in a country: currency, budget slider bounds, trip styles and ways to travel. */
+        get: operations["Trips_GetOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The destination catalogue for a country, optionally narrowed by name or region (for the From / To pickers).
+         * @description Editorial entries: where a place is, the kinds of trip it suits, usual length of stay and best months. No prices or availability.
+         */
+        get: operations["Trips_ListDestinations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/discover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Destinations for a trip from a starting city: ranked candidates, near misses with their trade-offs and, with a destination, its outline.
+         * @description Hard limits first (drive time for the days, trip styles, fuel within budget), then a score (interests 30, usable time 20, season 15, evidence 10; budget fit is left out until stays are priced). Drive time and fuel are labelled estimates from straight-line distance; flights, trains, stays, food and activities are listed as missing, never as zero. The starting city is matched to the catalogue, otherwise looked up with the places provider (cached a day). Rate limited.
+         */
+        post: operations["Trips_Discover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/itinerary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A day-by-day itinerary for one destination: the journey out and back, a stay, meals and things to see with times, and a cost breakdown.
+         * @description Real places from the places provider (four searches per destination, kept in memory a few minutes), placed only where their regular hours cover the slot; unknown hours are marked unverified. The traveller's picks (choices: slot → place id) are never moved; send them again to replace or lock a stop, or to change the stay. Nothing is stored. Costs: fuel is an estimate, meals use the provider's published price ranges, everything else is notPriced (never zero). No availability is checked and nothing is booked. Rate limited.
+         */
+        post: operations["Trips_Itinerary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1445,6 +1579,9 @@ export interface components {
             longitude: null | number;
             timeZone: null | string;
             query?: null | string;
+            /** Format: double */
+            radiusKm?: null | number;
+            cursor?: null | string;
         };
         BrowsePlacesResponse: {
             available: boolean;
@@ -1455,7 +1592,12 @@ export interface components {
             near: null | string;
             places: components["schemas"]["NearbyPlace"][];
             note: null | string;
+            nextCursor?: null | string;
+            /** Format: double */
+            radiusKm?: null | number;
         };
+        /** @enum {unknown} */
+        BudgetBasis: "group" | "perPerson";
         /** @enum {unknown} */
         CandidateStatus: "ready" | "partial" | "ideaOnly";
         CandidateStep: {
@@ -1635,6 +1777,26 @@ export interface components {
             notes?: null | string;
             status?: null | string;
         };
+        Destination: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            region: string;
+            country: string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            styles: string[];
+            /** Format: int32 */
+            minNights: number;
+            /** Format: int32 */
+            maxNights: number;
+            bestMonths: number[];
+            summary: string;
+            airport: null | components["schemas"]["TripAirport"];
+        };
         ExperienceCandidate: {
             id: string;
             label: string;
@@ -1730,6 +1892,11 @@ export interface components {
         ExtrasDecisionRequest: {
             approve: null | boolean;
         };
+        Features: {
+            workspaces: boolean;
+            seasonalHome: boolean;
+            trips: boolean;
+        };
         ForgotPasswordRequest: {
             email: null | string;
         };
@@ -1785,6 +1952,13 @@ export interface components {
             capacity: null | number;
             /** Format: int32 */
             spotsLeft: null | number;
+        };
+        Holiday: {
+            /** Format: date */
+            date: string;
+            name: string;
+            regions: string[];
+            source: string;
         };
         /** @enum {unknown} */
         HomePlacesKind: "food" | "activity" | null;
@@ -1913,6 +2087,16 @@ export interface components {
             email: null | string;
             password: null | string;
         };
+        LongWeekend: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            bridgeDays: number;
+        };
         Market: {
             country: string;
             name: string;
@@ -2033,6 +2217,16 @@ export interface components {
             closeDay: null | number;
             closeTime: null | string;
         };
+        OutlineDay: {
+            /** Format: int32 */
+            day: number;
+            title: string;
+            items: components["schemas"]["OutlineItem"][];
+        };
+        OutlineItem: {
+            kind: string;
+            label: string;
+        };
         PagedResultOfAvailabilityChange: {
             items: components["schemas"]["AvailabilityChange"][];
             /** Format: int32 */
@@ -2121,6 +2315,7 @@ export interface components {
             photo?: null | components["schemas"]["PlacePhoto"];
             periods?: null | components["schemas"]["OpeningPeriod"][];
             businessStatus?: components["schemas"]["PlaceBusinessStatus"];
+            priceRange?: null | components["schemas"]["PlacePriceRange"];
         };
         PlaceExtras: {
             summary: null | string;
@@ -2433,6 +2628,35 @@ export interface components {
             text: string;
             disclosure: null | string;
         };
+        ProviderHealthReport: {
+            id: string;
+            name: string;
+            status: components["schemas"]["ProviderHealthStatus"];
+            /** Format: int64 */
+            calls: number;
+            /** Format: int64 */
+            failures: number;
+            /** Format: int32 */
+            recentCalls: number;
+            /** Format: int32 */
+            recentFailures: number;
+            /** Format: int32 */
+            medianMs: null | number;
+            /** Format: int32 */
+            p95Ms: null | number;
+            /** Format: date-time */
+            lastSuccessAt: null | string;
+            /** Format: date-time */
+            lastFailureAt: null | string;
+            lastFailureKind: null | string;
+        };
+        ProviderHealthResponse: {
+            /** Format: date-time */
+            since: string;
+            providers: components["schemas"]["ProviderHealthReport"][];
+        };
+        /** @enum {unknown} */
+        ProviderHealthStatus: "notConfigured" | "noCallsYet" | "healthy" | "degraded" | "down";
         RecentSearchesResponse: {
             items: components["schemas"]["RecentSearchItem"][];
         };
@@ -2638,6 +2862,27 @@ export interface components {
         SchedulePlanRequest: {
             acknowledgedWarnings?: null | string[];
             timeChoices?: null | components["schemas"]["PlanTimeChoice"][];
+        };
+        SeasonalCampaign: {
+            key: string;
+            title: string;
+            subtitle: string;
+            holiday: components["schemas"]["Holiday"];
+            longWeekend: null | components["schemas"]["LongWeekend"];
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            occasions: string[];
+        };
+        SeasonResponse: {
+            /** Format: date */
+            today: string;
+            timeZone: string;
+            campaign: null | components["schemas"]["SeasonalCampaign"];
+            upcoming: components["schemas"]["Holiday"][];
+            longWeekends: components["schemas"]["LongWeekend"][];
+            notes: string[];
         };
         SetPlanItemPlaceRequest: {
             placeId: null | string;
@@ -2927,6 +3172,252 @@ export interface components {
         };
         /** @enum {unknown} */
         TravelMode: "car" | "walk" | "scooter";
+        TripAirport: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            km: number;
+        };
+        TripBudget: {
+            /** Format: double */
+            groupTotal: number;
+            /** Format: double */
+            perPerson: number;
+            currency: string;
+            basis: components["schemas"]["BudgetBasis"];
+        };
+        TripBudgetRequest: {
+            /** Format: double */
+            amount: number;
+            basis: null | components["schemas"]["BudgetBasis"];
+        };
+        TripCandidate: {
+            destination: components["schemas"]["Destination"];
+            /** Format: int32 */
+            score: number;
+            reasons: string[];
+            travel: components["schemas"]["TripTravel"];
+            /** Format: int32 */
+            nights: number;
+            costs: components["schemas"]["TripCostEstimate"][];
+            /** Format: double */
+            leftAfterKnownCosts: null | number;
+            /** Format: double */
+            leftPerPersonPerNight: null | number;
+            missing: string[];
+            inSeason: boolean;
+            tradeOffs: components["schemas"]["TripTradeOff"][];
+        };
+        TripCostEstimate: {
+            component: string;
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            currency: string;
+            basis: string;
+        };
+        TripCostLine: {
+            component: string;
+            label: string;
+            /** Format: double */
+            low: null | number;
+            /** Format: double */
+            high: null | number;
+            status: string;
+            basis: string;
+        };
+        TripDestinationPlan: {
+            candidate: components["schemas"]["TripCandidate"];
+            outline: components["schemas"]["OutlineDay"][];
+            searchArea: string;
+        };
+        TripDiscoverRequest: {
+            country: null | string;
+            origin: null | components["schemas"]["TripOrigin"];
+            destination: null | string;
+            /** Format: int32 */
+            days: null | number;
+            /** Format: int32 */
+            people: null | number;
+            mode: null | components["schemas"]["TripMode"];
+            budget: null | components["schemas"]["TripBudgetRequest"];
+            styles: null | string[];
+            /** Format: date */
+            startDate: null | string;
+            /** Format: double */
+            maxTravelHours: null | number;
+            sort: null | components["schemas"]["TripSort"];
+        };
+        TripDiscoverResponse: {
+            origin: null | components["schemas"]["TripOriginResolved"];
+            budget: null | components["schemas"]["TripBudget"];
+            /** Format: int32 */
+            days: number;
+            /** Format: int32 */
+            people: number;
+            candidates: components["schemas"]["TripCandidate"][];
+            nearMisses: components["schemas"]["TripCandidate"][];
+            destination: null | components["schemas"]["TripDestinationPlan"];
+            widen: components["schemas"]["WidenSuggestion"][];
+            assumptions: string[];
+            distanceUnit: string;
+        };
+        TripItineraryDay: {
+            /** Format: int32 */
+            day: number;
+            /** Format: date */
+            date: string;
+            title: string;
+            items: components["schemas"]["TripItineraryItem"][];
+        };
+        TripItineraryItem: {
+            slot: string;
+            kind: string;
+            title: string;
+            /** Format: date-time */
+            start: null | string;
+            /** Format: date-time */
+            end: null | string;
+            place: null | components["schemas"]["TripPlace"];
+            hours: null | string;
+            note: null | string;
+            leg: null | components["schemas"]["TripLeg"];
+            alternatives: components["schemas"]["TripPlace"][];
+            chosen: boolean;
+        };
+        TripItineraryRequest: {
+            trip: null | components["schemas"]["TripDiscoverRequest"];
+            choices: null | {
+                [key: string]: string;
+            };
+            avoid: null | string[];
+            /** Format: time */
+            leaveAt?: null | string;
+            /** Format: time */
+            homeBy?: null | string;
+        };
+        TripItineraryResponse: {
+            origin: components["schemas"]["TripOriginResolved"];
+            destination: components["schemas"]["Destination"];
+            /** Format: date */
+            startDate: string;
+            startDateAssumed: boolean;
+            /** Format: int32 */
+            people: number;
+            travel: components["schemas"]["TripTravel"];
+            stay: null | components["schemas"]["TripPlace"];
+            stayOptions: components["schemas"]["TripPlace"][];
+            days: components["schemas"]["TripItineraryDay"][];
+            costs: components["schemas"]["TripCostLine"][];
+            /** Format: double */
+            knownLow: null | number;
+            /** Format: double */
+            knownHigh: null | number;
+            currency: string;
+            budget: null | components["schemas"]["TripBudget"];
+            warnings: string[];
+            assumptions: string[];
+            placesSource: null | string;
+            distanceUnit: string;
+        };
+        TripLeg: {
+            /** Format: int32 */
+            minutes: number;
+            /** Format: int32 */
+            distanceMeters: number;
+            mode: string;
+            source: string;
+        };
+        /** @enum {unknown} */
+        TripMode: "any" | "drive" | "fly" | "train";
+        TripModeOption: {
+            mode: components["schemas"]["TripMode"];
+            label: string;
+            note: null | string;
+        };
+        TripOptions: {
+            country: string;
+            currency: string;
+            distanceUnit: string;
+            /** Format: double */
+            budgetMin: number;
+            /** Format: double */
+            budgetMax: number;
+            /** Format: double */
+            budgetStep: number;
+            /** Format: double */
+            budgetDefault: number;
+            /** Format: int32 */
+            defaultDays: number;
+            /** Format: int32 */
+            defaultPeople: number;
+            styles: components["schemas"]["TripStyle"][];
+            modes: components["schemas"]["TripModeOption"][];
+        };
+        TripOrigin: {
+            city: null | string;
+            region: null | string;
+        };
+        TripOriginResolved: {
+            label: string;
+            source: string;
+        };
+        TripPlace: {
+            placeId: string;
+            name: string;
+            category: null | string;
+            address: null | string;
+            /** Format: double */
+            latitude: number;
+            /** Format: double */
+            longitude: number;
+            /** Format: double */
+            rating: null | number;
+            /** Format: int32 */
+            ratingCount: null | number;
+            /** Format: int32 */
+            priceLevel: null | number;
+            priceRange: null | components["schemas"]["TripPriceRange"];
+            mapsUrl: string;
+            photo: null | components["schemas"]["TripPlacePhoto"];
+            hoursLine: null | string;
+        };
+        TripPlacePhoto: {
+            name: string;
+            authorName: null | string;
+            authorUrl: null | string;
+        };
+        TripPriceRange: {
+            /** Format: double */
+            min: null | number;
+            /** Format: double */
+            max: null | number;
+            currency: string;
+        };
+        /** @enum {unknown} */
+        TripSort: "best" | "travelTime" | "cost" | null;
+        TripStyle: {
+            code: string;
+            label: string;
+        };
+        TripTradeOff: {
+            code: string;
+            message: string;
+        };
+        TripTravel: {
+            mode: components["schemas"]["TripMode"];
+            /** Format: int32 */
+            distanceKm: number;
+            /** Format: int32 */
+            oneWayMinutes: null | number;
+            isEstimate: boolean;
+            label: string;
+            searchUrl: null | string;
+            /** Format: int32 */
+            roadKm: null | number;
+            routeProvider: null | string;
+        };
         UpdateMeRequest: {
             displayName: null | string;
             country: null | string;
@@ -3051,6 +3542,11 @@ export interface components {
             instruction: null | string;
             description: null | string;
         };
+        WidenSuggestion: {
+            field: string;
+            value: string;
+            label: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3077,6 +3573,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Market"][];
                 };
+            };
+        };
+    };
+    Admin_GetProviderHealth: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderHealthResponse"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -6000,6 +6533,193 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    Context_GetSeason: {
+        parameters: {
+            query?: {
+                country?: string;
+                region?: string;
+                timeZone?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Context_GetFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Features"];
+                };
+            };
+        };
+    };
+    Trips_GetOptions: {
+        parameters: {
+            query?: {
+                country?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripOptions"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Trips_ListDestinations: {
+        parameters: {
+            query?: {
+                country?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Trips_Discover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripDiscoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDiscoverResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Trips_Itinerary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripItineraryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripItineraryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
             };
         };
     };

@@ -29,6 +29,7 @@ import {
   timePart,
 } from "@/lib/experience-plan";
 import { newKey } from "@/lib/plan-builder";
+import { ExternalIcon } from "@/components/icons";
 
 export type PlannerTemplate = {
   slug: string;
@@ -747,7 +748,7 @@ function StepCard({
         {p && (
           <p className={s ? "text-sm" : "font-semibold"}>
             <a href={p.mapsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
-              {p.name} ↗
+              {p.name} <ExternalIcon />
             </a>
           </p>
         )}
@@ -772,7 +773,7 @@ function StepCard({
               disabled={pending}
               className="h-9 rounded-lg border border-accent px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-fg disabled:opacity-60"
             >
-              {pending ? "Checking…" : `Book on ${evidence?.provider ?? "the provider"} ↗`}
+              {pending ? "Checking…" : <>Book on {evidence?.provider ?? "the provider"} <ExternalIcon /></>}
             </button>
           )}
           {onChange && (
@@ -792,7 +793,7 @@ function StepCard({
               rel="noopener noreferrer"
               className="inline-flex h-9 items-center rounded-lg border border-accent px-3 text-xs font-semibold text-accent hover:bg-accent hover:text-accent-fg"
             >
-              Where to watch ↗
+              Where to watch <ExternalIcon />
             </a>
           )}
           {evidence && (
@@ -1026,7 +1027,7 @@ function Alternatives({
                     {clock(timePart(a.step.start))}–{clock(timePart(a.step.end))} ·{" "}
                     {p ? (
                       <a href={p.mapsUrl} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
-                        {p.name} ↗
+                        {p.name} <ExternalIcon />
                       </a>
                     ) : (
                       a.step.label

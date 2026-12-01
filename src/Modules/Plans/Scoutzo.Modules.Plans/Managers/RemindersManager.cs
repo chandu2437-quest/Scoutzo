@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Scoutzo.Modules.Ingestion.Contracts;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -19,9 +20,11 @@ internal sealed class ReminderOptions
     /// How early a reminder may go out, matching how often the Worker runs (hourly in Azure: a "2 hours before" reminder
     /// arrives 2–3 hours before). Never later than its due time while the Worker is running.
     /// </summary>
+    [Range(0, 240)]
     public int SendAheadMinutes { get; set; } = 60;
 
     /// <summary>Delivery attempts per plan start before giving up (dead-lettered).</summary>
+    [Range(1, 20)]
     public int MaxAttempts { get; set; } = 4;
 
     /// <summary>The web app's address for the email's link (shared with account emails: <c>App:PublicUrl</c>).</summary>
@@ -34,6 +37,7 @@ internal sealed class ReminderOptions
     public Uri? WakeupBlobUri { get; set; }
 
     /// <summary>The Worker checks the database at least this often even when the note says nothing is due.</summary>
+    [Range(1, 168)]
     public int FullCheckHours { get; set; } = 24;
 }
 
@@ -51,6 +55,7 @@ internal sealed class RemindersManager(
     IUserContacts contacts,
     IEmailSender email,
     IPlacesProvider places,
+    IWeatherProvider weather,
     IReminderWakeupNote note,
     ReminderNudge nudge,
     IOptions<ReminderOptions> options,
@@ -232,8 +237,9 @@ internal sealed class RemindersManager(
             return;
         }
 
-        var checks = await ChecksAsync(plan, now, ct);
-        var status = await email.SendAsync(Message(plan, start, now, contact, new Uri(baseUrl, $"/plans/{plan.Id}"), checks), ct);
+        var (checks, facts) = await ChecksAsync(plan, now, ct);
+        var forecast = await WeatherAsync(plan, start, facts, now, ct);
+        var status = await email.SendAsync(Message(plan, start, now, contact, new Uri(baseUrl, $"/plans/{plan.Id}"), checks, forecast), ct);
         if (status != EmailSendStatus.Failed)
         {
             // NotConfigured (local development) counts as done: the sender logged it, and retrying wouldn't change anything.
@@ -262,10 +268,11 @@ internal sealed class RemindersManager(
     /// "Changed since you planned", for the email: each place step checked against the provider's live facts (one lookup per
     /// place, at most <see cref="MaxPlaceChecks"/>; nothing stored). A provider failure leaves the reminder as it was.
     /// </summary>
-    private async Task<IReadOnlyList<string>> ChecksAsync(PlanRecord plan, DateTimeOffset now, CancellationToken ct)
+    private async Task<(IReadOnlyList<string> Checks, IReadOnlyList<(string Name, PlanPlaceFacts Facts)> Places)> ChecksAsync(PlanRecord plan, DateTimeOffset now, CancellationToken ct)
     {
         var found = new List<string>();
         var facts = new Dictionary<string, PlanPlaceFacts?>();
+        var located = new List<(string Name, PlanPlaceFacts Facts)>();
         foreach (var item in plan.OrderedItems.Where(i => i.PlaceId is not null).Take(MaxPlaceChecks))
         {
             if (!facts.TryGetValue(item.PlaceId!, out var f))
@@ -284,6 +291,10 @@ internal sealed class RemindersManager(
                 }
 
                 facts[item.PlaceId!] = f;
+                if (f is { Latitude: not null, Longitude: not null })
+                {
+                    located.Add((item.PlaceName ?? item.Title, f));
+                }
             }
 
             if (PlaceCheck.Check(item, f, now) is { } check)
@@ -292,12 +303,40 @@ internal sealed class RemindersManager(
             }
         }
 
-        return found;
+        return (found, located);
     }
 
     private const int MaxPlaceChecks = 8;
 
-    private static EmailMessage Message(PlanRecord plan, PlanStart start, DateTimeOffset now, UserContact contact, Uri link, IReadOnlyList<string> checks)
+    /// <summary>
+    /// The forecast for the plan's hours at its first place with a known position (already looked up for the checks above):
+    /// one forecast request per email, nothing stored. No place, no country, no provider or a provider failure: no weather
+    /// line, and the reminder goes out as it was.
+    /// </summary>
+    private async Task<PlanWeatherNote?> WeatherAsync(PlanRecord plan, PlanStart start, IReadOnlyList<(string Name, PlanPlaceFacts Facts)> located, DateTimeOffset now, CancellationToken ct)
+    {
+        if (located.Count == 0 || PlanWeather.CountryOf(plan.Currency, plan.TimeZoneId) is not { } country)
+        {
+            return null;
+        }
+
+        var (name, at) = located[0];
+        var (from, to) = PlanWeather.Window(plan, start.Utc, start.HasTime);
+        try
+        {
+            // Today, tomorrow and (for a plan running past midnight) the day after: within the provider's free forecast range.
+            var days = Math.Clamp((int)Math.Ceiling((to - now).TotalDays) + 1, 1, 3);
+            var forecast = await weather.ForecastAsync(country, Math.Round(at.Latitude!.Value, 2), Math.Round(at.Longitude!.Value, 2), days, ct);
+            return forecast is null ? null : PlanWeather.Describe(forecast, from, to, country, name);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(e, "Plan reminder: weather check failed for plan {PlanId}", plan.Id);
+            return null;
+        }
+    }
+
+    private static EmailMessage Message(PlanRecord plan, PlanStart start, DateTimeOffset now, UserContact contact, Uri link, IReadOnlyList<string> checks, PlanWeatherNote? forecast)
     {
         // Worded from the plan's own date, not the reminder's lead (a late day-before reminder can go out on the day).
         var zone = PlanTime.FindZone(plan.TimeZoneId) ?? TimeZoneInfo.Utc;
@@ -305,7 +344,7 @@ internal sealed class RemindersManager(
         var day = DateOnly.FromDateTime(start.Local);
         var when = day == today ? "Today" : day == today.AddDays(1) ? "Tomorrow" : "Coming up";
         var startText = start.HasTime ? $" at {Clock(start.Local)}" : "";
-        var subject = $"{when}: {plan.Title}{startText}{(checks.Count > 0 ? " (check a stop)" : "")}";
+        var subject = $"{when}: {plan.Title}{startText}{(checks.Count > 0 ? " (check a stop)" : forecast is { HeadsUp: true } ? " (check the weather)" : "")}";
         var steps = plan.OrderedItems.Take(8).Select(i =>
             $"{(i.StartsAtLocal is { } at ? $"{Clock(at)} · " : "")}{i.Title}{(i.PlaceName is { } place && !string.Equals(place, i.Title, StringComparison.OrdinalIgnoreCase) ? $" at {place}" : "")}");
         var paragraphs = new List<string>
@@ -314,6 +353,11 @@ internal sealed class RemindersManager(
         };
         // Heads-ups first, so they're seen before the steps (and the subject says so).
         paragraphs.AddRange(checks.Select(c => $"Heads up: {c} Open your plan to change it."));
+        if (forecast is not null)
+        {
+            paragraphs.Add(forecast.HeadsUp ? $"Heads up: {forecast.Text}" : forecast.Text);
+        }
+
         paragraphs.AddRange(steps);
         if (plan.Items.Count > 8)
         {

@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { browsePlaces, type BrowsePlacesResponse } from "@/app/actions/places";
 import { SearchIcon } from "./icons";
 import { cached, chip, PlaceCard } from "./idea-places";
 import { RemoveMark } from "./applied-chip";
 import { LoadError } from "./load-error";
 import { ShowMoreList } from "./show-more-list";
+import { appendPage } from "@/lib/workspace";
 import {
   noPlaceFilters,
   PlaceToolbar,
@@ -214,7 +215,29 @@ export function PlacesBrowser({
   ];
   const nearMe = position !== null && area === null;
 
-  const filtered = (result?.places ?? []).filter(
+  // Further pages of this search, one per "Load more" tap (each is one more provider search).
+  const [more, setMore] = useState<{ key: string; places: BrowsePlacesResponse["places"]; cursor: string | null; status: "idle" | "busy" | "failed" } | null>(null);
+  const further = more?.key === requestKey ? more : null;
+  const places = useMemo(() => appendPage(result?.places ?? [], further?.places ?? [], (p) => p.place.externalId), [result, further]);
+  const nextCursor = further ? further.cursor : (result?.nextCursor ?? null);
+  const loadMore = () => {
+    if (!nextCursor || further?.status === "busy") return;
+    const key = requestKey;
+    const before = further?.places ?? [];
+    setMore({ key, places: before, cursor: nextCursor, status: "busy" });
+    browsePlaces({ category, kind, query, area, latitude: position?.latitude ?? null, longitude: position?.longitude ?? null, cursor: nextCursor }).then((page) =>
+      // An answer for a search the page has moved on from is dropped when read (the key no longer matches).
+      setMore((current) =>
+        current?.key !== key
+          ? current
+          : page
+            ? { key, places: appendPage(before, page.places, (p) => p.place.externalId), cursor: page.nextCursor ?? null, status: "idle" }
+            : { key, places: before, cursor: nextCursor, status: "failed" },
+      ),
+    );
+  };
+
+  const filtered = places.filter(
     (p) =>
       (!filters.openNow || p.place.availabilityStatus === "open") &&
       (filters.minRating === null ||
@@ -243,7 +266,7 @@ export function PlacesBrowser({
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{copy.headline}</h1>
+      <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight">{copy.headline}</h1>
       {/* One bar: what (dish, cuisine or activity) · area · Near me · Filters; then one line of shortcuts. */}
       <PlaceToolbar
         lead={
@@ -333,7 +356,7 @@ export function PlacesBrowser({
                 ? `${result.title} ${result.near ?? ""}`.trim()
                 : "Finding places…"}
             </h2>
-            {result?.provider && result.places.length > 0 && (
+            {result?.provider && places.length > 0 && (
               <div className="flex items-center gap-2 text-xs text-muted">
                 <div
                   role="radiogroup"
@@ -360,9 +383,9 @@ export function PlacesBrowser({
                   ))}
                 </div>
                 <span className="whitespace-nowrap">
-                  {shown.length === result.places.length
+                  {shown.length === places.length
                     ? shown.length
-                    : `${shown.length} of ${result.places.length}`}{" "}
+                    : `${shown.length} of ${places.length}`}{" "}
                   · {result.provider}
                 </span>
               </div>
@@ -409,6 +432,18 @@ export function PlacesBrowser({
               key={sort}
               initial={12}
               className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
+              after={
+                nextCursor ? (
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={further?.status === "busy"}
+                    className="mx-auto flex h-10 w-fit items-center rounded-full border border-border bg-surface px-5 text-sm font-medium hover:border-accent hover:text-accent disabled:opacity-60"
+                  >
+                    {further?.status === "busy" ? "Loading more…" : further?.status === "failed" ? "Couldn't load more. Try again" : "Load more"}
+                  </button>
+                ) : null
+              }
             >
               {shown.map((p) => (
                 <li key={p.place.externalId}>

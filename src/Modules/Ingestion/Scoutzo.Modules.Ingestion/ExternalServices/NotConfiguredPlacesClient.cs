@@ -15,6 +15,9 @@ internal sealed class NotConfiguredPlacesClient : IPlacesClient
     public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<PlaceCandidate>>([]);
 
+    public Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) =>
+        Task.FromResult(new PlacePage([], null));
+
     public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) =>
         Task.FromResult<PlaceExtras?>(null);
 

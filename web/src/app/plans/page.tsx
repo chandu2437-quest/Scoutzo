@@ -18,7 +18,7 @@ export default function PlansPage(props: PageProps<"/plans">) {
   return (
     <div className="flex flex-col gap-4 sm:gap-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h1 className="text-gradient w-fit text-2xl font-bold tracking-tight sm:text-3xl">
           My plans
         </h1>
         <p className="text-sm text-muted">

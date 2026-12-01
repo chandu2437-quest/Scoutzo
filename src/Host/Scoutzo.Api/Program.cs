@@ -2,12 +2,15 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.OpenApi;
 using System.Text.Json.Serialization;
+using Scoutzo.BuildingBlocks.Http;
 using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Security;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Availability;
 using Scoutzo.Modules.Catalog;
 using Scoutzo.Modules.Collections;
+using Scoutzo.Modules.Context;
 using Scoutzo.Modules.Discovery;
 using Scoutzo.Modules.Enrichment;
 using Scoutzo.Modules.Experiences;
@@ -15,9 +18,10 @@ using Scoutzo.Modules.Ingestion;
 using Scoutzo.Modules.Notifications;
 using Scoutzo.Modules.Plans;
 using Scoutzo.Modules.Releases;
+using Scoutzo.Modules.Travel;
 using Scoutzo.Modules.Users;
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args).AddScoutzoSharedSettings();
 
 // Modules are registered here. scripts/new-module.sh adds new ones between the markers.
 IModule[] modules =
@@ -34,6 +38,8 @@ IModule[] modules =
     new CollectionsModule(),
     new ExperiencesModule(),
     new PlansModule(),
+    new ContextModule(),
+    new TravelModule(),
     // </modules>
 ];
 builder.Services.AddScoutzoMarkets(builder.Configuration);
@@ -82,6 +88,7 @@ await app.InitializeScoutzoModulesAsync();
 
 app.MapHealthChecks("/health");
 app.MapMarketsEndpoint();
+app.MapProviderHealthEndpoint();
 app.MapScoutzoModules();
 
 app.Run();

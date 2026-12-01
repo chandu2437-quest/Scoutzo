@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -14,10 +16,13 @@ internal sealed class HereOptions
 {
     public const string Section = "Here";
 
+    [Required]
     public Uri RouterUrl { get; set; } = new("https://router.hereapi.com/v8/");
 
+    [Required]
     public Uri ReverseGeocodeUrl { get; set; } = new("https://revgeocode.search.hereapi.com/v1/");
 
+    [Secret]
     public string? ApiKey { get; set; }
 
     /// <summary>A real key: not empty and not the provisioning placeholder "not-configured".</summary>

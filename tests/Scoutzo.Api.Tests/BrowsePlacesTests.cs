@@ -72,6 +72,52 @@ public class BrowsePlacesTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
     }
 
     [Fact]
+    public async Task More_places_come_a_page_at_a_time_with_the_cursor()
+    {
+        var (fake, client) = WithFakePlaces();
+        var request = new { category = "restaurants", country = "IN", city = "Hyderabad", area = "Gachibowli" };
+
+        var first = await Browse(client, request);
+        Assert.Equal("p.next", first.GetProperty("nextCursor").GetString());
+        Assert.Equal("g1", first.GetProperty("places")[0].GetProperty("place").GetProperty("externalId").GetString());
+
+        var second = await Browse(client, new { request.category, request.country, request.city, request.area, cursor = "p.next" });
+        Assert.Equal("g2", second.GetProperty("places")[0].GetProperty("place").GetProperty("externalId").GetString());
+        Assert.Equal(JsonValueKind.Null, second.GetProperty("nextCursor").ValueKind);
+        Assert.Equal([null, "p.next"], fake.Cursors);
+        Assert.Equal(fake.Queries[0], fake.Queries[1]); // the same search, continued
+    }
+
+    [Fact]
+    public async Task A_chosen_radius_is_a_limit_around_the_position_or_the_city_centre()
+    {
+        var (fake, client) = WithFakePlaces();
+
+        var nearMe = await Browse(client, new { category = "restaurants", country = "IN", latitude = 17.4123, longitude = 78.4488, radiusKm = 3.2 });
+        Assert.Equal(3.2, nearMe.GetProperty("radiusKm").GetDouble());
+        Assert.True(fake.Last!.WithinRadiusOnly);
+        Assert.Equal(3200, fake.Last.RadiusMeters);
+
+        // No position: the city's centre (looked up once and kept), and the city no longer goes into the words.
+        var inCity = await Browse(client, new { category = "restaurants", country = "US", city = "Lewisville", radiusKm = 5 });
+        Assert.Equal(5, inCity.GetProperty("radiusKm").GetDouble());
+        Assert.Equal(33.046, fake.Last!.Latitude);
+        Assert.Null(fake.Last.City);
+        Assert.True(fake.Last.WithinRadiusOnly);
+
+        // A typed area has no centre: the search is by name and the answer says no distance was applied.
+        var area = await Browse(client, new { category = "restaurants", country = "US", city = "Lewisville", area = "Old Town", radiusKm = 5 });
+        Assert.Equal(JsonValueKind.Null, area.GetProperty("radiusKm").ValueKind);
+        Assert.False(fake.Last!.WithinRadiusOnly);
+        Assert.Equal("Old Town, Lewisville", fake.Last.City);
+
+        // Without a radius nothing changes: the distance stays a preference.
+        await Browse(client, new { category = "restaurants", country = "IN", latitude = 17.4123, longitude = 78.4488 });
+        Assert.False(fake.Last!.WithinRadiusOnly);
+        Assert.Equal(10_000, fake.Last.RadiusMeters);
+    }
+
+    [Fact]
     public async Task Without_a_provider_or_a_place_nothing_is_invented()
     {
         var none = await Browse(Client(factory), new { category = "restaurants", country = "IN", city = "Hyderabad" });
@@ -97,6 +143,7 @@ public class BrowsePlacesTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
     {
         public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken ct) => Task.FromResult(new PlacesProviderStatus(true, "Fake"));
         public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken ct) => throw new HttpRequestException("provider down");
+        public Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken ct) => throw new HttpRequestException("provider down");
         public Task<PlaceExtras?> GetExtrasAsync(string placeId, CancellationToken ct) => Task.FromResult<PlaceExtras?>(null);
         public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken ct) => Task.FromResult<PlaceCandidate?>(null);
 
@@ -112,6 +159,10 @@ public class BrowsePlacesTests(ScoutzoApiFactory factory) : IClassFixture<Scoutz
     [InlineData("""{ "category": "activities", "kind": "skydiving" }""")]
     [InlineData("""{ "category": "activities", "latitude": 17.4 }""")]
     [InlineData("""{ "category": "activities", "query": "   " }""")]
+    [InlineData("""{ "category": "activities", "radiusKm": 0.5 }""")]
+    [InlineData("""{ "category": "activities", "radiusKm": 80 }""")]
+    [InlineData("""{ "category": "activities", "cursor": "p" }""")]
+    [InlineData("""{ "category": "activities", "cursor": "p.to ken" }""")]
     [InlineData("""{ "category": "restaurants", "query": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }""")]
     public async Task Invalid_requests_are_400(string json)
     {

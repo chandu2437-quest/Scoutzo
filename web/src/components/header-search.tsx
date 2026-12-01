@@ -6,12 +6,13 @@ import { rememberSearch } from "@/app/actions/searches";
 import { CompassIcon, SearchIcon, UtensilsIcon } from "./icons";
 import { OccasionIcon } from "./occasion-icon";
 
-type Target = "movies" | "restaurants" | "activities";
+type Target = "movies" | "restaurants" | "activities" | "trips";
 
 const targets: { key: Target; label: string; Icon: (p: { className?: string }) => React.ReactNode }[] = [
   { key: "movies", label: "Movies & shows", Icon: ({ className }) => <OccasionIcon code="movie-night" className={className} /> },
   { key: "restaurants", label: "Restaurants", Icon: UtensilsIcon },
   { key: "activities", label: "Activities", Icon: CompassIcon },
+  { key: "trips", label: "Trips", Icon: ({ className }) => <OccasionIcon code="vacation" className={className} /> },
 ];
 
 /** What the empty box cycles through, so people see it searches more than titles. */
@@ -22,8 +23,11 @@ const foodWords =
 const activityWords =
   /\b(park|museum|gallery|bowling|karting|go[- ]?kart|trek|trekking|hike|hiking|trail|lake|zoo|spa|massage|yoga|gym|swimming|pool|sports?|cricket|football|badminton|tennis|escape room|arcade|gaming|board games?|paintball|trampoline|amusement|water park|theme park|workshop|class|pottery|painting|dance|concert|live music|comedy|karaoke|nightlife|club|lounge|shopping|mall|market|temple|fort|palace|planetarium|observatory|boating|cycling|picnic)\b/i;
 
-/** The likeliest place for a search: food words → restaurants, things to do → activities, anything else → movies. */
-function guess(q: string): Target {
+const tripWords = /\b(trips?|getaways?|vacations?|holidays?|road trip|weekend away|hill stations?|resorts?|travel)\b/i;
+
+/** The likeliest place for a search: trip words → trips (when offered), food words → restaurants, things to do → activities, anything else → movies. */
+function guess(q: string, trips: boolean): Target {
+  if (trips && tripWords.test(q)) return "trips";
   if (foodWords.test(q)) return "restaurants";
   if (activityWords.test(q)) return "activities";
   return "movies";
@@ -31,14 +35,15 @@ function guess(q: string): Target {
 
 function hrefFor(target: Target, q: string): string {
   const query = encodeURIComponent(q);
-  return target === "movies" ? `/browse?q=${query}` : `/${target}?q=${query}`;
+  return target === "movies" ? `/browse?q=${query}` : `/${target}?q=${query}`; // trips: the page looks for a destination of that name
 }
 
 /**
  * The header search for everything: movies and series, restaurants and activities. While typing, a short menu offers
- * the three, the likeliest first (Enter picks it). Movie searches are remembered for signed-in viewers (best effort).
+ * them, the likeliest first (Enter picks it). Movie searches are remembered for signed-in viewers (best effort).
+ * `trips` adds destinations (flag V3.Trips).
  */
-export function HeaderSearch() {
+export function HeaderSearch({ trips = false }: { trips?: boolean }) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,8 +60,9 @@ export function HeaderSearch() {
   }, [q, open]);
 
   const query = q.trim();
-  const first = guess(query);
-  const options = [targets.find((t) => t.key === first)!, ...targets.filter((t) => t.key !== first)];
+  const offered = trips ? targets : targets.filter((t) => t.key !== "trips");
+  const first = guess(query, trips);
+  const options = [offered.find((t) => t.key === first)!, ...offered.filter((t) => t.key !== first)];
   const showMenu = open && query.length > 0;
 
   const go = (target: Target) => {

@@ -8,6 +8,10 @@ namespace Scoutzo.Modules.Ingestion.Contracts;
 /// <param name="OpenNow">Only places the provider reports as open now.</param>
 /// <param name="MinRating">Only places rated at least this (1–5).</param>
 /// <param name="MaxPriceLevel">Only places at or below this price level (0 free … 4 very expensive).</param>
+/// <param name="WithinRadiusOnly">
+/// Around a point: only places inside the radius (the viewer chose the distance). Otherwise the radius is a preference
+/// and nearby results beyond it may be returned.
+/// </param>
 public sealed record PlaceQuery(
     string TextQuery,
     string Country,
@@ -19,7 +23,11 @@ public sealed record PlaceQuery(
     int Limit,
     bool OpenNow = false,
     double? MinRating = null,
-    int? MaxPriceLevel = null);
+    int? MaxPriceLevel = null,
+    bool WithinRadiusOnly = false);
+
+/// <summary>One page of a search. <paramref name="NextCursor"/> asks for the next page of the same query; null when there is none.</summary>
+public sealed record PlacePage(IReadOnlyList<PlaceCandidate> Places, string? NextCursor);
 
 /// <summary>A provider photo reference. The image itself is fetched through <see cref="IPlacesProvider.GetPhotoUriAsync"/>.</summary>
 /// <param name="Name">The provider's photo resource name, e.g. "places/ChIJ…/photos/Aap…".</param>
@@ -60,6 +68,7 @@ public sealed record PlaceReview(
 /// <param name="WeekdayHours">Opening hours per weekday as the provider words them, Monday first.</param>
 /// <param name="Summary">The provider's short editorial description, if it has one.</param>
 /// <param name="Highlights">Provider-reported features, e.g. "Takes reservations", "Outdoor seating", "Live music".</param>
+/// <param name="PriceRange">The provider's price range per person, when it reports one.</param>
 public sealed record PlaceCandidate(
     string ProviderId,
     string ExternalId,
@@ -81,7 +90,8 @@ public sealed record PlaceCandidate(
     DateTimeOffset RetrievedAtUtc,
     PlacePhoto? Photo = null,
     IReadOnlyList<OpeningPeriod>? Periods = null,
-    PlaceBusinessStatus BusinessStatus = PlaceBusinessStatus.Unknown);
+    PlaceBusinessStatus BusinessStatus = PlaceBusinessStatus.Unknown,
+    PlacePriceRange? PriceRange = null);
 
 /// <summary>
 /// One opening span in the place's local time, as the provider reports its regular hours. Days: 0 = Sunday … 6 = Saturday.
@@ -134,6 +144,12 @@ public interface IPlacesProvider
     Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken);
 
     Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A search that can be continued: the first page with no cursor, then the page a <see cref="PlacePage.NextCursor"/>
+    /// points to, with the same query. Each page is one billed provider request, so ask for the next only when the viewer does.
+    /// </summary>
+    Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken);
 
     /// <summary>
     /// Reviews, description and features for one place (by <see cref="PlaceCandidate.ExternalId"/>). Searches leave these

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Scoutzo.Modules.Collections.BusinessObjects;
 
 namespace Scoutzo.Modules.Collections.Managers;
@@ -8,9 +9,13 @@ namespace Scoutzo.Modules.Collections.Managers;
 /// </summary>
 public sealed class Limits
 {
+    public const string Section = "Collections:Limits";
+
     public const int MaxNameLength = CollectionRecord.MaxNameLength;
 
+    [Range(1, 1_000)]
     public int MaxCollections { get; set; } = 20;
 
+    [Range(1, 100_000)]
     public int MaxItemsPerCollection { get; set; } = 500;
 }

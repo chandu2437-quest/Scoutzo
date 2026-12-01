@@ -1,5 +1,6 @@
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Users.Contracts;
 using Scoutzo.Modules.Users.DataObjects;
 using Scoutzo.Modules.Users.Endpoints;
@@ -37,6 +38,14 @@ public sealed class UsersModule : IModule
         // when one is configured, so sign-ins and links survive restarts, scale-to-zero and multiple replicas.
         // Decided at resolve time, so test hosts can override the connection string.
         services.AddDataProtection().SetApplicationName("Scoutzo");
+        // Data Protection reads its key ring as the app starts. With the ring in the database that woke the serverless
+        // database on every start, even for visitors who never sign in: the ring is now read on first use instead
+        // (a sign-in cookie, an email link). Nothing about the keys or their protection changes.
+        foreach (var warmUp in services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+                     && d.ImplementationType?.Name == "DataProtectionHostedService").ToList())
+        {
+            services.Remove(warmUp);
+        }
         services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp => new ConfigureOptions<KeyManagementOptions>(options =>
         {
             if (ModuleDatabase.IsConfigured(sp.GetRequiredService<IConfiguration>()))
@@ -76,7 +85,7 @@ public sealed class UsersModule : IModule
         services.Configure<EmailConfirmationTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromDays(AccountEmails.VerificationLinkDays));
 
         services.AddMemoryCache();
-        services.AddOptions<AppLinkOptions>().Bind(configuration.GetSection(AppLinkOptions.Section));
+        services.AddSettings<AppLinkOptions>(configuration, AppLinkOptions.Section);
         // Repositories: preferences in SQL Server when a database is configured (signing in needs one anyway).
         services.AddSingleton<EmptyPreferencesRepository>();
         services.AddScoped<PreferencesRepository>();

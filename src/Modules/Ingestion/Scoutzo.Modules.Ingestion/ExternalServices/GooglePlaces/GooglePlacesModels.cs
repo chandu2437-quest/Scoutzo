@@ -3,7 +3,7 @@ namespace Scoutzo.Modules.Ingestion.ExternalServices.GooglePlaces;
 // The subset of the Places API (New) Text Search response we request via the field mask.
 // https://developers.google.com/maps/documentation/places/web-service/text-search
 
-internal sealed record GoogleSearchResponse(IReadOnlyList<GooglePlace>? Places);
+internal sealed record GoogleSearchResponse(IReadOnlyList<GooglePlace>? Places, string? NextPageToken = null);
 
 internal sealed record GoogleText(string? Text, string? LanguageCode);
 
@@ -88,4 +88,5 @@ internal sealed record GooglePlace(
     bool? Takeout,
     bool? Delivery,
     IReadOnlyList<GooglePhoto>? Photos = null,
-    string? BusinessStatus = null);
+    string? BusinessStatus = null,
+    GooglePriceRange? PriceRange = null);

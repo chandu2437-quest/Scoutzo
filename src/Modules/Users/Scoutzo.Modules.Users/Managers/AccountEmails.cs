@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text;
 using Scoutzo.Modules.Notifications.Contracts;
 using Scoutzo.Modules.Users.DataObjects;
@@ -15,6 +16,7 @@ internal sealed class AppLinkOptions
     public const string Section = "App";
 
     /// <summary>The web app's public address, e.g. https://scoutzo.app (local: http://localhost:3000).</summary>
+    [Required]
     public Uri? PublicUrl { get; set; }
 }
 

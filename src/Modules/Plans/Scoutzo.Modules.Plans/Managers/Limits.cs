@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Scoutzo.Modules.Plans.BusinessObjects;
 
 namespace Scoutzo.Modules.Plans.Managers;
@@ -8,12 +9,16 @@ namespace Scoutzo.Modules.Plans.Managers;
 /// </summary>
 public sealed class Limits
 {
+    public const string Section = "Plans:Limits";
+
     public const int MaxTitleLength = PlanRecord.MaxTitleLength;
 
     public const int MaxNotesLength = PlanRecord.MaxNotesLength;
 
+    [Range(1, 10_000)]
     public int MaxPlans { get; set; } = 100;
 
+    [Range(1, 200)]
     public int MaxItemsPerPlan { get; set; } = 30;
 
     /// <summary>Guests on an event (names only).</summary>

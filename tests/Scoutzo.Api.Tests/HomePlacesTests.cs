@@ -150,6 +150,18 @@ public class HomePlacesTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoA
             return Task.FromResult(result);
         }
 
+        /// <summary>Cursors received by paged searches; a first page offers "p.next", the page after it nothing.</summary>
+        public List<string?> Cursors { get; } = [];
+
+        public async Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken)
+        {
+            Cursors.Add(cursor);
+            var first = await SearchAsync(query, cancellationToken);
+            return cursor is null
+                ? new PlacePage(first, "p.next")
+                : new PlacePage([first[0] with { ExternalId = "g2", Name = "Second Page Place" }], null);
+        }
+
         public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) => Task.FromResult<PlaceExtras?>(null);
 
         /// <summary>Known places by id (for plans that keep only the id).</summary>

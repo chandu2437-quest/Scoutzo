@@ -1,7 +1,8 @@
-using Microsoft.Extensions.Configuration;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Scoutzo.BuildingBlocks.Jobs;
 
@@ -14,6 +15,7 @@ public sealed class JobRunnerOptions
     public bool Once { get; set; }
 
     /// <summary>Minutes between runs when not <see cref="Once"/> (local development).</summary>
+    [Range(1, 1440)]
     public int IntervalMinutes { get; set; } = 5;
 }
 
@@ -21,12 +23,12 @@ public sealed class JobRunnerOptions
 /// Runs every module's <see cref="IScheduledJob"/>, each in its own scope; one failing job doesn't stop the others. With
 /// <c>Once</c> the process exits afterwards (exit code 1 when a job failed, so the platform records the failure).
 /// </summary>
-public sealed class JobRunner(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, IConfiguration configuration, ILogger<JobRunner> logger)
+public sealed class JobRunner(IServiceScopeFactory scopes, IHostApplicationLifetime lifetime, IOptions<JobRunnerOptions> settings, ILogger<JobRunner> logger)
     : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var options = configuration.GetSection(JobRunnerOptions.Section).Get<JobRunnerOptions>() ?? new JobRunnerOptions();
+        var options = settings.Value;
         do
         {
             var failed = await RunAllAsync(stoppingToken);
@@ -37,7 +39,7 @@ public sealed class JobRunner(IServiceScopeFactory scopes, IHostApplicationLifet
                 return;
             }
 
-            await Task.Delay(TimeSpan.FromMinutes(Math.Max(1, options.IntervalMinutes)), stoppingToken);
+            await Task.Delay(TimeSpan.FromMinutes(options.IntervalMinutes), stoppingToken);
         }
         while (!stoppingToken.IsCancellationRequested);
     }

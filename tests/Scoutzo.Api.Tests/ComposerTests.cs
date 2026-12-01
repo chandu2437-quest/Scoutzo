@@ -392,6 +392,9 @@ public class ComposerTests(ScoutzoApiFactory factory) : IClassFixture<ScoutzoApi
     {
         public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) => Task.FromResult(new PlacesProviderStatus(true, "Google Maps"));
 
+        public async Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) =>
+            new(await SearchAsync(query, cancellationToken), null);
+
         public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<PlaceCandidate>>(this.FirstOrDefault(p => query.TextQuery.Contains(p.Key, StringComparison.OrdinalIgnoreCase)).Value ?? []);
 

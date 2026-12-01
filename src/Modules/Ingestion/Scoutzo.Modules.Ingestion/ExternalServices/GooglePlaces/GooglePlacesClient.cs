@@ -1,3 +1,5 @@
+using Scoutzo.BuildingBlocks.Settings;
+using System.ComponentModel.DataAnnotations;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Scoutzo.Modules.Ingestion.Contracts;
@@ -10,8 +12,10 @@ internal sealed class GooglePlacesOptions
 {
     public const string Section = "GooglePlaces";
 
+    [Secret]
     public string? ApiKey { get; set; }
 
+    [Required]
     public Uri BaseUrl { get; set; } = new("https://places.googleapis.com/v1/");
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
@@ -25,14 +29,14 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
 {
     // Google bills each request at the tier of the most expensive field in the mask
     // (https://developers.google.com/maps/documentation/places/web-service/usage-and-billing). So searches ask only for
-    // what a list card shows (the "Enterprise" tier: rating, price, hours, website), and the costlier "Atmosphere" fields
+    // what a list card shows (the "Enterprise" tier: rating, price level and range, hours, website), and the costlier "Atmosphere" fields
     // (reviews, editorial summary, amenities) are fetched for one place only when the viewer opens it.
 
     /// <summary>Fields for search results (list cards and combinations).</summary>
     internal const string SearchFieldMask =
         "places.id,places.displayName,places.formattedAddress,places.location,places.rating,places.userRatingCount," +
         "places.priceLevel,places.primaryTypeDisplayName,places.currentOpeningHours.openNow,places.regularOpeningHours.weekdayDescriptions,places.regularOpeningHours.periods," +
-        "places.googleMapsUri,places.websiteUri,places.photos,places.businessStatus";
+        "places.googleMapsUri,places.websiteUri,places.photos,places.businessStatus,places.priceRange";
 
     /// <summary>
     /// Fields for one place's details dialog (Place Details). They are already billed at the Enterprise + Atmosphere tier,
@@ -62,11 +66,22 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
 
     public string? ProviderName => IsConfigured ? "Google Maps" : null;
 
-    public async Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) =>
+        (await SearchAsync(query, null, paged: false, cancellationToken)).Places;
+
+    /// <summary>
+    /// The same search, continued: Google returns up to 20 places a page and a token for the next (60 in all). The token
+    /// only works with the request it came from, so the cursor also says which of the two searches below produced it
+    /// ("t." the typed one, "p." the plain one). Each page is one billed request.
+    /// </summary>
+    public Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) =>
+        SearchAsync(query, cursor, paged: true, cancellationToken);
+
+    private async Task<PlacePage> SearchAsync(PlaceQuery query, string? cursor, bool paged, CancellationToken cancellationToken)
     {
         if (!IsConfigured)
         {
-            return [];
+            return new PlacePage([], null);
         }
 
         var hasPoint = query.Latitude is not null && query.Longitude is not null;
@@ -94,36 +109,73 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
             // Free places carry no price level at Google, so the filter starts at "inexpensive".
             body["priceLevels"] = PriceLevels.Skip(1).Take(Math.Clamp(maxPrice, 1, 4)).ToArray();
         }
+
         if (hasPoint)
         {
-            body["locationBias"] = new
+            var radius = (double)Math.Clamp(query.RadiusMeters, 500, 50_000);
+            if (query.WithinRadiusOnly)
             {
-                circle = new
+                // A chosen distance is a limit, not a preference. Text Search restricts only to a rectangle, so ask for
+                // the box around the circle; WithinReach then drops its corners.
+                body["locationRestriction"] = new { rectangle = BoxAround(query.Latitude!.Value, query.Longitude!.Value, radius) };
+            }
+            else
+            {
+                body["locationBias"] = new
                 {
-                    center = new { latitude = query.Latitude, longitude = query.Longitude },
-                    radius = (double)Math.Clamp(query.RadiusMeters, 500, 50_000),
-                },
-            };
+                    circle = new { center = new { latitude = query.Latitude, longitude = query.Longitude }, radius },
+                };
+            }
         }
 
         // Searches for a clear kind of place (a park, a museum) keep only places of that type, so a "park" search doesn't
         // bring an office called "… Park". If nothing of that type is near, one plain search follows.
-        if (IncludedTypes.TryGetValue(query.TextQuery.Trim(), out var type))
+        IncludedTypes.TryGetValue(query.TextQuery.Trim(), out var type);
+        Dictionary<string, object?> Typed() => new(body) { ["includedType"] = type, ["strictTypeFiltering"] = true };
+
+        if (cursor is not null)
         {
-            var typed = new Dictionary<string, object?>(body) { ["includedType"] = type, ["strictTypeFiltering"] = true };
-            var found = WithinReach(await SearchTextAsync(typed, cancellationToken), query);
-            if (found.Count > 0)
+            var typed = cursor.StartsWith("t.", StringComparison.Ordinal);
+            if (cursor.Length < 3 || (!typed && !cursor.StartsWith("p.", StringComparison.Ordinal)) || (typed && type is null))
+            {
+                return new PlacePage([], null);
+            }
+
+            var next = typed ? Typed() : body;
+            next["pageToken"] = cursor[2..];
+            return await SearchTextAsync(next, query, typed ? "t." : "p.", paged, cancellationToken);
+        }
+
+        if (type is not null)
+        {
+            var found = await SearchTextAsync(Typed(), query, "t.", paged, cancellationToken);
+            if (found.Places.Count > 0)
             {
                 return found;
             }
         }
 
-        return WithinReach(await SearchTextAsync(body, cancellationToken), query);
+        return await SearchTextAsync(body, query, "p.", paged, cancellationToken);
+    }
+
+    /// <summary>The latitude/longitude box that just contains a circle (Google's "low" and "high" corners).</summary>
+    internal static object BoxAround(double latitude, double longitude, double radiusMeters)
+    {
+        const double MetersPerDegree = 111_320;
+        var dLat = radiusMeters / MetersPerDegree;
+        var dLng = radiusMeters / (MetersPerDegree * Math.Max(0.01, Math.Cos(latitude * Math.PI / 180)));
+        static double Wrap(double lng) => lng > 180 ? lng - 360 : lng < -180 ? lng + 360 : lng;
+        return new
+        {
+            low = new { latitude = Math.Max(-90, latitude - dLat), longitude = Wrap(longitude - Math.Min(dLng, 179)) },
+            high = new { latitude = Math.Min(90, latitude + dLat), longitude = Wrap(longitude + Math.Min(dLng, 179)) },
+        };
     }
 
     /// <summary>
     /// Google's location bias only prefers the area; when little matches nearby it fills up with far-away places (a museum in
-    /// another city). Around a point, keep what's within three times the search radius (at least 25 km).
+    /// another city). Around a point, keep what's within three times the search radius (at least 25 km), or within the
+    /// radius itself when the viewer chose it.
     /// </summary>
     internal static IReadOnlyList<PlaceCandidate> WithinReach(IReadOnlyList<PlaceCandidate> found, PlaceQuery query)
     {
@@ -132,7 +184,7 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
             return found;
         }
 
-        var reach = Math.Max(query.RadiusMeters * 3, 25_000);
+        var reach = query.WithinRadiusOnly ? Math.Clamp(query.RadiusMeters, 500, 50_000) : Math.Max(query.RadiusMeters * 3, 25_000);
         return [.. found.Where(p => p.Latitude is not { } plat || p.Longitude is not { } plng || DistanceMeters(lat, lng, plat, plng) <= reach)];
     }
 
@@ -161,18 +213,21 @@ internal sealed class GooglePlacesClient(HttpClient http, IOptions<GooglePlacesO
         ["yoga studio"] = "yoga_studio",
     };
 
-    private async Task<IReadOnlyList<PlaceCandidate>> SearchTextAsync(Dictionary<string, object?> body, CancellationToken cancellationToken)
+    private async Task<PlacePage> SearchTextAsync(
+        Dictionary<string, object?> body, PlaceQuery query, string cursorPrefix, bool paged, CancellationToken cancellationToken)
     {
         // "./" keeps "places:searchText" relative: on its own, the colon makes it parse as a URI scheme.
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("./places:searchText", UriKind.Relative)) { Content = JsonContent.Create(body, options: Json) };
         request.Headers.Add("X-Goog-Api-Key", options.Value.ApiKey!.Trim());
-        request.Headers.Add("X-Goog-FieldMask", SearchFieldMask);
+        // The page token isn't a billed field; it is asked for only by searches that can be continued.
+        request.Headers.Add("X-Goog-FieldMask", paged ? SearchFieldMask + ",nextPageToken" : SearchFieldMask);
 
         using var response = await http.SendAsync(request, cancellationToken);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<GoogleSearchResponse>(Json, cancellationToken);
         var now = time.GetUtcNow();
-        return [.. (result?.Places ?? []).Select(p => GooglePlacesMapper.ToCandidate(p, now)).OfType<PlaceCandidate>()];
+        IReadOnlyList<PlaceCandidate> places = [.. (result?.Places ?? []).Select(p => GooglePlacesMapper.ToCandidate(p, now)).OfType<PlaceCandidate>()];
+        return new PlacePage(WithinReach(places, query), paged && !string.IsNullOrEmpty(result?.NextPageToken) ? cursorPrefix + result.NextPageToken : null);
     }
 
     /// <summary>
@@ -330,7 +385,8 @@ internal static class GooglePlacesMapper
                 "CLOSED_TEMPORARILY" => PlaceBusinessStatus.ClosedTemporarily,
                 "CLOSED_PERMANENTLY" => PlaceBusinessStatus.ClosedPermanently,
                 _ => PlaceBusinessStatus.Unknown,
-            });
+            },
+            PriceRange(p.PriceRange));
     }
 
     /// <summary>Google's regular hours as spans; null when it gave none (hours unknown, never assumed open).</summary>

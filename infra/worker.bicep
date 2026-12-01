@@ -13,6 +13,10 @@ param location string = resourceGroup().location
 @description('The Worker image, e.g. questacr….azurecr.io/worker:<sha>.')
 param workerImage string
 
+@description('Which settings the Worker loads (config/appsettings.{name}.json): Production, or Staging for UAT.')
+@allowed(['Production', 'Staging'])
+param appEnvironment string = 'Production'
+
 @description('The web app\'s public address, for the link in reminder emails.')
 param publicUrl string = 'https://scoutzo.app'
 
@@ -81,10 +85,13 @@ resource identityCanUseBlobs 'Microsoft.Authorization/roleAssignments@2022-04-01
 }
 
 var wakeupBlobUri = '${storage.properties.primaryEndpoints.blob}worker/reminders.json'
+// Where the API keeps its durable cache (public lists, the "this build is migrated" notes): small JSON blobs.
+var cacheBlobPrefixUri = '${storage.properties.primaryEndpoints.blob}worker/cache'
 
-// Only what the Worker needs: the database, the email provider, and Google Places (reminders re-check each stop's hours).
+// Only what the Worker needs: the database, the email provider, Google Places (reminders re-check each stop's hours)
+// and WeatherAPI.com (reminders carry the forecast for the plan's hours).
 var workerSecrets = [
-  for s in ['sql-connection-string', 'zeptomail-api-key', 'google-places-key']: {
+  for s in ['sql-connection-string', 'zeptomail-api-key', 'google-places-key', 'weatherapi-api-key']: {
     name: s
     keyVaultUrl: 'https://${names.vault}${environment().suffixes.keyvaultDns}/secrets/${s}'
     identity: identity.id
@@ -123,9 +130,9 @@ resource worker 'Microsoft.App/jobs@2024-03-01' = {
             { name: 'ConnectionStrings__Scoutzo', secretRef: 'sql-connection-string' }
             { name: 'ZeptoMail__ApiKey', secretRef: 'zeptomail-api-key' }
             { name: 'GooglePlaces__ApiKey', secretRef: 'google-places-key' }
+            { name: 'WeatherApi__ApiKey', secretRef: 'weatherapi-api-key' }
             { name: 'App__PublicUrl', value: publicUrl }
-            // Migrations are the API's job.
-            { name: 'Database__MigrateOnStartup', value: 'false' }
+            { name: 'DOTNET_ENVIRONMENT', value: appEnvironment }
             { name: 'Reminders__WakeupBlobUri', value: wakeupBlobUri }
             // Which managed identity DefaultAzureCredential uses (the apps' user-assigned one).
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
@@ -139,4 +146,5 @@ resource worker 'Microsoft.App/jobs@2024-03-01' = {
 
 output workerName string = worker.name
 output wakeupBlobUri string = wakeupBlobUri
+output cacheBlobPrefixUri string = cacheBlobPrefixUri
 output identityClientId string = identity.properties.clientId

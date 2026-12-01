@@ -12,6 +12,8 @@ internal interface IPlacesClient
 
     Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken);
 
+    Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken);
+
     Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken);
 
     Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken);

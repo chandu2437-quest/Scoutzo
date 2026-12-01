@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useId, useRef, useState } from "react";
 import { signOut } from "@/app/actions/auth";
-import { BookmarkIcon, CalendarIcon, CompassIcon, GridIcon, HelpIcon, InfoIcon, LogOutIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon, UtensilsIcon } from "./icons";
+import { BookmarkIcon, CalendarIcon, CompassIcon, GridIcon, HelpIcon, InfoIcon, LogOutIcon, MapPinIcon, MenuIcon, SettingsIcon, SlidersIcon, UserIcon, UtensilsIcon } from "./icons";
 import { ThemePicker } from "./theme-picker";
 import { useDismiss } from "./use-dismiss";
 
@@ -12,6 +12,7 @@ type MenuItem = { href: string; label: string; Icon: (p: { className?: string })
 const explore: MenuItem[] = [
   { href: "/restaurants", label: "Restaurants", Icon: UtensilsIcon },
   { href: "/activities", label: "Activities", Icon: CompassIcon },
+  { href: "/discover/vacation", label: "Trips", Icon: MapPinIcon },
   { href: "/browse", label: "Browse all titles", Icon: GridIcon },
   { href: "/new-and-leaving", label: "New & leaving", Icon: CalendarIcon },
 ];

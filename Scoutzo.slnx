@@ -19,6 +19,10 @@
     <Project Path="src/Modules/Collections/Scoutzo.Modules.Collections.Contracts/Scoutzo.Modules.Collections.Contracts.csproj" />
     <Project Path="src/Modules/Collections/Scoutzo.Modules.Collections/Scoutzo.Modules.Collections.csproj" />
   </Folder>
+  <Folder Name="/Modules/Context/">
+    <Project Path="src/Modules/Context/Scoutzo.Modules.Context.Contracts/Scoutzo.Modules.Context.Contracts.csproj" />
+    <Project Path="src/Modules/Context/Scoutzo.Modules.Context/Scoutzo.Modules.Context.csproj" />
+  </Folder>
   <Folder Name="/Modules/Discovery/">
     <Project Path="src/Modules/Discovery/Scoutzo.Modules.Discovery.Contracts/Scoutzo.Modules.Discovery.Contracts.csproj" />
     <Project Path="src/Modules/Discovery/Scoutzo.Modules.Discovery/Scoutzo.Modules.Discovery.csproj" />
@@ -46,6 +50,10 @@
   <Folder Name="/Modules/Releases/">
     <Project Path="src/Modules/Releases/Scoutzo.Modules.Releases.Contracts/Scoutzo.Modules.Releases.Contracts.csproj" />
     <Project Path="src/Modules/Releases/Scoutzo.Modules.Releases/Scoutzo.Modules.Releases.csproj" />
+  </Folder>
+  <Folder Name="/Modules/Travel/">
+    <Project Path="src/Modules/Travel/Scoutzo.Modules.Travel.Contracts/Scoutzo.Modules.Travel.Contracts.csproj" />
+    <Project Path="src/Modules/Travel/Scoutzo.Modules.Travel/Scoutzo.Modules.Travel.csproj" />
   </Folder>
   <Folder Name="/Modules/Users/">
     <Project Path="src/Modules/Users/Scoutzo.Modules.Users.Contracts/Scoutzo.Modules.Users.Contracts.csproj" />

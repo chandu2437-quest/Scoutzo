@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Scoutzo.BuildingBlocks.Persistence;
 
 namespace Scoutzo.BuildingBlocks.Modules;
 
@@ -17,6 +18,7 @@ public static class ModuleExtensions
         }
 
         services.AddSingleton(modules);
+        services.AddDurableCache();
         foreach (var module in modules)
         {
             module.RegisterServices(services, configuration);

@@ -1,6 +1,7 @@
 using Scoutzo.BuildingBlocks.Jobs;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Persistence;
+using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Plans.Endpoints;
 using Scoutzo.Modules.Plans.ExternalServices.WakeupNote;
 using Scoutzo.Modules.Plans.Managers;
@@ -30,14 +31,13 @@ public sealed class PlansModule : IModule
         services.AddScoped<IReminderRepository, ReminderRepository>();
 
         // Managers
-        services.AddOptions<Limits>().Bind(configuration.GetSection("Plans:Limits"));
+        services.AddSettings<Limits>(configuration, Limits.Section);
         services.AddMemoryCache();
         services.AddScoped<PlansManager>();
         services.AddScoped<RsvpManager>();
 
         // Reminders (Sprint 4): opted in on the plan page, sent by the Worker host's run of PlanRemindersJob.
-        services.AddOptions<ReminderOptions>()
-            .Bind(configuration.GetSection(ReminderOptions.Section))
+        services.AddSettings<ReminderOptions>(configuration, ReminderOptions.Section)
             .PostConfigure(o => o.PublicUrl ??= configuration.GetValue<Uri?>("App:PublicUrl"));
         services.AddSingleton<IReminderWakeupNote>(sp =>
             sp.GetRequiredService<IOptions<ReminderOptions>>().Value.WakeupBlobUri is { IsAbsoluteUri: true } blob
