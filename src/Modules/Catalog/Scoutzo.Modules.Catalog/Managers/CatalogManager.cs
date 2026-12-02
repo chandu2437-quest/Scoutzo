@@ -23,8 +23,9 @@ internal sealed class CatalogManager(ICatalogRepository catalog, TimeProvider ti
     public Task<PagedResult<CatalogItemSummary>> SearchItemsAsync(CatalogItemQuery query, CancellationToken cancellationToken) =>
         durable.GetOrCreateAsync($"catalog-items|{query}", ListsValidFor, ct => catalog.SearchItemsAsync(query, ct), cancellationToken);
 
+    /// <summary>A title's details: kept like the lists (title pages and the Movies page's featured titles ask for them).</summary>
     public Task<CatalogItemDetails?> GetItemAsync(Guid id, CancellationToken cancellationToken) =>
-        catalog.GetItemAsync(id, cancellationToken);
+        durable.GetOrCreateFoundAsync($"catalog-item|{id:N}", ListsValidFor, ct => catalog.GetItemAsync(id, ct), cancellationToken);
 
     public Task<IReadOnlyList<ContentKindItem>> GetKindsAsync(CancellationToken cancellationToken) =>
         durable.GetOrCreateAsync("catalog-kinds", ReferenceValidFor, catalog.GetKindsAsync, cancellationToken);

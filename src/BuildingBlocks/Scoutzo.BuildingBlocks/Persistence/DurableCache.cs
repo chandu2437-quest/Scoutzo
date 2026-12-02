@@ -165,6 +165,33 @@ internal sealed class BlobDurableCacheStore(Uri prefix) : IDurableCacheStore
 
 public static class DurableCacheExtensions
 {
+    /// <summary>
+    /// As <see cref="IDurableCache.GetOrCreateAsync"/>, but "not found" (null) is never kept: an unknown id asks the
+    /// source each time, so made-up ids can't fill the store and a title imported later shows at once.
+    /// </summary>
+    public static async Task<T?> GetOrCreateFoundAsync<T>(this IDurableCache cache, string key, TimeSpan validFor,
+        Func<CancellationToken, Task<T?>> create, CancellationToken cancellationToken)
+        where T : class
+    {
+        if (!cache.Enabled)
+        {
+            return await create(cancellationToken);
+        }
+
+        if (await cache.ReadAsync<T>(key, cancellationToken) is { } kept)
+        {
+            return kept;
+        }
+
+        var value = await create(cancellationToken);
+        if (value is not null)
+        {
+            await cache.WriteAsync(key, value, validFor, cancellationToken);
+        }
+
+        return value;
+    }
+
     /// <summary>Config key: the blob prefix durable entries are kept under. Unset = no durable cache.</summary>
     public const string BlobPrefixKey = "DurableCache:BlobPrefixUri";
 
