@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -126,6 +127,7 @@ export function TripWorkspace({
     const timer = setTimeout(() => {
       void discoverTrips(current).then((value) => {
         if (!latest.current.isLatest(ticket)) return; // a newer search is on its way: drop this one
+        if (value) track(current.to ? "trip_opened" : "trip_searched", "trips");
         setAnswer({ key, value: value ?? "error" });
       });
     }, 350);

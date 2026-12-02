@@ -7,6 +7,7 @@ using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Security;
 using Scoutzo.BuildingBlocks.Settings;
+using Scoutzo.Modules.Analytics;
 using Scoutzo.Modules.Availability;
 using Scoutzo.Modules.Catalog;
 using Scoutzo.Modules.Collections;
@@ -40,6 +41,7 @@ IModule[] modules =
     new PlansModule(),
     new ContextModule(),
     new TravelModule(),
+    new AnalyticsModule(),
     // </modules>
 ];
 builder.Services.AddScoutzoMarkets(builder.Configuration);

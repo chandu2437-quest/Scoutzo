@@ -174,7 +174,8 @@ the existing screens show.
 | Destination photos (owner picks and credits) | ⬜ owner task |
 | Provider health | ✅ 2026-11-30 (`GET /api/admin/providers/health`) |
 | Weather in reminders | ✅ 2026-11-30 (departure/traffic reminders not built: see §12) |
-| Partner submissions/moderation, analytics | ⬜ |
+| Analytics | ✅ first slice 2026-12-02 (§20): anonymous funnel steps and outbound clicks |
+| Partner submissions/moderation | ⬜ (needs an owner decision: who may submit, and who reviews) |
 | Live hotel/flight/event providers, commercial redirects, AI refinement | ⬜ (needs contracts and pricing) |
 
 ## 6. Acceptance tests
@@ -392,3 +393,26 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
 - **Left in the tracker:** destination photos (owner), regional India holidays (needs a verified calendar), departure
   reminders (owner decision, §12), partner submissions and analytics, live price providers (contracts), and turning
   `V3.Trips` on in production (owner).
+
+
+## 20. Analytics, first slice (2026-12-02)
+
+- **What:** a new `Analytics` module. `POST /api/analytics/events` records one anonymous event from a fixed vocabulary:
+  funnel steps (`idea_planned`, `trip_searched`, `trip_opened`, `plan_started`, `plan_saved`, `plan_scheduled`,
+  `plan_shared`, `calendar_added`) and `outbound_click` (kind of link: maps, directions, website, booking, showtimes,
+  streaming, hotel, flight, car, reference; provider as a slug), with the screen and the market. Unknown values are a 400.
+- **Decisions (mine, for the owner to confirm):**
+  - **No database table.** Events are counted in memory per process and written as one log line each; the log
+    workspace is the lasting record. A write per click would keep the serverless database awake (see the cost work).
+  - **Nothing personal, by construction:** no user, session, id, address, search text or position is accepted.
+  - **On by default** behind `Analytics.Events`; with the flag off events are accepted and ignored.
+  - **Said on the About page** ("What Scoutzo counts").
+- **Web:** one click listener for the whole app classifies a link out by its host only; funnel steps are single calls
+  at the point they succeed. Nothing is counted on account, sign-in or invitation pages.
+- **Reading it:** `GET /api/admin/analytics/summary` (admin key) since the process started; in the log workspace,
+  lines starting `usage `.
+- **Not built:** a dashboard, per-day history outside the logs, conversion rates, attribution to partners
+  (needs contracts).
+- **Tests:** `AnalyticsTests` (counting, the fixed vocabulary, flag off, admin key and CSRF), `usage.test.ts`
+  (screens, link kinds, nothing but the kind leaves the browser). Checked by hand on the local site: a click on a
+  title page's TMDB link showed as `outbound_click title reference tmdb US`.

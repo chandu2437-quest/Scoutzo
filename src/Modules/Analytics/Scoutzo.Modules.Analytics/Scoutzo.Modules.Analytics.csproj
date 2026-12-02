@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.FeatureManagement" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\BuildingBlocks\Scoutzo.BuildingBlocks\Scoutzo.BuildingBlocks.csproj" />
+    <ProjectReference Include="..\Scoutzo.Modules.Analytics.Contracts\Scoutzo.Modules.Analytics.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Scoutzo.Api.Tests" />
+  </ItemGroup>
+</Project>

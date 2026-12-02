@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { schedulePlan, validatePlan } from "@/app/actions/plans";
 import type { PlanValidation } from "@/lib/api/plans";
@@ -100,8 +101,10 @@ export function PlanScheduleDialog({
           choice: choices[`${a.itemId}:${a.field}`] ?? (a.chosen as Choice),
         })),
       );
-      if (result.ok) setScheduled(true);
-      else if ("validation" in result) {
+      if (result.ok) {
+        setScheduled(true);
+        track("plan_scheduled");
+      } else if ("validation" in result) {
         setValidation(result.validation);
         setAcknowledged(false);
         setMessage(

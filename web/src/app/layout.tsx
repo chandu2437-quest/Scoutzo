@@ -1,3 +1,4 @@
+import { UsageTracker } from "@/components/usage-tracker";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="flex min-h-full flex-col font-sans">
+        <UsageTracker />
         <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
           {/* One row: logo, Movies / Restaurants / Activities / My plans, location + search, menu. The movie filters live on /movies. */}
           <div className="mx-auto flex h-14 max-w-screen-2xl items-center gap-x-2 px-4 sm:gap-x-3 sm:px-6 md:gap-x-4">

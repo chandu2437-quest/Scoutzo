@@ -67,7 +67,7 @@ and no microservices. That is what this repo already is, so **we keep the existi
 | Notifications | `Notifications` (reminders, email) | 🟡 transactional email via ZeptoMail (`IEmailSender`): sign-up confirmation, password reset, plan reminders (sent by the Worker; reminders live in `plans.PlanReminders`) |
 | Provider Integrations | `Ingestion` (one folder per provider, typed adapters) | ✅ TMDB |
 | Saved experiences | `Collections` | ✅ titles and experiences |
-| Analytics | new `Analytics` module (funnel events, outbound clicks) | ⬜ later |
+| Analytics | `Analytics` module (funnel events, outbound clicks) | ✅ first slice (2026-12-02): anonymous counts from a fixed vocabulary, in memory + one log line each, no database table; see AGENTS.md → Analytics |
 | Billing | planned `Monetization` | ⬜ Phase 4 |
 | — | `Watchlists` | removed (superseded by Collections) |
 
