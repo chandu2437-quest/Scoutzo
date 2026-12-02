@@ -73,6 +73,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+app.UseRequestLine();
 app.UseCors();
 app.UseCsrfHeaderCheck();
 app.UseAuthentication();

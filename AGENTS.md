@@ -501,6 +501,12 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     `worker/cache/migrated-*` blobs after restoring or resetting the database); ideas and templates are served from the
     code's seed definitions (`Experiences:FromDatabase` reads the tables); the key ring is read on first use, not at
     start (removed in `AddScoutzoModules` after every module registers: sign-in setup adds it back otherwise). Never put personal data in the durable cache. Unset (local, tests): no caching, every start checks.
+  - **Scanner probes** (`isProbe` in `src/lib/rate-limit.ts`): addresses only scanners ask for (`/.env`, `/.git/…`,
+    `/wp-admin/…`, `*.php`, `/api`, …) get a bare 404 before any page work. The web has no `/api`, `/admin`,
+    `/config` or `/upload` routes: don't add one without changing that list.
+  - **API request line** (`UseRequestLine`): one log line per API request with the route's pattern, status and time
+    (`api GET /api/catalog/items/{id} 200 41 ms`), never ids, query strings or users. A request that waited tens of
+    seconds is the one that woke the database.
   - **Bots** (`web/src/proxy.ts`): self-declared bots get 403 everywhere except `/`, `/about`, `/p/…` and `/i/…`; every
     page request logs one line (`visit GET /title/* person`: first path segment only, a bot's user agent, never IPs).
   - **Azure settings:** database auto-pause 15 minutes; the log workspace is capped at 0.2 GB a day; EF command logs are
