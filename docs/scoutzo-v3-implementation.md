@@ -187,9 +187,9 @@ the existing screens show.
 | D. Budget slider | `web/e2e/v3-trips.spec.ts` + `trips.test.ts` | ✅ desktop + mobile |
 | E. Blank / given destination | `web/e2e/v3-trips.spec.ts`, `TripsTests` | ✅ |
 | F. Four-day itinerary | `ItineraryTests`, `web/e2e/v3-itinerary.spec.ts`, `trip-itinerary.test.ts` | ✅ desktop + mobile |
-| G. Provider failure → honest fallback | `ContextTests` (holiday feed down), workspace "couldn't be loaded · Retry" | 🟡 |
+| G. Provider failure → honest fallback | `ContextTests` (holiday feed down), `ItineraryTests.When_…` (places down, place searches failing, routing down), workspace "couldn't be loaded · Retry" | ✅ |
 | H. Holiday campaigns expire in the regional zone | `tests/Scoutzo.Api.Tests/ContextTests.cs` | ✅ |
-| I. Guest saves draft; auth, sharing, reminders unchanged | existing API tests; handoff to the builder | 🟡 no new e2e yet |
+| I. Guest saves draft; auth, sharing, reminders unchanged | `web/e2e/v3-itinerary.spec.ts` (signed out: Save draft asks to sign in, the draft is still there afterwards); existing API tests for auth, sharing and reminders | ✅ desktop + mobile (signing in and importing the draft is covered by the API's `clientDraftId` tests, not by a browser test: a browser sign-up would send a real email) |
 | J. 390 / 1440 px, no clipping, WCAG AA, keyboard | e2e (no sideways scroll, axe WCAG 2.2 AA on `main`, Enter picks) | ✅ for workspace pages |
 
 **Running the e2e tests:** start the API and `npm run dev`, then `cd web && npm run e2e` (uses installed Chrome; real
@@ -379,3 +379,16 @@ Time from navigation to first results (Playwright, 3 warm runs): Home 0.20–0.4
   header's links, so it was removed. The holiday banner stays.
 - Trips was the one link the header lacked: it is now in the header (from tablet width up) and in the ☰ menu, pointing
   at `/discover/vacation` (which goes to `/trips` where the flag is on).
+
+## 19. Acceptance G and I closed (2026-12-02)
+
+- **G, provider failure:** three API tests on `POST /api/trips/itinerary` and `/discover` with failing fakes. Places
+  down: the days keep their shape with no venues, "Places aren't available right now…", the drive still routed, fuel an
+  estimate, food not priced. Place searches failing: "Some places couldn't be loaded. Try again in a moment." Routing
+  down: the drive is a labelled estimate ("estimate from distance") and the days still have venues; every candidate in
+  discover is marked an estimate. No code change was needed: the fallbacks were already there.
+- **I, guest draft:** the four-day trip test now ends signed out in the Plan Builder: "Save draft" (behind "Review plan"
+  on phones) goes to sign-in with the plan notice, and reopening `/plans/new` shows the same journeys and picked place.
+- **Left in the tracker:** destination photos (owner), regional India holidays (needs a verified calendar), departure
+  reminders (owner decision, §12), partner submissions and analytics, live price providers (contracts), and turning
+  `V3.Trips` on in production (owner).
