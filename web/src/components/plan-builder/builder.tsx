@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -282,6 +283,7 @@ export function PlanBuilder({
           setConflict(false);
           setSaved(contentOf(draft));
           setAnnounce("Saved");
+          track("plan_saved", "builder");
           if (schedule) {
             setReview(false);
             setScheduling(result.planId);

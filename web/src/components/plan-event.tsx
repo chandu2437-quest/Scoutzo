@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import { useCallback, useRef, useState, useTransition } from "react";
 import {
   deletePlan,
@@ -155,6 +156,7 @@ export function ShareEvent({
         setError(result.error);
         return;
       }
+      track("plan_shared", "plan");
       try {
         localStorage.setItem(
           shareKey(planId),

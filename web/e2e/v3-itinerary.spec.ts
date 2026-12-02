@@ -117,6 +117,18 @@ test("F: a four-day trip has the journeys, three nights, meals, sights, hops and
   await expect(page.getByText(/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ \w{3}, /).first()).toBeVisible();
   await expect(page.locator('input[value="4 days in Austin"]').or(page.getByText("4 days in Austin")).first()).toBeVisible();
   await shot(page, "trip-plan-builder", info.project.name);
+
+  // Acceptance I: a guest is asked to sign in when saving, and the draft is still on this device afterwards.
+  // Phones keep Save behind the "Review plan" footer.
+  const review = page.getByRole("button", { name: /Review plan/ });
+  if (await review.isVisible()) await review.click();
+  await expect(page.getByText(/this draft stays on this device/).filter({ visible: true }).first()).toBeVisible();
+  await page.locator("button:visible", { hasText: "Save draft" }).first().click();
+  await expect(page).toHaveURL(/\/login\?next=.*plan=1/);
+  await page.goto("/plans/new");
+  await expect(page.getByText("Drive to Austin").first()).toBeVisible();
+  await expect(page.getByText("Drive home to Dallas").first()).toBeVisible();
+  await expect(page.getByText(picked).first()).toBeVisible();
 });
 
 test("Leave at and Home by shape the drive: the plan leaves then and is home in time", async ({ page }, info) => {

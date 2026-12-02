@@ -7,6 +7,7 @@ using Scoutzo.BuildingBlocks.Markets;
 using Scoutzo.BuildingBlocks.Modules;
 using Scoutzo.BuildingBlocks.Security;
 using Scoutzo.BuildingBlocks.Settings;
+using Scoutzo.Modules.Analytics;
 using Scoutzo.Modules.Availability;
 using Scoutzo.Modules.Catalog;
 using Scoutzo.Modules.Collections;
@@ -40,6 +41,7 @@ IModule[] modules =
     new PlansModule(),
     new ContextModule(),
     new TravelModule(),
+    new AnalyticsModule(),
     // </modules>
 ];
 builder.Services.AddScoutzoMarkets(builder.Configuration);
@@ -73,6 +75,7 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError,
 });
 app.UseStatusCodePages();
+app.UseRequestLine();
 app.UseCors();
 app.UseCsrfHeaderCheck();
 app.UseAuthentication();

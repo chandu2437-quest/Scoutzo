@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { planTrip } from "@/app/actions/trips";
@@ -114,6 +115,7 @@ export function TripItineraryPanel({
     } catch {
       return;
     }
+    track("plan_started", "trips");
     router.push("/plans/new?handoff=1");
   };
 

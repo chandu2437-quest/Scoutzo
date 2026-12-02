@@ -28,6 +28,25 @@ export function botMayVisit(path: string): boolean {
   return path === "/" || path === "/about" || path.startsWith("/p/") || path.startsWith("/i/");
 }
 
+const probeFolders = new Set([
+  "wp-admin", "wp-content", "wp-includes", "wp-json", "cgi-bin", "actuator", "vendor", "_profiler", "phpmyadmin", "pma",
+  "admin", "administrator", "graphql", "rails", "config", "env", "upload", "uploads", "api", "backup", "backups", "debug",
+  "console", "server-status", "telescope", "owa", "autodiscover",
+]);
+const probeFile = /\.(?:php\d?|aspx?|jspx?|cgi|env|sql|bak|old|zip|t?gz|ya?ml|ini|log|pem|key)$/i;
+
+/**
+ * Addresses only vulnerability scanners ask for (WordPress, `.env`, `.git`, `*.php`, …): none is a page here. They are
+ * answered with a bare 404 before any page work, so a scan (some pose as browsers) doesn't start the API or render the
+ * not-found page hundreds of times. A person's mistyped address still gets the normal not-found page.
+ */
+export function isProbe(path: string): boolean {
+  const segments = path.toLowerCase().split("/").filter(Boolean);
+  if (segments.length === 0) return false;
+  if (segments.some((s) => s.startsWith(".") && s !== ".well-known")) return true;
+  return probeFolders.has(segments[0]) || probeFile.test(segments[segments.length - 1]);
+}
+
 /**
  * What a request is logged as: the first path segment only ("/title/*"), never ids, tokens or query strings, and for a
  * bot the start of its user agent (a product name, not personal data). No IP.

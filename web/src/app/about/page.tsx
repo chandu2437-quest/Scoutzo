@@ -77,6 +77,14 @@ export default function AboutPage() {
         </ul>
       </Section>
 
+      <Section title="What Scoutzo counts">
+        <p className="text-fg/90">
+          To see which features are useful, Scoutzo counts how often a few things happen: a plan is saved, scheduled or shared, a trip is
+          searched, and a link to another site is opened (only the kind of site, such as a map or a hotel search). These are plain counts.
+          They never include who you are, your account, what you searched for, the address you opened or where you are.
+        </p>
+      </Section>
+
       <Section title="Where we are">
         <p className="text-fg/90">
           Scoutzo is starting in the <strong>United States</strong> and <strong>India</strong>, with more countries to follow.

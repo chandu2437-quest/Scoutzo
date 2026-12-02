@@ -92,6 +92,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/analytics/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Records one anonymous usage event: a funnel step or a click on a link out.
+         * @description Every value comes from a fixed list; an unknown one is a 400. No user, address, id, search text or position is accepted or kept: the event is counted in memory and written as one log line. Accepted and ignored while the Analytics.Events flag is off.
+         */
+        post: operations["Analytics_RecordEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How often each usage event happened since this API process started.
+         * @description Counts per event, screen, link kind, provider and country, most frequent first. In memory per process: a restart or another replica starts from zero; the log lines ("usage …") are the lasting record.
+         */
+        get: operations["Admin_GetUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/items": {
         parameters: {
             query?: never;
@@ -3480,6 +3520,29 @@ export interface components {
             deadline: null | string;
             clearDeadline: null | boolean;
         };
+        UsageCount: {
+            name: string;
+            surface: string;
+            target: null | string;
+            provider: null | string;
+            country: null | string;
+            /** Format: int64 */
+            count: number;
+        };
+        UsageEvent: {
+            name: null | string;
+            surface: null | string;
+            target: null | string;
+            provider: null | string;
+            country: null | string;
+        };
+        UsageSummary: {
+            /** Format: date-time */
+            since: string;
+            /** Format: int64 */
+            total: number;
+            events: components["schemas"]["UsageCount"][];
+        };
         UseAsPlaceRequest: {
             /** Format: uuid */
             targetItemId: null | string;
@@ -3675,6 +3738,74 @@ export interface operations {
         responses: {
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Analytics_RecordEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageEvent"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Admin_GetUsageSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageSummary"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

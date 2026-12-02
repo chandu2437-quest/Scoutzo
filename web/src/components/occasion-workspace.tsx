@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -110,6 +111,7 @@ export function OccasionWorkspace({
     } catch {
       return;
     }
+    track("plan_started", "occasion");
     router.push("/plans/new?handoff=1");
   };
 

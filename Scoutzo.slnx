@@ -7,6 +7,10 @@
     <Project Path="src/Host/Scoutzo.Api/Scoutzo.Api.csproj" />
   </Folder>
   <Folder Name="/Modules/" />
+  <Folder Name="/Modules/Analytics/">
+    <Project Path="src/Modules/Analytics/Scoutzo.Modules.Analytics.Contracts/Scoutzo.Modules.Analytics.Contracts.csproj" />
+    <Project Path="src/Modules/Analytics/Scoutzo.Modules.Analytics/Scoutzo.Modules.Analytics.csproj" />
+  </Folder>
   <Folder Name="/Modules/Availability/">
     <Project Path="src/Modules/Availability/Scoutzo.Modules.Availability.Contracts/Scoutzo.Modules.Availability.Contracts.csproj" />
     <Project Path="src/Modules/Availability/Scoutzo.Modules.Availability/Scoutzo.Modules.Availability.csproj" />

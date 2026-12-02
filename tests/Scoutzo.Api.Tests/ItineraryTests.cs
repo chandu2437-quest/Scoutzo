@@ -231,6 +231,54 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
         Assert.Equal("estimate", costs["fuel"].GetProperty("status").GetString());
     }
 
+    // Acceptance G: a provider that fails is said plainly, and nothing is invented in its place.
+
+    [Fact]
+    public async Task When_the_places_provider_is_down_the_trip_keeps_its_shape_and_says_so()
+    {
+        var trip = await PlanAsync(Client(new BrokenPlaces(everything: true), new RoutingWeatherTests.FakeRouting(Road)), new { trip = Trip(days: 3) });
+
+        Assert.Equal(3, trip.GetProperty("days").GetArrayLength());
+        Assert.All(Items(trip), i => Assert.Null(PlaceId(i)));
+        Assert.Equal(JsonValueKind.Null, trip.GetProperty("stay").ValueKind);
+        Assert.Contains(trip.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("Places aren't available right now"));
+        // The drive doesn't depend on places: still routed, and fuel still an estimate. Meals have no venue, so no price.
+        Assert.Equal("Fake Roads", trip.GetProperty("travel").GetProperty("routeProvider").GetString());
+        var costs = trip.GetProperty("costs").EnumerateArray().ToDictionary(c => c.GetProperty("component").GetString()!);
+        Assert.Equal("estimate", costs["fuel"].GetProperty("status").GetString());
+        Assert.Equal("notPriced", costs["food"].GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task When_place_searches_fail_the_answer_says_places_could_not_be_loaded()
+    {
+        var trip = await PlanAsync(Client(new BrokenPlaces(everything: false)), new { trip = Trip(days: 2) });
+
+        Assert.Equal(2, trip.GetProperty("days").GetArrayLength());
+        Assert.All(Items(trip), i => Assert.Null(PlaceId(i)));
+        Assert.Contains(trip.GetProperty("warnings").EnumerateArray(), w => w.GetString()!.Contains("couldn't be loaded"));
+    }
+
+    [Fact]
+    public async Task When_routing_is_down_the_drive_is_a_labelled_estimate()
+    {
+        var client = Client(new AustinPlaces(), new RoutingWeatherTests.FakeRouting(null, fail: true));
+
+        var trip = await PlanAsync(client, new { trip = Trip() });
+        Assert.True(trip.GetProperty("travel").GetProperty("isEstimate").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, trip.GetProperty("travel").GetProperty("routeProvider").ValueKind);
+        Assert.Contains("estimate from distance", Item(trip, "d1-out").GetProperty("note").GetString());
+        // Places still answer: the days are planned with venues.
+        Assert.Contains(Items(trip), i => PlaceId(i) is not null);
+
+        var response = await client.PostAsJsonAsync("/api/trips/discover",
+            new { country = "US", origin = new { city = "Dallas" }, days = 4, people = 2, mode = "drive", startDate = Saturday.ToString("yyyy-MM-dd") });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var found = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(0, found.GetProperty("candidates").GetArrayLength());
+        Assert.All(found.GetProperty("candidates").EnumerateArray(), c => Assert.True(c.GetProperty("travel").GetProperty("isEstimate").GetBoolean()));
+    }
+
     [Fact]
     public async Task By_air_the_journeys_have_no_times_and_the_fare_is_not_priced()
     {
@@ -359,6 +407,27 @@ public sealed class ItineraryTests(ScoutzoApiFactory factory) : IClassFixture<Sc
         Assert.StartsWith("landmark-", PlaceId(Item(heritage, "d2-morning")));
         Assert.DoesNotContain(Items(heritage), i => PlaceId(i)?.StartsWith("beach-", StringComparison.Ordinal) == true);
         Assert.Contains("Mornings lean towards what you picked: heritage.", heritage.GetProperty("assumptions").EnumerateArray().Select(a => a.GetString()));
+    }
+
+    /// <summary>A places provider that is configured but failing: every call, or every call after the status check.</summary>
+    private sealed class BrokenPlaces(bool everything) : IPlacesProvider
+    {
+        private static Exception Down() => new HttpRequestException("down");
+
+        public Task<PlacesProviderStatus> GetStatusAsync(CancellationToken cancellationToken) =>
+            everything ? throw Down() : Task.FromResult(new PlacesProviderStatus(true, "Fake Places"));
+
+        public Task<IReadOnlyList<PlaceCandidate>> SearchAsync(PlaceQuery query, CancellationToken cancellationToken) => throw Down();
+
+        public Task<PlacePage> SearchPageAsync(PlaceQuery query, string? cursor, CancellationToken cancellationToken) => throw Down();
+
+        public Task<PlaceExtras?> GetExtrasAsync(string externalId, CancellationToken cancellationToken) => throw Down();
+
+        public Task<PlaceCandidate?> GetPlaceAsync(string externalId, CancellationToken cancellationToken) => throw Down();
+
+        public Task<PlaceCity?> FindCityAsync(string country, string? region, string city, CancellationToken cancellationToken) => throw Down();
+
+        public Task<string?> GetPhotoUriAsync(string photoName, int maxWidth, CancellationToken cancellationToken) => throw Down();
     }
 
     private sealed class AustinPlaces : IPlacesProvider

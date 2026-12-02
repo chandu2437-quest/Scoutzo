@@ -30,6 +30,9 @@ internal sealed class AvailabilityManager(
     /// <summary>How long a title's answer is served from the durable cache.</summary>
     public static readonly TimeSpan AnswerValidFor = TimeSpan.FromHours(6);
 
+    /// <summary>How long "no answer yet" for a known title is kept before asking again.</summary>
+    public static readonly TimeSpan NoAnswerValidFor = TimeSpan.FromHours(1);
+
     private const string Source = "tmdb-justwatch";
 
     /// <returns>
@@ -40,26 +43,48 @@ internal sealed class AvailabilityManager(
     /// Where a durable cache is configured a title's answer is kept <see cref="AnswerValidFor"/>, so opening a title
     /// page doesn't wake the database each time; the daily re-check then happens on the first request after that.
     /// </remarks>
-    public Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken) =>
-        durable.GetOrCreateFoundAsync($"availability-item|{itemId:N}|{country}", AnswerValidFor,
-            ct => LoadItemAvailabilityAsync(itemId, country, ct), cancellationToken);
+    public async Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken)
+    {
+        if (!durable.Enabled)
+        {
+            return (await LoadItemAvailabilityAsync(itemId, country, cancellationToken)).Answer;
+        }
 
-    private async Task<ItemAvailability?> LoadItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken)
+        var key = $"availability-item|{itemId:N}|{country}";
+        if (await durable.ReadAsync<Kept>(key, cancellationToken) is { } kept)
+        {
+            return kept.Answer;
+        }
+
+        // An unknown title is never kept (made-up ids can't fill the store). A known title with no answer yet (no
+        // source covers it, or the feed didn't answer) is kept for a shorter time, then asked again.
+        var (known, answer) = await LoadItemAvailabilityAsync(itemId, country, cancellationToken);
+        if (known)
+        {
+            await durable.WriteAsync(key, new Kept(answer), answer is null ? NoAnswerValidFor : AnswerValidFor, cancellationToken);
+        }
+
+        return answer;
+    }
+
+    private sealed record Kept(ItemAvailability? Answer);
+
+    private async Task<(bool Known, ItemAvailability? Answer)> LoadItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken)
     {
         if ((await catalog.GetSummariesAsync([itemId], cancellationToken)).Count == 0)
         {
-            return null;
+            return (false, null);
         }
 
         if (!store.IsPersistent)
         {
             // No database: show the feed live (no history, so no "since" dates).
             var live = await FetchAsync(itemId, cancellationToken);
-            return live is null
+            return (true, live is null
                 ? null
                 : new ItemAvailability(itemId, country, [.. live.Where(o => o.Country == country).OrderBy(o => o.DisplayPriority)
                     .Select(o => ToOffer(new OfferRecord(itemId, o.Country, o.ProviderId, o.ProviderName, o.LogoPath, o.AccessType, o.Link,
-                        o.DisplayPriority, Source, true, time.GetUtcNow(), time.GetUtcNow())))]);
+                        o.DisplayPriority, Source, true, time.GetUtcNow(), time.GetUtcNow())))]));
         }
 
         var lastCheck = await store.GetLastCheckAsync(itemId, Source, cancellationToken);
@@ -75,11 +100,11 @@ internal sealed class AvailabilityManager(
 
         if (lastCheck is null)
         {
-            return null;
+            return (true, null);
         }
 
         var offers = await store.GetCurrentAsync(itemId, country, cancellationToken);
-        return new ItemAvailability(itemId, country, [.. offers.Select(ToOffer)]);
+        return (true, new ItemAvailability(itemId, country, [.. offers.Select(ToOffer)]));
     }
 
     public async Task<IReadOnlyList<WatchOption>> GetWatchOptionsAsync(IReadOnlyCollection<Guid> itemIds, string country, CancellationToken cancellationToken)

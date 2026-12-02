@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/components/usage-tracker";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -164,6 +165,7 @@ export function ExperiencePlanner({
       if (id !== request.current) return; // cancelled or superseded
       setWaiting(false);
       if (answer.ok) {
+        track("idea_planned");
         memory.set(key, { at: Date.now(), data: answer.data });
         setResult(answer.data);
         setAsked(body);
@@ -218,6 +220,7 @@ export function ExperiencePlanner({
       setError({ text: "This browser blocked saving the draft. Allow site storage and try again.", retry: false });
       return;
     }
+    track("plan_started");
     router.push("/plans/new?handoff=1");
   };
 

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { botMayVisit, clientIp, isBot, take, visitLine } from "@/lib/rate-limit";
+import { botMayVisit, clientIp, isBot, isProbe, take, visitLine } from "@/lib/rate-limit";
 
 /**
  * Refuses self-declared bots anywhere robots.txt doesn't allow them (no page work, no API call), and slows down anyone requesting pages or server actions faster than a person could (src/lib/rate-limit.ts): they get 429
@@ -11,6 +11,13 @@ export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // One short line per page request (no IP, ids or query): enough to see who keeps the apps awake.
   console.log(visitLine(request.method, path, userAgent));
+  if (isProbe(path)) {
+    // A scanner's address (/.env, /wp-admin, *.php): not a page here. No page work, no API call.
+    return new NextResponse("Not found.", {
+      status: 404,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+    });
+  }
   if (isBot(userAgent) && !botMayVisit(path)) {
     return new NextResponse("Automated clients may only load the home page. See /robots.txt.", {
       status: 403,
