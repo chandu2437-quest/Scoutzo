@@ -1,4 +1,5 @@
 using Scoutzo.BuildingBlocks.Markets;
+using Scoutzo.BuildingBlocks.Persistence;
 using Scoutzo.Modules.Availability.BusinessObjects;
 using Scoutzo.Modules.Availability.Contracts;
 using Scoutzo.Modules.Availability.Repositories;
@@ -20,10 +21,14 @@ internal sealed class AvailabilityManager(
     ICatalogQueries catalog,
     IMarkets markets,
     TimeProvider time,
+    IDurableCache durable,
     ILogger<AvailabilityManager> logger) : IWatchOptions
 {
     /// <summary>How long a check stays fresh before the feed is asked again.</summary>
     public static readonly TimeSpan RefreshAfter = TimeSpan.FromHours(24);
+
+    /// <summary>How long a title's answer is served from the durable cache.</summary>
+    public static readonly TimeSpan AnswerValidFor = TimeSpan.FromHours(6);
 
     private const string Source = "tmdb-justwatch";
 
@@ -31,7 +36,15 @@ internal sealed class AvailabilityManager(
     /// The title's offers in <paramref name="country"/> (possibly none), or null when the title is unknown or no availability
     /// source covers it yet (the UI says "not connected" rather than guessing).
     /// </returns>
-    public async Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken)
+    /// <remarks>
+    /// Where a durable cache is configured a title's answer is kept <see cref="AnswerValidFor"/>, so opening a title
+    /// page doesn't wake the database each time; the daily re-check then happens on the first request after that.
+    /// </remarks>
+    public Task<ItemAvailability?> GetItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken) =>
+        durable.GetOrCreateFoundAsync($"availability-item|{itemId:N}|{country}", AnswerValidFor,
+            ct => LoadItemAvailabilityAsync(itemId, country, ct), cancellationToken);
+
+    private async Task<ItemAvailability?> LoadItemAvailabilityAsync(Guid itemId, string country, CancellationToken cancellationToken)
     {
         if ((await catalog.GetSummariesAsync([itemId], cancellationToken)).Count == 0)
         {

@@ -52,7 +52,11 @@ internal sealed class ReleasesManager(IReleasesRepository releases, ICatalogQuer
         return new PagedResult<ReleaseCalendarEntry>(page, query.Page, query.PageSize, ordered.Count);
     }
 
-    public async Task<ItemReleases> GetItemReleasesAsync(Guid itemId, string country, CancellationToken cancellationToken)
+    /// <summary>One title's releases in a country: kept like the calendar (title pages ask for them).</summary>
+    public Task<ItemReleases> GetItemReleasesAsync(Guid itemId, string country, CancellationToken cancellationToken) =>
+        durable.GetOrCreateAsync($"release-item|{itemId:N}|{country}", CalendarValidFor, ct => LoadItemReleasesAsync(itemId, country, ct), cancellationToken);
+
+    private async Task<ItemReleases> LoadItemReleasesAsync(Guid itemId, string country, CancellationToken cancellationToken)
     {
         var today = Today();
         var events = await releases.GetForItemAsync(itemId, country, cancellationToken);

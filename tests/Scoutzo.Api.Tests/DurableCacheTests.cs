@@ -46,6 +46,30 @@ public sealed class DurableCacheTests
     }
 
     [Fact]
+    public async Task Not_found_is_never_kept_but_a_found_value_is()
+    {
+        var store = new MemoryStore();
+        var loads = 0;
+        Row? found = null;
+        Task<Row?> Load(CancellationToken _)
+        {
+            loads++;
+            return Task.FromResult(found);
+        }
+
+        Assert.Null(await Cache(store).GetOrCreateFoundAsync("title|1", TimeSpan.FromHours(1), Load, default));
+        Assert.Null(await Cache(store).GetOrCreateFoundAsync("title|1", TimeSpan.FromHours(1), Load, default));
+        Assert.Equal(2, loads);
+        Assert.Equal(0, store.Writes);
+
+        found = new Row("Dune", new DateOnly(2026, 12, 1), 7);
+        Assert.Equal(found, await Cache(store).GetOrCreateFoundAsync("title|1", TimeSpan.FromHours(1), Load, default));
+        Assert.Equal(found, await Cache(store).GetOrCreateFoundAsync("title|1", TimeSpan.FromHours(1), Load, default));
+        Assert.Equal(3, loads);
+        Assert.Equal(1, store.Writes);
+    }
+
+    [Fact]
     public async Task An_expired_copy_is_replaced_from_the_source()
     {
         var store = new MemoryStore();

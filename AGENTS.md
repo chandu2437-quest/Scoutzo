@@ -495,11 +495,12 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
   - **Cold starts don't wake the database** (2026-12-01: the API scales to zero and was started ~80 times a day; the
     database never slept and cost about $9 a day): with `DurableCache:BlobPrefixUri` set (Azure; env var on the API),
     `IDurableCache` (BuildingBlocks `Persistence/DurableCache`: memory, then one JSON blob per key, then the source)
-    answers catalog lists, release calendars and a city's now-showing list (6 h / 1 h, so an import shows late by that
-    much); migrations are checked once per build (a note per module, keyed by its assembly's build id; delete the
+    answers catalog lists, a title's details, releases and where-to-watch answer, release calendars and a city's
+    now-showing list (6 h / 1 h, so an import shows late by that much; "not found" is never kept:
+    `GetOrCreateFoundAsync`); migrations are checked once per build (a note per module, keyed by its assembly's build id; delete the
     `worker/cache/migrated-*` blobs after restoring or resetting the database); ideas and templates are served from the
     code's seed definitions (`Experiences:FromDatabase` reads the tables); the key ring is read on first use, not at
-    start. Never put personal data in the durable cache. Unset (local, tests): no caching, every start checks.
+    start (removed in `AddScoutzoModules` after every module registers: sign-in setup adds it back otherwise). Never put personal data in the durable cache. Unset (local, tests): no caching, every start checks.
   - **Bots** (`web/src/proxy.ts`): self-declared bots get 403 everywhere except `/`, `/about`, `/p/…` and `/i/…`; every
     page request logs one line (`visit GET /title/* person`: first path segment only, a bot's user agent, never IPs).
   - **Azure settings:** database auto-pause 15 minutes; the log workspace is capped at 0.2 GB a day; EF command logs are
