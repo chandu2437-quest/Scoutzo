@@ -205,7 +205,8 @@ checks the database every run.
   `/releases` groups titles by week (This week, Last week, Next week, ranges), viewer's language first within a week, ~24
   titles then Show more. **Spec layouts** (V2 master specification figures, `~/Downloads/Scoutzo_V2_Master_Specification-2.docx`): Home has 3 occasion
   tiles per row + More on phones, "Top ideas for you" (2 on phones), and New on streaming / Recent cinema releases as two
-  panels (`PosterPanel`). Occasion pages: occasion tabs, a "Make this … count" headline, For you + a few occasion quick chips
+  panels (`PosterPanel`), then a full-width Coming to streaming panel (next 60 days, soonest first, "Dates may change";
+  also a row on /movies' For you and Streaming tabs; hidden when the country has none). Occasion pages: occasion tabs, a "Make this … count" headline, For you + a few occasion quick chips
   (Date Night moods are editorial groupings of categories) + Filters, Top picks (4 compact cards), then Weekend collections
   (Day trips, Weekend getaways, More activities; `?group=`) or More ideas. /movies has tabs For you / Movies / TV / Theatres /
   Streaming and a compact featured carousel (≤320px). Title pages: compact backdrop, Share, "Make a plan around it", Similar
@@ -633,6 +634,10 @@ Per module:
 
 **Ingestion (admin)** `/api/admin/ingestion`
 - `POST /tmdb/{mediaType(movie|tv)}/{tmdbId}` → `{ tmdbId, mediaType, catalogItemId?, status(created|updated|unchanged|notFound|failed) }`
+- `POST /tmdb/theatrical` body `{ country, pages }` → the movies now playing and coming soon to a country's cinemas.
+- `POST /tmdb/streaming` body `{ country, pages }` → the movies with a digital (streaming) release date in a country, upcoming
+  (next 90 days) and recent (last 60 days) fetched as separate lists; this is what feeds "New on streaming" and "Coming to
+  streaming". Nothing runs it on a schedule: `scripts/import-starter-catalog.sh` does (re-run it to refresh dates).
 - `POST /tmdb/discover` body `{ mediaType, originalLanguage?, releasedFrom?, releasedTo?, pages }` → summary counts plus outcomes.
 
 **Enrichment (admin)** `/api/admin/enrichment`

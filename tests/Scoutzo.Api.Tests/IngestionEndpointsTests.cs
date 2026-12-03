@@ -95,6 +95,27 @@ public class IngestionEndpointsTests(ScoutzoApiFactory factory) : IClassFixture<
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("""{ }""")]
+    [InlineData("""{ "country": "GB" }""")]
+    [InlineData("""{ "country": "IN", "pages": 0 }""")]
+    [InlineData("""{ "country": "IN", "pages": 11 }""")]
+    public async Task Streaming_import_rejects_invalid_requests_with_400(string json)
+    {
+        var response = await AdminClient().PostAsync("/api/admin/ingestion/tmdb/streaming",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Streaming_import_returns_503_when_TMDB_is_not_configured()
+    {
+        var response = await AdminClient().PostAsJsonAsync("/api/admin/ingestion/tmdb/streaming", new { country = "IN" });
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+    }
+
     [Fact]
     public async Task Discover_returns_503_when_TMDB_is_not_configured()
     {

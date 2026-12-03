@@ -32,6 +32,7 @@ import { combineInCinemas, isoDate, nativeFirst, releaseToItem, showingToItem } 
 const nowPlayingDays = 42;
 /** "New on OTT": digital releases in the viewer's country within this many days. */
 const newOnOttDays = 60;
+const streamingSoonDays = 60;
 
 /**
  * Home answers "what should I do now?" (UX plan, phase 1): a short headline with the seven occasions as one-tap tiles,
@@ -219,15 +220,16 @@ async function NearbyNow() {
   return <HomePlaces country={location.country} />;
 }
 
-/** New on streaming and recent cinema releases, side by side (spec figure), from real per-country release dates. */
+/** New on streaming and recent cinema releases, side by side (spec figure), then what is coming to streaming; all from real per-country release dates. */
 async function Watch() {
   await connection();
   const location = await withPreferredLanguages(await getViewerLocation());
   const { country, countryName, language } = location;
   const today = isoDate();
-  const [theatres, ott, showing] = await Promise.all([
+  const [theatres, ott, ottSoon, showing] = await Promise.all([
     getReleaseCalendar({ country, channel: "theatrical", from: isoDate(-nowPlayingDays), to: today, order: "desc", pageSize: 40 }),
     getReleaseCalendar({ country, channel: "ott", from: isoDate(-newOnOttDays), to: today, order: "desc", pageSize: 40 }),
+    getReleaseCalendar({ country, channel: "ott", from: isoDate(1), to: isoDate(streamingSoonDays), order: "asc", pageSize: 40 }),
     getNowShowing(country, location.city),
   ]);
   // Combined by availability: showing near the viewer (showtimes provider) first, then TMDB's recent release dates.
@@ -238,7 +240,12 @@ async function Watch() {
     theatres.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate))),
   ).slice(0, 10);
   const newOnOtt = nativeFirst(language, ott.items.map((e) => releaseToItem(e, formatShortDate(e.releaseDate)))).slice(0, 10);
-  if (inTheatres.length + newOnOtt.length === 0) return null;
+  // Soonest first; on the same day the viewer's language leads. These are announced dates and may change.
+  const comingToOtt = [...ottSoon.items]
+    .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate) || Number(b.originalLanguage === language) - Number(a.originalLanguage === language))
+    .slice(0, 10)
+    .map((e) => releaseToItem(e, `From ${formatShortDate(e.releaseDate)}`));
+  if (inTheatres.length + newOnOtt.length + comingToOtt.length === 0) return null;
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {newOnOtt.length > 0 && (
@@ -264,6 +271,18 @@ async function Watch() {
           href={`/releases?country=${country}`}
           items={inTheatres}
         />
+      )}
+      {comingToOtt.length > 0 && (
+        <div className="min-w-0 lg:col-span-2">
+          <PosterPanel
+            id="home-streaming-soon"
+            title="Coming to streaming"
+            tag="Dates may change"
+            hint={`Announced digital release dates in ${countryName} for the next ${streamingSoonDays} days`}
+            href={`/releases?country=${country}&channel=ott&when=upcoming`}
+            items={comingToOtt}
+          />
+        </div>
       )}
     </div>
   );

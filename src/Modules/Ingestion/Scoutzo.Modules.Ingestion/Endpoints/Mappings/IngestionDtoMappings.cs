@@ -61,4 +61,12 @@ internal static class IngestionDtoMappings
     public static TmdbTheatricalRequest ToModel(this TmdbTheatricalRequestDto x) => new(
         x.Country,
         x.Pages);
+
+    public static TmdbStreamingRequestDto ToDto(this TmdbStreamingRequest x) => new(
+        x.Country,
+        x.Pages);
+
+    public static TmdbStreamingRequest ToModel(this TmdbStreamingRequestDto x) => new(
+        x.Country,
+        x.Pages);
 }

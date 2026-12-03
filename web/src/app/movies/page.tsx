@@ -133,6 +133,7 @@ async function MoviesTab({
           <Row kind="streaming" />
           <Row kind="cinema" />
           <Row kind="coming" />
+          <Row kind="streaming-soon" />
           <Suspense
             fallback={
               <div className="h-9 animate-pulse rounded-full bg-surface" />

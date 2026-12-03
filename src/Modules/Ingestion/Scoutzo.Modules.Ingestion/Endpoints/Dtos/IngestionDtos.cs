@@ -46,3 +46,9 @@ public enum TmdbMediaTypeDto
 public sealed record TmdbTheatricalRequestDto(
     string? Country,
     int Pages = 2);
+
+/// <param name="Country">ISO 3166-1 alpha-2 market, e.g. <c>IN</c>.</param>
+/// <param name="Pages">Pages of each list (upcoming and recent digital releases in the country, 20 titles per page, most popular first), 1..10.</param>
+public sealed record TmdbStreamingRequestDto(
+    string? Country,
+    int Pages = 3);

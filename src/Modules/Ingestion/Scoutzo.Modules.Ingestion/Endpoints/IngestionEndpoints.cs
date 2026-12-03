@@ -29,6 +29,10 @@ internal static class IngestionEndpoints
             .WithName("Ingestion_ImportTmdbTheatrical")
             .WithSummary("Imports the movies now playing and coming soon to cinemas in a country, with their release dates.");
 
+        group.MapPost("/tmdb/streaming", ImportStreaming)
+            .WithName("Ingestion_ImportTmdbStreaming")
+            .WithSummary("Imports the movies with a recent or upcoming digital (streaming) release date in a country, with their release dates.");
+
         group.MapPost("/tmdb/discover", Discover)
             .WithName("Ingestion_DiscoverTmdb")
             .WithSummary("Imports the most popular TMDB titles matching the filters (20 per page).");
@@ -134,6 +138,43 @@ internal static class IngestionEndpoints
         try
         {
             return TypedResults.Ok((await importer.ImportTheatricalAsync(country!, request.Pages, cancellationToken)).ToDto());
+        }
+        catch (HttpRequestException ex)
+        {
+            return TypedResults.Problem(
+                title: "TMDB request failed",
+                detail: ex.StatusCode is { } code ? $"TMDB responded with {(int)code}." : ex.Message,
+                statusCode: StatusCodes.Status502BadGateway);
+        }
+    }
+
+    private static async Task<Results<Ok<TmdbDiscoverResultDto>, ValidationProblem, ProblemHttpResult>> ImportStreaming(
+        TmdbStreamingRequestDto body,
+        TmdbImportManager importer,
+        IMarkets markets,
+        CancellationToken cancellationToken)
+    {
+        var request = body.ToModel();
+        var errors = new Dictionary<string, string[]>();
+        var country = markets.ValidateCountry(request.Country, errors);
+        if (request.Pages is < 1 or > TmdbImportManager.MaxStreamingPages)
+        {
+            errors["pages"] = [$"pages must be between 1 and {TmdbImportManager.MaxStreamingPages}."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        if (NotReady(importer) is { } problem)
+        {
+            return problem;
+        }
+
+        try
+        {
+            return TypedResults.Ok((await importer.ImportStreamingAsync(country!, request.Pages, cancellationToken)).ToDto());
         }
         catch (HttpRequestException ex)
         {

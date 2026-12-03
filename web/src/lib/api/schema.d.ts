@@ -351,6 +351,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/ingestion/tmdb/streaming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Imports the movies with a recent or upcoming digital (streaming) release date in a country, with their release dates. */
+        post: operations["Ingestion_ImportTmdbStreaming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/ingestion/tmdb/discover": {
         parameters: {
             query?: never;
@@ -3195,6 +3212,14 @@ export interface components {
         TmdbImportStatus: "created" | "updated" | "unchanged" | "notFound" | "failed";
         /** @enum {unknown} */
         TmdbMediaType: "movie" | "tv";
+        TmdbStreamingRequest: {
+            country: null | string;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            pages: number;
+        };
         TmdbTheatricalRequest: {
             country: null | string;
             /**
@@ -4192,6 +4217,56 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TmdbTheatricalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TmdbDiscoverResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Missing or invalid admin key */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin endpoints are disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Ingestion_ImportTmdbStreaming: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Admin API key (config Admin:ApiKey). */
+                "X-Admin-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TmdbStreamingRequest"];
             };
         };
         responses: {
