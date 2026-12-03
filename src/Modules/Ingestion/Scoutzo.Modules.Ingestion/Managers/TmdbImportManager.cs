@@ -22,11 +22,19 @@ internal sealed class TmdbImportManager(
     ICatalogImporter catalog,
     IReleaseImporter releases,
     IMarkets markets,
+    TimeProvider clock,
     ILogger<TmdbImportManager> logger) : ITitleImporter
 {
     public const int MaxTheatricalPages = 10;
 
     public const int MaxDiscoverPages = 20;
+
+    public const int MaxStreamingPages = 10;
+
+    /// <summary>How far back and ahead the streaming import looks: what "New on streaming" and "Coming to streaming" show.</summary>
+    public const int StreamingDaysBack = 60;
+
+    public const int StreamingDaysAhead = 90;
 
     /// <summary>What's missing before an import can run (TMDB credentials, a database), or null when ready.</summary>
     public ImportNotReady? CheckReady()
@@ -152,6 +160,51 @@ internal sealed class TmdbImportManager(
         }
 
         logger.LogInformation("TMDB theatrical import for {Country} imported {Count} movies from {Pages} page(s)", country, outcomes.Count, pagesFetched);
+        return Summarize(TmdbMediaType.Movie, pagesFetched, totalResults, outcomes);
+    }
+
+    /// <summary>
+    /// Imports the movies TMDB lists with a digital (streaming) release in a country, from
+    /// <see cref="StreamingDaysBack"/> days ago to <see cref="StreamingDaysAhead"/> days ahead. Their per-country
+    /// release dates come with each import, which is what the streaming calendars are built from; without this,
+    /// a title gets its streaming date only if something else happens to re-import it after TMDB learns the date.
+    /// </summary>
+    /// <exception cref="HttpRequestException">A list page could not be fetched.</exception>
+    public async Task<TmdbDiscoverResult> ImportStreamingAsync(string country, int pages, CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        var outcomes = new List<TmdbImportResult>();
+        var seen = new HashSet<int>();
+        var pagesFetched = 0;
+        var totalResults = 0;
+
+        // Upcoming and recent are fetched separately: lists are most popular first, and upcoming titles are the
+        // less popular ones, so one combined list would fill its pages with what is already out.
+        (DateOnly From, DateOnly To)[] windows =
+        [
+            (today, today.AddDays(StreamingDaysAhead)),
+            (today.AddDays(-StreamingDaysBack), today.AddDays(-1)),
+        ];
+        foreach (var (from, to) in windows)
+        {
+            for (var page = 1; page <= pages; page++)
+            {
+                var results = await tmdb.GetDigitalReleasesAsync(country, from, to, page, cancellationToken);
+                pagesFetched++;
+                totalResults += page == 1 ? results.TotalResults : 0;
+                foreach (var result in results.Results.Where(r => seen.Add(r.Id)))
+                {
+                    outcomes.Add(await ImportAsync(TmdbMediaType.Movie, result.Id, cancellationToken));
+                }
+
+                if (page >= results.TotalPages)
+                {
+                    break;
+                }
+            }
+        }
+
+        logger.LogInformation("TMDB streaming import for {Country} imported {Count} movies from {Pages} page(s)", country, outcomes.Count, pagesFetched);
         return Summarize(TmdbMediaType.Movie, pagesFetched, totalResults, outcomes);
     }
 

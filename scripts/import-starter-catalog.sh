@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Imports a starter catalog from TMDB: what's in cinemas now and soon in each market (with release dates),
+# Imports a starter catalog from TMDB: what's in cinemas now and soon in each market, and what has a recent or
+# upcoming streaming date there (with release dates),
 # then the most popular movies and series in each focus language.
 # Needs the API running with a database and TMDB token configured (see scripts/dev-setup.sh).
 # Usage: scripts/import-starter-catalog.sh [pages-per-language-and-type]   (default 2 = up to 40 titles each)
@@ -26,6 +27,12 @@ post() {
 for country in "${MARKETS[@]}"; do
   printf '%-10s ' "cinemas $country"
   post theatrical "{\"country\":\"$country\",\"pages\":$PAGES}"
+done
+
+# Recent and upcoming streaming (digital) release dates per market: "New on streaming" and "Coming to streaming".
+for country in "${MARKETS[@]}"; do
+  printf '%-10s ' "streaming $country"
+  post streaming "{\"country\":\"$country\",\"pages\":3}"
 done
 
 for lang in "${LANGUAGES[@]}"; do

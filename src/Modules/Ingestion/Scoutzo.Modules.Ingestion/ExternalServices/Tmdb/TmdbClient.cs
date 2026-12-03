@@ -112,6 +112,19 @@ internal sealed class TmdbClient(HttpClient http, IOptions<TmdbOptions> options)
         return await GetOrNullAsync<TmdbDiscoverPage>(path, cancellationToken) ?? new TmdbDiscoverPage(page, [], 0, 0);
     }
 
+    /// <summary>
+    /// One page of the movies with a digital (streaming) release in a country between two dates, most popular first.
+    /// TMDB's release type 4 is "Digital"; the dates are the ones TMDB's editors recorded for that country.
+    /// </summary>
+    public async Task<TmdbDiscoverPage> GetDigitalReleasesAsync(string region, DateOnly from, DateOnly to, int page, CancellationToken cancellationToken)
+    {
+        var path = $"discover/movie?include_adult=false&sort_by=popularity.desc&language={Language}"
+                   + $"&region={Uri.EscapeDataString(region)}&with_release_type=4"
+                   + $"&release_date.gte={from:yyyy-MM-dd}&release_date.lte={to:yyyy-MM-dd}"
+                   + $"&page={page.ToString(CultureInfo.InvariantCulture)}";
+        return await GetOrNullAsync<TmdbDiscoverPage>(path, cancellationToken) ?? new TmdbDiscoverPage(page, [], 0, 0);
+    }
+
     private async Task<T?> GetOrNullAsync<T>(string path, CancellationToken cancellationToken) where T : class
     {
         // v3 keys travel in the query string. HttpClient logging redacts query strings, so the key is not logged.
