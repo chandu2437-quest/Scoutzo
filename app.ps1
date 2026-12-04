@@ -46,10 +46,10 @@ function Start-App {
     Test-Ports
     $safeRoot = $Root.Replace("'", "''")
     $apiCode = @"
-`$Host.UI.RawUI.WindowTitle = 'Scoutzo API - local sample data'
+`$Host.UI.RawUI.WindowTitle = 'Scoutzo API - ScoutzoLocal database'
 Set-Location '$safeRoot'
 `$env:DOTNET_ENVIRONMENT = 'Development'
-`$env:ConnectionStrings__Scoutzo = ' '
+`$env:ConnectionStrings__Scoutzo = 'Server=.\SQLEXPRESS;Database=ScoutzoLocal;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 `$env:Database__MigrateOnStartup = 'false'
 dotnet run --project '.\src\Host\Scoutzo.Api' --no-launch-profile -- --urls http://localhost:5080
 Write-Host 'API stopped. Review output above.'
