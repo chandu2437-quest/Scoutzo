@@ -1543,6 +1543,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/fares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Flight fares between two airports for a trip's dates: the cheapest few the price provider found, for one adult.
+         * @description Asked for only when a traveller taps for fares: each new search is a billed provider request (answers are kept for hours). available: false means no prices can be shown (no provider for the country, its allowance is used up, or it failed). Fares are the provider's, with their source and the time they were fetched; they change often, nothing is booked here and nothing is stored. Rate limited.
+         */
+        post: operations["Trips_Fares"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/stay-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nightly hotel prices in a destination for a stay: what the price provider found, with who sells each price.
+         * @description Asked for only when a traveller taps for prices: each new search is a billed provider request (answers are kept for hours). available: false means no prices can be shown. Prices are the provider's lowest nightly price per hotel, usually before taxes (see priceNote); nothing is booked here and nothing is stored. Rate limited.
+         */
+        post: operations["Trips_StayPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2127,7 +2167,7 @@ export interface components {
         /** @enum {unknown} */
         LeavingKind: "confirmed" | "predicted" | null;
         /** @enum {unknown} */
-        LiveDataCapability: "eventSearch" | "showtimes" | "bookingLinks" | "priceRanges" | "routes" | "weather";
+        LiveDataCapability: "eventSearch" | "showtimes" | "bookingLinks" | "priceRanges" | "routes" | "weather" | "flightFares" | "hotelPrices";
         LiveDataCoverage: {
             country: string;
             capabilities: components["schemas"]["LiveDataSupport"][];
@@ -3328,6 +3368,44 @@ export interface components {
             assumptions: string[];
             distanceUnit: string;
         };
+        TripFare: {
+            /** Format: double */
+            price: number;
+            legs: components["schemas"]["TripFareLeg"][];
+        };
+        TripFareLeg: {
+            from: string;
+            to: string;
+            /** Format: date-time */
+            departs: string;
+            /** Format: date-time */
+            arrives: string;
+            /** Format: int32 */
+            minutes: number;
+            /** Format: int32 */
+            stops: number;
+            airlines: string[];
+        };
+        TripFaresRequest: {
+            country: null | string;
+            from: null | string;
+            to: null | string;
+            /** Format: date */
+            depart: null | string;
+            /** Format: date */
+            return: null | string;
+        };
+        TripFaresResponse: {
+            available: boolean;
+            fares: components["schemas"]["TripFare"][];
+            currency: null | string;
+            complete: boolean;
+            basis: string;
+            provider: null | string;
+            attribution: null | string;
+            /** Format: date-time */
+            retrievedAt: null | string;
+        };
         TripItineraryDay: {
             /** Format: int32 */
             day: number;
@@ -3462,6 +3540,49 @@ export interface components {
         };
         /** @enum {unknown} */
         TripSort: "best" | "travelTime" | "cost" | null;
+        TripStayPrice: {
+            name: string;
+            /** Format: int32 */
+            stars: null | number;
+            /** Format: double */
+            perNight: number;
+            /** Format: double */
+            rating: null | number;
+            /** Format: int32 */
+            reviews: null | number;
+            seller: null | string;
+            /** Format: double */
+            latitude: null | number;
+            /** Format: double */
+            longitude: null | number;
+        };
+        TripStayPricesRequest: {
+            country: null | string;
+            destination: null | string;
+            /** Format: date */
+            checkIn: null | string;
+            /** Format: date */
+            checkOut: null | string;
+            /** Format: int32 */
+            people: null | number;
+        };
+        TripStayPricesResponse: {
+            available: boolean;
+            hotels: components["schemas"]["TripStayPrice"][];
+            currency: null | string;
+            priceNote: null | string;
+            complete: boolean;
+            /** Format: int32 */
+            nights: number;
+            /** Format: int32 */
+            adults: number;
+            /** Format: int32 */
+            rooms: number;
+            provider: null | string;
+            attribution: null | string;
+            /** Format: date-time */
+            retrievedAt: null | string;
+        };
         TripStyle: {
             code: string;
             label: string;
@@ -6916,6 +7037,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripItineraryResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Trips_Fares: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripFaresRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripFaresResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    Trips_StayPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripStayPricesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripStayPricesResponse"];
                 };
             };
             /** @description Bad Request */

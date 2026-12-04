@@ -91,6 +91,7 @@ public sealed class SettingsTests
     private static readonly Dictionary<string, string> NotDeployed = new()
     {
         ["Tmdb:ApiKey"] = "the v3 key is the local alternative to the read token",
+        ["AirScraper:ApiKey"] = "trip prices are off in production (LiveData.airscraper) until a paid plan and a decision on the source",
     };
 
     [Theory]

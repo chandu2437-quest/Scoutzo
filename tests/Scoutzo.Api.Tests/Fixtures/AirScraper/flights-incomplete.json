@@ -1,0 +1,40 @@
+{
+ "status": true,
+ "timestamp": 1796320660239,
+ "data": {
+  "context": {
+   "status": "incomplete",
+   "sessionId": "session-1"
+  },
+  "filterStats": {
+   "duration": {
+    "min": 0,
+    "max": 0,
+    "multiCityMin": 0,
+    "multiCityMax": 0
+   },
+   "total": 0,
+   "hasCityOpenJaw": false,
+   "multipleCarriers": {
+    "minPrice": "",
+    "rawMinPrice": null
+   },
+   "airports": [],
+   "carriers": [],
+   "stopPrices": {
+    "direct": {
+     "isPresent": false
+    },
+    "one": {
+     "isPresent": false
+    },
+    "twoOrMore": {
+     "isPresent": false
+    }
+   },
+   "alliances": [],
+   "layoverAirports": [],
+   "layoverDuration": null
+  }
+ }
+}

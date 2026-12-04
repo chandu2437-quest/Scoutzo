@@ -1,0 +1,94 @@
+{
+ "status": true,
+ "timestamp": 1796320661685,
+ "data": [
+  {
+   "hierarchy": "India",
+   "location": "15.3542995222, 74.0458501766",
+   "score": 0,
+   "entityName": "Goa",
+   "entityId": "44292308",
+   "entityType": "region",
+   "suggestItem": "{strong}Goa{/strong}, India",
+   "class": "FirstLevelNationAdministrativeDivision",
+   "pois": null
+  },
+  {
+   "hierarchy": "Goa|India",
+   "location": "15.580795213673465, 73.97295353431977",
+   "score": 0,
+   "entityName": "North Goa District",
+   "entityId": "212220965",
+   "entityType": "sub-region",
+   "suggestItem": "North {strong}Goa{/strong} District, {strong}Goa{/strong}, India",
+   "class": "SecondLevelNationAdministrativeDivision",
+   "pois": null
+  },
+  {
+   "hierarchy": "Goa|India",
+   "location": "15.223125755038424, 74.10645682385378",
+   "score": 0,
+   "entityName": "South Goa District",
+   "entityId": "212220967",
+   "entityType": "sub-region",
+   "suggestItem": "South {strong}Goa{/strong} District, {strong}Goa{/strong}, India",
+   "class": "SecondLevelNationAdministrativeDivision",
+   "pois": null
+  },
+  {
+   "hierarchy": "Goa|India",
+   "location": "15.483333282, 73.8333333795",
+   "score": 0,
+   "entityName": "Panaji",
+   "entityId": "32578428",
+   "entityType": "city",
+   "suggestItem": "Panaji, {strong}Goa{/strong}, India",
+   "class": "City",
+   "pois": null
+  },
+  {
+   "hierarchy": "Goa|India",
+   "location": "15.5180736232, 73.7625932887",
+   "score": 0,
+   "entityName": "Candolim",
+   "entityId": "32600470",
+   "entityType": "city",
+   "suggestItem": "Candolim, {strong}Goa{/strong}, India",
+   "class": "City",
+   "pois": null
+  },
+  {
+   "hierarchy": "Goa|India",
+   "location": "15.5438956507, 73.7552976846",
+   "score": 0,
+   "entityName": "Calangute",
+   "entityId": "32577944",
+   "entityType": "city",
+   "suggestItem": "Calangute, {strong}Goa{/strong}, India",
+   "class": "City",
+   "pois": null
+  },
+  {
+   "hierarchy": "Baga|Goa|India",
+   "location": "15.5581911, 73.7506843",
+   "score": 0,
+   "entityName": "Baga Beach",
+   "entityId": "218165989",
+   "entityType": "Tourist Attraction",
+   "suggestItem": "Baga Beach, Baga, {strong}Goa{/strong}, India",
+   "class": "TouristAttraction",
+   "pois": null
+  },
+  {
+   "hierarchy": "Goa|India",
+   "location": "15.35429952220464, 74.0458501766438",
+   "score": 0,
+   "entityName": "Goa",
+   "entityId": "27541888",
+   "entityType": "city",
+   "suggestItem": "{strong}Goa{/strong}, {strong}Goa{/strong}, India",
+   "class": "City",
+   "pois": null
+  }
+ ]
+}

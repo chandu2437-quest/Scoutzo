@@ -43,6 +43,23 @@ internal static class TravelEndpoints
                              "is checked and nothing is booked. Rate limited.")
             .RequireRateLimiting(RateLimitPolicies.Places);
 
+        group.MapPost("/fares", Fares)
+            .WithName("Trips_Fares")
+            .WithSummary("Flight fares between two airports for a trip's dates: the cheapest few the price provider found, for one adult.")
+            .WithDescription("Asked for only when a traveller taps for fares: each new search is a billed provider request (answers are kept " +
+                             "for hours). available: false means no prices can be shown (no provider for the country, its allowance is used " +
+                             "up, or it failed). Fares are the provider's, with their source and the time they were fetched; they change " +
+                             "often, nothing is booked here and nothing is stored. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
+        group.MapPost("/stay-prices", StayPrices)
+            .WithName("Trips_StayPrices")
+            .WithSummary("Nightly hotel prices in a destination for a stay: what the price provider found, with who sells each price.")
+            .WithDescription("Asked for only when a traveller taps for prices: each new search is a billed provider request (answers are kept " +
+                             "for hours). available: false means no prices can be shown. Prices are the provider's lowest nightly price per " +
+                             "hotel, usually before taxes (see priceNote); nothing is booked here and nothing is stored. Rate limited.")
+            .RequireRateLimiting(RateLimitPolicies.Places);
+
         return endpoints;
     }
 
@@ -59,6 +76,26 @@ internal static class TravelEndpoints
         return await itineraries.PlanAsync(query, cancellationToken) is { } itinerary
             ? TypedResults.Ok(itinerary.ToDto())
             : TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["origin.city"] = ["We couldn't place the starting city. Choose one from the list."] });
+    }
+
+    private static async Task<Results<Ok<TripFaresResponseDto>, ValidationProblem>> Fares(
+        TripFaresRequestDto body, TripPricesManager prices, CancellationToken cancellationToken)
+    {
+        var query = body.ToModel();
+        var errors = prices.Validate(query);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await prices.FaresAsync(query, cancellationToken)).ToDto());
+    }
+
+    private static async Task<Results<Ok<TripStayPricesResponseDto>, ValidationProblem>> StayPrices(
+        TripStayPricesRequestDto body, TripPricesManager prices, CancellationToken cancellationToken)
+    {
+        var query = body.ToModel();
+        var errors = await prices.ValidateAsync(query, cancellationToken);
+        return errors.Count > 0
+            ? TypedResults.ValidationProblem(errors)
+            : TypedResults.Ok((await prices.StayPricesAsync(query, cancellationToken)).ToDto());
     }
 
     private static Results<Ok<TripOptionsDto>, NotFound> Options(string? country, TripsManager trips) =>

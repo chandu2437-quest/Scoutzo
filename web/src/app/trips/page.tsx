@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ChooseCityButton } from "@/components/choose-city-button";
 import { TripWorkspace } from "@/components/trip-workspace";
 import { getFeatures } from "@/lib/api/context";
+import { getLiveData } from "@/lib/api/discovery";
 import { getDestinations, getTripOptions } from "@/lib/api/trips";
 import { getViewerLocation } from "@/lib/location";
 import { parseTripParams, type TripLimits } from "@/lib/trips";
@@ -36,7 +37,9 @@ async function Trips({ searchParams }: { searchParams: Props["searchParams"] }) 
     );
   }
 
-  const destinations = await getDestinations(location.country);
+  const [destinations, coverage] = await Promise.all([getDestinations(location.country), getLiveData(location.country)]);
+  // Prices are offered only where a price provider is switched on for the country; otherwise the page links out as before.
+  const supplies = (capability: string) => coverage?.capabilities.some((c) => c.capability === capability && c.supported) ?? false;
   const limits: TripLimits = {
     currency: options.currency,
     budgetMin: options.budgetMin,
@@ -69,6 +72,7 @@ async function Trips({ searchParams }: { searchParams: Props["searchParams"] }) 
         modes={options.modes}
         cities={destinations.map((d) => ({ slug: d.slug, name: d.name, region: d.region, airport: d.airport?.code ?? null }))}
         country={location.country}
+        prices={{ flights: supplies("flightFares"), hotels: supplies("hotelPrices") }}
       />
     </>
   );

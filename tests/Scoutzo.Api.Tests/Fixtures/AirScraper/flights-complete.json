@@ -1,0 +1,631 @@
+{
+ "status": true,
+ "data": {
+  "context": {
+   "status": "complete",
+   "sessionId": "session-2"
+  },
+  "itineraries": {
+   "context": {
+    "status": "complete",
+    "sessionId": "d3e8e9a2-50ac-4a3e-8cbb-b057577685d0",
+    "totalResults": 897
+   },
+   "results": [
+    {
+     "id": "12371-2701151125--32213-0-11906-2701151235|11906-2701181720--32213-0-12371-2701181825",
+     "price": {
+      "raw": 18308,
+      "formatted": "₹18,308",
+      "pricingOptionId": "CAx4TJIU4ftW"
+     },
+     "legs": [
+      {
+       "id": "12371-2701151125--32213-0-11906-2701151235",
+       "origin": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 70,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-15T11:25:00",
+       "arrival": "2027-01-15T12:35:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      },
+      {
+       "id": "11906-2701181720--32213-0-12371-2701181825",
+       "origin": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 65,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-18T17:20:00",
+       "arrival": "2027-01-18T18:25:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      }
+     ],
+     "isSelfTransfer": false,
+     "isProtectedSelfTransfer": false,
+     "farePolicy": {
+      "isChangeAllowed": false,
+      "isPartiallyChangeable": false,
+      "isCancellationAllowed": false,
+      "isPartiallyRefundable": false
+     },
+     "fareAttributes": {},
+     "tags": [
+      "third_cheapest"
+     ],
+     "isMashUp": false,
+     "hasFlexibleOptions": false,
+     "score": 0.999
+    },
+    {
+     "id": "12371-2701150525--32213-0-11906-2701150640|11906-2701181820--32213-0-12371-2701181920",
+     "price": {
+      "raw": 18308,
+      "formatted": "₹18,308",
+      "pricingOptionId": "iQctZfVRc3Dd"
+     },
+     "legs": [
+      {
+       "id": "12371-2701150525--32213-0-11906-2701150640",
+       "origin": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 75,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-15T05:25:00",
+       "arrival": "2027-01-15T06:40:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      },
+      {
+       "id": "11906-2701181820--32213-0-12371-2701181920",
+       "origin": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 60,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-18T18:20:00",
+       "arrival": "2027-01-18T19:20:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      }
+     ],
+     "isSelfTransfer": false,
+     "isProtectedSelfTransfer": false,
+     "farePolicy": {
+      "isChangeAllowed": false,
+      "isPartiallyChangeable": false,
+      "isCancellationAllowed": false,
+      "isPartiallyRefundable": false
+     },
+     "fareAttributes": {},
+     "tags": [
+      "third_cheapest"
+     ],
+     "isMashUp": false,
+     "hasFlexibleOptions": false,
+     "score": 0.573296
+    },
+    {
+     "id": "12371-2701151125--32213-0-11906-2701151235|11906-2701181820--32213-0-12371-2701181920",
+     "price": {
+      "raw": 18308,
+      "formatted": "₹18,308",
+      "pricingOptionId": "PLVOUVzgmDMG"
+     },
+     "legs": [
+      {
+       "id": "12371-2701151125--32213-0-11906-2701151235",
+       "origin": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 70,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-15T11:25:00",
+       "arrival": "2027-01-15T12:35:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      },
+      {
+       "id": "11906-2701181820--32213-0-12371-2701181920",
+       "origin": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 60,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-18T18:20:00",
+       "arrival": "2027-01-18T19:20:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      }
+     ],
+     "isSelfTransfer": false,
+     "isProtectedSelfTransfer": false,
+     "farePolicy": {
+      "isChangeAllowed": false,
+      "isPartiallyChangeable": false,
+      "isCancellationAllowed": false,
+      "isPartiallyRefundable": false
+     },
+     "fareAttributes": {},
+     "tags": [
+      "second_cheapest",
+      "third_shortest"
+     ],
+     "isMashUp": false,
+     "hasFlexibleOptions": false,
+     "score": 0.535198
+    },
+    {
+     "id": "12371-2701152120--32213-1-11906-2701160025|11906-2701181820--32213-0-12371-2701181920",
+     "price": {
+      "raw": 21132,
+      "formatted": "₹21,132",
+      "pricingOptionId": "PgPm13ElnFcx"
+     },
+     "legs": [
+      {
+       "id": "12371-2701152120--32213-1-11906-2701160025",
+       "origin": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 185,
+       "stopCount": 1,
+       "isSmallestStops": false,
+       "departure": "2027-01-15T21:20:00",
+       "arrival": "2027-01-16T00:25:00",
+       "timeDeltaInDays": 1,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      },
+      {
+       "id": "11906-2701181820--32213-0-12371-2701181920",
+       "origin": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 60,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-18T18:20:00",
+       "arrival": "2027-01-18T19:20:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      }
+     ],
+     "isSelfTransfer": false,
+     "isProtectedSelfTransfer": false,
+     "farePolicy": {
+      "isChangeAllowed": false,
+      "isPartiallyChangeable": false,
+      "isCancellationAllowed": false,
+      "isPartiallyRefundable": false
+     },
+     "fareAttributes": {},
+     "isMashUp": false,
+     "hasFlexibleOptions": false,
+     "score": 0.350646
+    },
+    {
+     "id": "12371-2701152120--32213-1-11906-2701160025|11906-2701181720--32213-0-12371-2701181825",
+     "price": {
+      "raw": 21132,
+      "formatted": "₹21,132",
+      "pricingOptionId": "U4oVAvk1EVQ9"
+     },
+     "legs": [
+      {
+       "id": "12371-2701152120--32213-1-11906-2701160025",
+       "origin": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 185,
+       "stopCount": 1,
+       "isSmallestStops": false,
+       "departure": "2027-01-15T21:20:00",
+       "arrival": "2027-01-16T00:25:00",
+       "timeDeltaInDays": 1,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      },
+      {
+       "id": "11906-2701181720--32213-0-12371-2701181825",
+       "origin": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 65,
+       "stopCount": 0,
+       "isSmallestStops": false,
+       "departure": "2027-01-18T17:20:00",
+       "arrival": "2027-01-18T18:25:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32213,
+          "alternateId": "49",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/49.png",
+          "name": "IndiGo"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      }
+     ],
+     "isSelfTransfer": false,
+     "isProtectedSelfTransfer": false,
+     "farePolicy": {
+      "isChangeAllowed": false,
+      "isPartiallyChangeable": false,
+      "isCancellationAllowed": false,
+      "isPartiallyRefundable": false
+     },
+     "fareAttributes": {},
+     "isMashUp": false,
+     "hasFlexibleOptions": false,
+     "score": 0.345454
+    },
+    {
+     "id": "12371-2701150550--32672-1-11906-2701151240|11906-2701181320--32672-1-12371-2701182040",
+     "price": {
+      "raw": 102248,
+      "formatted": "₹102,248",
+      "pricingOptionId": "kSGMC-c1YFZH"
+     },
+     "legs": [
+      {
+       "id": "12371-2701150550--32672-1-11906-2701151240",
+       "origin": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 410,
+       "stopCount": 1,
+       "isSmallestStops": false,
+       "departure": "2027-01-15T05:50:00",
+       "arrival": "2027-01-15T12:40:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32672,
+          "alternateId": "AI",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/AI.png",
+          "name": "Air India"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      },
+      {
+       "id": "11906-2701181320--32672-1-12371-2701182040",
+       "origin": {
+        "id": "GOI",
+        "entityId": "95790306",
+        "name": "Goa Dabolim",
+        "displayCode": "GOI",
+        "city": "Goa",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "destination": {
+        "id": "HYD",
+        "entityId": "128668073",
+        "name": "Hyderabad",
+        "displayCode": "HYD",
+        "city": "Hyderabad",
+        "country": "India",
+        "isHighlighted": false
+       },
+       "durationInMinutes": 440,
+       "stopCount": 1,
+       "isSmallestStops": false,
+       "departure": "2027-01-18T13:20:00",
+       "arrival": "2027-01-18T20:40:00",
+       "timeDeltaInDays": 0,
+       "carriers": {
+        "marketing": [
+         {
+          "id": -32672,
+          "alternateId": "AI",
+          "logoUrl": "https://logos.skyscnr.com/images/airlines/favicon/AI.png",
+          "name": "Air India"
+         }
+        ],
+        "operationType": "fully_operated"
+       },
+       "segments": []
+      }
+     ],
+     "isSelfTransfer": false,
+     "isProtectedSelfTransfer": false,
+     "farePolicy": {
+      "isChangeAllowed": false,
+      "isPartiallyChangeable": false,
+      "isCancellationAllowed": false,
+      "isPartiallyRefundable": false
+     },
+     "fareAttributes": {},
+     "isMashUp": false,
+     "hasFlexibleOptions": false,
+     "score": 0.026292
+    }
+   ]
+  },
+  "accommodations": {
+   "results": []
+  }
+ }
+}

@@ -26,7 +26,7 @@ public class ProviderHealthTests(ScoutzoApiFactory factory) : IClassFixture<Scou
         var body = await Health(factory.CreateClient());
 
         var providers = body.GetProperty("providers").EnumerateArray().ToDictionary(p => p.GetProperty("id").GetString()!);
-        Assert.Equal(["google-places", "here", "movieglu", "nager-date", "tmdb", "weatherapi", "zeptomail"], providers.Keys.Order());
+        Assert.Equal(["airscraper", "google-places", "here", "movieglu", "nager-date", "tmdb", "weatherapi", "zeptomail"], providers.Keys.Order());
         Assert.Equal("notConfigured", providers["google-places"].GetProperty("status").GetString());
         Assert.Equal("Google Places", providers["google-places"].GetProperty("name").GetString());
         Assert.Equal("noCallsYet", providers["nager-date"].GetProperty("status").GetString()); // a public feed, not called yet

@@ -22,6 +22,9 @@ public sealed class ScoutzoApiFactory : WebApplicationFactory<Program>
             ["FeatureManagement:LiveData.movieglu"] = "false",
             ["Here:ApiKey"] = "",
             ["WeatherApi:ApiKey"] = "",
+            // Every Air Scraper request is billed against a small monthly allowance: tests must never reach it.
+            ["AirScraper:ApiKey"] = "",
+            ["FeatureManagement:LiveData.airscraper"] = "false",
             ["ZeptoMail:ApiKey"] = "",
             ["Admin:ApiKey"] = AdminKey,
         }));

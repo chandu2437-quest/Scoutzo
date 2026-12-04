@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { browsePlaces, type BrowsePlacesResponse } from "@/app/actions/places";
-import { discoverTrips, type TripDiscovery } from "@/app/actions/trips";
+import { discoverTrips, tripFares, tripStayPrices, type TripDiscovery, type TripFaresAnswer, type TripStayPricesAnswer } from "@/app/actions/trips";
 import {
   applyWiden,
   formatDistance,
@@ -21,6 +21,7 @@ import {
   type TripSort,
 } from "@/lib/trips";
 import type { TripItinerary } from "@/lib/trip-itinerary";
+import { flightTime, legTimes, matchHotelPrice, stopsLabel } from "@/lib/trip-prices";
 import { distanceText, metersBetween } from "@/lib/workspace";
 import { carLinks, datesLabel, daysBetween, flightLinks, hotelLinks, returnDate, tripDates, type OutLink, type TripDates } from "@/lib/trip-links";
 import { BudgetSlider } from "./budget-slider";
@@ -34,6 +35,8 @@ type Candidate = TripDiscovery["candidates"][number];
 type City = { slug: string; name: string; region: string; airport: string | null };
 type Mode = { mode: TripMode; label: string; note: string | null };
 type Style = { code: string; label: string };
+/** Which prices a provider supplies in the viewer's country (none: the page only links out). */
+type PriceSupport = { flights: boolean; hotels: boolean };
 
 const styleIcon: Record<string, string> = { beach: "🏖️", nature: "🌲", city: "🏙️", mountains: "⛰️", heritage: "🏛️", food: "🍜" };
 const itemIcon: Record<string, string> = { travel: "🚗", stay: "🛏️", meal: "🍽️", activity: "📍" };
@@ -60,7 +63,9 @@ export function TripWorkspace({
   modes,
   cities,
   country,
+  prices,
 }: {
+  prices: PriceSupport;
   initial: TripPrefs;
   defaultFrom: string;
   limits: TripLimits;
@@ -370,6 +375,7 @@ export function TripWorkspace({
                   unit={unit}
                   currency={limits.currency}
                   country={country}
+                  prices={prices}
                   nights={nights}
                   dates={dates}
                   fromCode={fromCode}
@@ -608,12 +614,14 @@ function DestinationPlan({
   unit,
   currency,
   country,
+  prices,
   nights,
   dates,
   fromCode,
   fromLabel,
   onClear,
 }: {
+  prices: PriceSupport;
   /** The trip's dates when a leaving date is set (sent to booking sites); null otherwise. */
   dates: TripDates | null;
   /** The starting city's airport code, when the city is in the catalogue. */
@@ -748,6 +756,9 @@ function DestinationPlan({
       <TripBooking
         key={plan.searchArea}
         area={plan.searchArea}
+        slug={d.slug}
+        currency={currency}
+        prices={prices}
         name={d.name}
         region={d.region}
         airport={d.airport?.code ?? null}
@@ -826,10 +837,15 @@ const firstHotels = 5;
 /**
  * Where to stay and how to get there, on the destination itself: real hotels from the places provider (one search, kept
  * in this tab's memory) and links to the sites that sell rooms, flights and rental cars, carrying the trip's dates and
- * party. No price is shown here: Scoutzo has no licensed price feed, so the price is the one the site shows.
+ * party. Where a price provider is switched on for the country, fares and nightly hotel prices are fetched when the
+ * traveller asks for them (a billed search each) and shown as found, with their source and time; otherwise no price
+ * is shown here and the price is the one the site shows.
  */
 function TripBooking({
   area,
+  slug,
+  currency,
+  prices,
   name,
   region,
   airport,
@@ -844,6 +860,9 @@ function TripBooking({
   recommendedId,
   stops,
 }: {
+  slug: string;
+  currency: string;
+  prices: PriceSupport;
   unit: string;
   /** The hotel the suggested plan stays at, shown first and marked. */
   recommendedId: string | null;
@@ -887,6 +906,27 @@ function TripBooking({
           .sort((a, b) => a.meters - b.meters)
           .slice(0, 2);
   const flying = mode === "fly";
+  // Prices are fetched only when asked for: each search is a billed request to the price provider.
+  const [stay, setStay] = useState<TripStayPricesAnswer | "loading" | "failed" | null>(null);
+  const [fares, setFares] = useState<TripFaresAnswer | "loading" | "failed" | null>(null);
+  const nightsAway = dates && dates.end > dates.start;
+  const canPriceStay = prices.hotels && dates && nightsAway;
+  const canPriceFlights = prices.flights && flying && airport && fromCode && fromCode !== airport && dates;
+  const loadStay = () => {
+    if (!dates) return;
+    setStay("loading");
+    void tripStayPrices(slug, dates.start, dates.end, people).then((a) => setStay(a ?? "failed"));
+  };
+  const loadFares = () => {
+    if (!dates || !fromCode || !airport) return;
+    setFares("loading");
+    void tripFares(fromCode, airport, dates.start, dates.end).then((a) => setFares(a ?? "failed"));
+  };
+  const pricedHotels = stay && typeof stay === "object" && stay.available ? stay.hotels : [];
+  const priceOf = (h: { name: string; latitude: number | null; longitude: number | null }) => matchHotelPrice(h, pricedHotels);
+  const matchedNames = new Set(loadedHotels.map((h) => priceOf(h.place)?.name).filter(Boolean));
+  const otherPriced = pricedHotels.filter((p) => !matchedNames.has(p.name)).slice(0, 5);
+  const foundAt = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null);
 
   return (
     <section aria-labelledby="trip-book" className="space-y-3">
@@ -898,15 +938,39 @@ function TripBooking({
           {dates
             ? `Links open each site for ${datesLabel(dates)} and ${people} ${people === 1 ? "person" : "people"}.`
             : "Pick a leaving date above and search again to check prices for your dates."}{" "}
-          Prices, availability and check-in and check-out times are on those sites: Scoutzo doesn&apos;t have live prices yet and nothing is booked here.
+          {canPriceStay || canPriceFlights
+            ? "Prices you ask for here are the ones a price search found; they change often, so the price on the site is the one that counts. Nothing is booked here."
+            : "Prices, availability and check-in and check-out times are on those sites: Scoutzo doesn't have live prices yet and nothing is booked here."}
         </p>
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-medium">Hotels in {name}</h4>
-            <OutLinks links={hotelLinks(null, place, dates, people)} about={`all hotels in ${name}`} />
+            <span className="flex flex-wrap items-center gap-2">
+              {canPriceStay && stay === null && (
+                <button type="button" onClick={loadStay} className="inline-flex h-9 items-center rounded-lg border border-accent/40 bg-accent/8 px-3 text-sm font-medium text-accent hover:border-accent">
+                  Show prices for your dates
+                </button>
+              )}
+              <OutLinks links={hotelLinks(null, place, dates, people)} about={`all hotels in ${name}`} />
+            </span>
           </div>
+          {stay === "loading" && <p role="status" className="text-sm text-muted">Looking up prices for your dates…</p>}
+          {(stay === "failed" || (stay && typeof stay === "object" && !stay.available)) && (
+            <p role="status" className="rounded-lg border border-border bg-surface p-2 text-sm text-muted">
+              Prices aren&apos;t available right now. The links open the booking sites, which show them.
+            </p>
+          )}
+          {stay && typeof stay === "object" && stay.available && (
+            <p role="status" className="rounded-lg border border-border bg-surface p-2 text-xs text-muted">
+              {stay.hotels.length === 0 ? "No prices were found for these dates. " : ""}
+              Lowest price a night for {stay.nights} {stay.nights === 1 ? "night" : "nights"}, {stay.adults} {stay.adults === 1 ? "adult" : "adults"}, {stay.rooms}{" "}
+              {stay.rooms === 1 ? "room" : "rooms"}
+              {stay.priceNote ? ` (${stay.priceNote.toLowerCase()})` : ""}. Found {foundAt(stay.retrievedAt) ? `at ${foundAt(stay.retrievedAt)} ` : ""}on {stay.provider}
+              {stay.complete ? "" : "; the search was still running, so some may be missing"}. Prices change often: check the site before you book.
+            </p>
+          )}
           {hotels === "loading" ? (
             <ul aria-hidden className="grid gap-2">
               {Array.from({ length: 3 }, (_, i) => (
@@ -942,6 +1006,12 @@ function TripBooking({
                           .filter(Boolean)
                           .join(" · ")}
                       </p>
+                      {priceOf(h) && (
+                        <p className="text-sm">
+                          <span className="font-semibold tabular-nums">{formatMoney(priceOf(h)!.perNight, currency)}</span>
+                          <span className="text-muted"> a night{priceOf(h)!.seller ? ` on ${priceOf(h)!.seller}` : ""}</span>
+                        </p>
+                      )}
                       {near(h).length > 0 && (
                         <p className="text-xs text-muted">
                           Near in the plan:{" "}
@@ -968,6 +1038,30 @@ function TripBooking({
                 </button>
               )}
               {hotels.provider && <p className="text-[11px] text-muted">Hotels from {hotels.provider}. The links open the booking sites.</p>}
+              {otherPriced.length > 0 && (
+                <div className="space-y-2 pt-1">
+                  <h5 className="text-sm font-medium">More hotels with a price for your dates</h5>
+                  <ul className="grid gap-1" aria-label={`More hotels in ${name} with prices`}>
+                    {otherPriced.map((p) => (
+                      <li key={p.name} className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+                        <span className="min-w-0">
+                          <span className="font-medium">{p.name}</span>
+                          <span className="text-xs text-muted">
+                            {[p.stars ? `${p.stars}-star` : null, p.rating ? `${p.rating.toFixed(1)}/10${p.reviews ? ` (${p.reviews.toLocaleString("en")})` : ""}` : null]
+                              .filter(Boolean)
+                              .map((t) => ` · ${t}`)
+                              .join("")}
+                          </span>
+                        </span>
+                        <span>
+                          <span className="font-semibold tabular-nums">{formatMoney(p.perNight, currency)}</span>
+                          <span className="text-xs text-muted"> a night{p.seller ? ` on ${p.seller}` : ""}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -978,6 +1072,45 @@ function TripBooking({
                 Flights to {name} ({airport})
               </h4>
               <OutLinks links={flightLinks(from, fromCode, airport, dates, people, country)} about={`flights to ${airport}`} />
+              {canPriceFlights && fares === null && (
+                <button type="button" onClick={loadFares} className="mt-1 inline-flex h-9 items-center rounded-lg border border-accent/40 bg-accent/8 px-3 text-sm font-medium text-accent hover:border-accent">
+                  Check fares for your dates
+                </button>
+              )}
+              {fares === "loading" && <p role="status" className="text-sm text-muted">Looking up fares…</p>}
+              {(fares === "failed" || (fares && typeof fares === "object" && !fares.available)) && (
+                <p role="status" className="text-sm text-muted">Fares aren&apos;t available right now. The links above show them.</p>
+              )}
+              {fares && typeof fares === "object" && fares.available && (
+                <div className="space-y-2 pt-1">
+                  {fares.fares.length === 0 ? (
+                    <p role="status" className="text-sm text-muted">No fares were found for these dates.</p>
+                  ) : (
+                    <ul className="grid gap-2" aria-label={`Fares from ${fromCode} to ${airport}`}>
+                      {fares.fares.map((f, i) => (
+                        <li key={i} className="rounded-lg border border-border bg-bg p-2">
+                          <p className="text-sm">
+                            <span className="font-semibold tabular-nums">{formatMoney(f.price, fares.currency ?? currency)}</span>
+                            <span className="text-xs text-muted"> an adult{f.legs.length > 1 ? ", there and back" : ", one way"}</span>
+                          </p>
+                          {f.legs.map((l, j) => (
+                            <p key={j} className="text-xs text-muted">
+                              {l.from} → {l.to} · {legTimes(l.departs, l.arrives)} · {flightTime(l.minutes)} · {stopsLabel(l.stops)}
+                              {l.airlines.length > 0 ? ` · ${l.airlines.join(", ")}` : ""}
+                            </p>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p role="status" className="text-[11px] text-muted">
+                    Cheapest economy fares for one adult; times are local to each airport. Found {foundAt(fares.retrievedAt) ? `at ${foundAt(fares.retrievedAt)} ` : ""}on{" "}
+                    {fares.provider}
+                    {fares.complete ? "" : "; the search was still running, so cheaper ones may exist"}. Fares change often and bags or seats may cost extra: check
+                    the site before you book.
+                  </p>
+                </div>
+              )}
             </div>
           )}
           <div className="space-y-1">

@@ -1,0 +1,98 @@
+{
+ "status": true,
+ "timestamp": 1796320649188,
+ "data": [
+  {
+   "presentation": {
+    "title": "Goa",
+    "suggestionTitle": "Goa (Any)",
+    "subtitle": "India"
+   },
+   "navigation": {
+    "entityId": "27541888",
+    "entityType": "CITY",
+    "localizedName": "Goa",
+    "relevantFlightParams": {
+     "skyId": "IGOI",
+     "entityId": "27541888",
+     "flightPlaceType": "CITY",
+     "localizedName": "Goa"
+    },
+    "relevantHotelParams": {
+     "entityId": "27541888",
+     "entityType": "CITY",
+     "localizedName": "Goa"
+    }
+   }
+  },
+  {
+   "presentation": {
+    "title": "Goa Dabolim",
+    "suggestionTitle": "Goa Dabolim (GOI)",
+    "subtitle": "India"
+   },
+   "navigation": {
+    "entityId": "95790306",
+    "entityType": "AIRPORT",
+    "localizedName": "Goa Dabolim",
+    "relevantFlightParams": {
+     "skyId": "GOI",
+     "entityId": "95790306",
+     "flightPlaceType": "AIRPORT",
+     "localizedName": "Goa Dabolim"
+    },
+    "relevantHotelParams": {
+     "entityId": "27541888",
+     "entityType": "CITY",
+     "localizedName": "Goa"
+    }
+   }
+  },
+  {
+   "presentation": {
+    "title": "Goa North Manohar International",
+    "suggestionTitle": "Goa North Manohar International (GOX)",
+    "subtitle": "India"
+   },
+   "navigation": {
+    "entityId": "213260973",
+    "entityType": "AIRPORT",
+    "localizedName": "Goa North Manohar International",
+    "relevantFlightParams": {
+     "skyId": "GOX",
+     "entityId": "213260973",
+     "flightPlaceType": "AIRPORT",
+     "localizedName": "Goa North Manohar International"
+    },
+    "relevantHotelParams": {
+     "entityId": "27541888",
+     "entityType": "CITY",
+     "localizedName": "Goa"
+    }
+   }
+  },
+  {
+   "presentation": {
+    "title": "Genoa",
+    "suggestionTitle": "Genoa (GOA)",
+    "subtitle": "Italy"
+   },
+   "navigation": {
+    "entityId": "95566282",
+    "entityType": "AIRPORT",
+    "localizedName": "Genoa",
+    "relevantFlightParams": {
+     "skyId": "GOA",
+     "entityId": "95566282",
+     "flightPlaceType": "AIRPORT",
+     "localizedName": "Genoa"
+    },
+    "relevantHotelParams": {
+     "entityId": "27541884",
+     "entityType": "CITY",
+     "localizedName": "Genoa"
+    }
+   }
+  }
+ ]
+}
