@@ -1,10 +1,11 @@
 # Run on the Windows HOME SERVER, from Scoutzo-main, as administrator.
+param([string]$RunAsUser)
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (!$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw 'Open PowerShell as administrator under the same Windows account used for SSMS.'
+    throw 'Open PowerShell as administrator. The startup account can be a different Windows account.'
 }
 $api = Join-Path $Root '.scoutzo-runtime\api\Scoutzo.Api.dll'
 $web = Join-Path $Root 'web\.next\standalone\server.js'
@@ -21,11 +22,16 @@ foreach ($name in $taskNames) {
         throw "Task $name already exists. Setup has already run; use app.ps1 status or report the issue."
     }
 }
-Write-Host "Startup account: $($identity.Name)"
-Write-Host 'Use this account''s Windows PASSWORD, not its Windows Hello PIN. Do not share it in chat.'
-$credential = Get-Credential -UserName $identity.Name -Message 'Windows account password for unattended Scoutzo startup'
+Write-Host "Installer administrator: $($identity.Name)"
+Write-Host 'Choose the Windows account that successfully ran Scoutzo with the local database.'
+if ([string]::IsNullOrWhiteSpace($RunAsUser)) {
+    $RunAsUser = Read-Host 'Startup account (copy whoami from a NORMAL PowerShell window under your app account)'
+}
+if ([string]::IsNullOrWhiteSpace($RunAsUser)) { throw 'A startup account is required.' }
+Write-Host 'Use the startup account''s Windows PASSWORD, not its Windows Hello PIN. Do not share it in chat.'
+$credential = Get-Credential -UserName $RunAsUser -Message 'Password for the Windows account that runs Scoutzo and accesses SQL Server'
 if (!$credential) { throw 'Cancelled; startup was not changed.' }
-if ($credential.UserName -ne $identity.Name) { throw 'Use the prefilled account, which must be the same one used for SSMS.' }
+Write-Host "Selected startup account: $($credential.UserName)"
 $runtime = Join-Path $Root '.scoutzo-runtime'
 $runner = Join-Path $runtime 'run-service.ps1'
 $template = @'
