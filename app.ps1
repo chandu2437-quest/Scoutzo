@@ -8,6 +8,8 @@ $StateDir = Join-Path $env:LOCALAPPDATA 'ScoutzoLocalLauncher'
 $StateFile = Join-Path $StateDir 'processes.json'
 $ApiProject = Join-Path $Root 'src\Host\Scoutzo.Api\Scoutzo.Api.csproj'
 $Web = Join-Path $Root 'web'
+$ApiOutput = Join-Path $Root '.scoutzo-runtime\api'
+$WebServer = Join-Path $Web '.next\standalone\server.js'
 if (!(Test-Path $ApiProject) -or !(Test-Path (Join-Path $Web 'package.json'))) {
     throw 'Place app.ps1 in the Scoutzo-main folder, alongside src and web.'
 }
@@ -40,6 +42,9 @@ function Test-Ports {
     }
 }
 function Start-App {
+    if (!(Test-Path (Join-Path $ApiOutput 'Scoutzo.Api.dll')) -or !(Test-Path $WebServer)) {
+        throw 'Production build is missing. Run .\app.ps1 deploy first.'
+    }
     foreach ($record in (Read-State)) {
         if (Get-OwnedProcess $record) { throw 'An app window is already running. Use restart instead.' }
     }
@@ -47,19 +52,24 @@ function Start-App {
     $safeRoot = $Root.Replace("'", "''")
     $apiCode = @"
 `$Host.UI.RawUI.WindowTitle = 'Scoutzo API - ScoutzoLocal database'
-Set-Location '$safeRoot'
-`$env:DOTNET_ENVIRONMENT = 'Development'
+Set-Location '$safeRoot\.scoutzo-runtime\api'
+`$env:DOTNET_ENVIRONMENT = 'Production'
+`$env:ASPNETCORE_ENVIRONMENT = 'Production'
+`$env:App__PublicUrl = 'https://home.scoutzo.app'
 `$env:ConnectionStrings__Scoutzo = 'Server=.\SQLEXPRESS;Database=ScoutzoLocal;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 `$env:Database__MigrateOnStartup = 'false'
-dotnet run --project '.\src\Host\Scoutzo.Api' --no-launch-profile -- --urls http://localhost:5080
+dotnet .\Scoutzo.Api.dll --urls http://127.0.0.1:5080
 Write-Host 'API stopped. Review output above.'
 Read-Host 'Press Enter to close'
 "@
     $webCode = @"
-`$Host.UI.RawUI.WindowTitle = 'Scoutzo website - local development'
-Set-Location '$safeRoot\web'
-`$env:SCOUTZO_API_URL = 'http://localhost:5080'
-npm.cmd run dev -- --hostname 127.0.0.1
+`$Host.UI.RawUI.WindowTitle = 'Scoutzo website - production test'
+Set-Location '$safeRoot\web\.next\standalone'
+`$env:SCOUTZO_API_URL = 'http://127.0.0.1:5080'
+`$env:NODE_ENV = 'production'
+`$env:HOSTNAME = '127.0.0.1'
+`$env:PORT = '3000'
+node .\server.js
 Write-Host 'Website stopped. Review output above.'
 Read-Host 'Press Enter to close'
 "@
@@ -77,15 +87,33 @@ Read-Host 'Press Enter to close'
 }
 function Build-App {
     Push-Location $Root
+    $previousApiUrl = $env:SCOUTZO_API_URL
+    $previousNodeEnv = $env:NODE_ENV
     try {
-        & dotnet build $ApiProject
+        & dotnet publish $ApiProject -c Release -o $ApiOutput
         if ($LASTEXITCODE -ne 0) { throw 'Backend build failed. App remains offline.' }
         Set-Location $Web
+        $env:NODE_ENV = 'development'
         if (Test-Path 'package-lock.json') { & npm.cmd ci } else { & npm.cmd install }
         if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed. App remains offline.' }
+        $env:NODE_ENV = 'production'
+        $env:SCOUTZO_API_URL = 'http://127.0.0.1:5080'
         & npm.cmd run build
         if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed. App remains offline.' }
-    } finally { Pop-Location }
+        if (!(Test-Path $WebServer)) { throw 'Expected .next\standalone\server.js was not generated. Send the build output.' }
+        $standalone = Join-Path $Web '.next\standalone'
+        New-Item -ItemType Directory -Force (Join-Path $standalone '.next') | Out-Null
+        foreach ($name in @('public', '.next\static')) {
+            $source = Join-Path $Web $name
+            $target = Join-Path $standalone $name
+            if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+            if (Test-Path $source) { Copy-Item $source $target -Recurse -Force }
+        }
+    } finally {
+        $env:SCOUTZO_API_URL = $previousApiUrl
+        $env:NODE_ENV = $previousNodeEnv
+        Pop-Location
+    }
 }
 switch ($Action) {
     'start' { Start-App }
