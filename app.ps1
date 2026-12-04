@@ -24,7 +24,19 @@ function Get-OwnedProcess($Record) {
     if ($p -and $p.Name -eq 'powershell.exe' -and $p.CommandLine -like "*$($Record.Token)*") { return $p }
     return $null
 }
+function Get-AppTasks {
+    $tasks = @()
+    foreach ($name in @('ScoutzoHome-API','ScoutzoHome-Web')) {
+        $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+        if ($task) {
+            if ($task.Description -ne "Scoutzo home server: $Root") { throw "Task $name belongs to a different folder." }
+            $tasks += $task
+        }
+    }
+    return $tasks
+}
 function Stop-App {
+    foreach ($task in (Get-AppTasks)) { Stop-ScheduledTask -TaskName $task.TaskName }
     foreach ($record in (Read-State)) {
         if (Get-OwnedProcess $record) {
             & taskkill.exe /PID $record.Pid /T /F | Out-Null
@@ -32,6 +44,12 @@ function Stop-App {
         }
     }
     Remove-Item $StateFile -ErrorAction SilentlyContinue
+    $deadline = (Get-Date).AddSeconds(15)
+    do {
+        $listeners = @(Get-NetTCPConnection -State Listen -LocalPort 5080,3000 -ErrorAction SilentlyContinue)
+        if ($listeners.Count -eq 0) { break }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $deadline)
     Write-Host 'Launcher-managed app processes stopped.'
 }
 function Test-Ports {
@@ -49,6 +67,14 @@ function Start-App {
         if (Get-OwnedProcess $record) { throw 'An app window is already running. Use restart instead.' }
     }
     Test-Ports
+    $tasks = @(Get-AppTasks)
+    if ($tasks.Count -gt 0) {
+        if ($tasks.Count -ne 2) { throw 'One startup task is missing. Restore it before starting.' }
+        foreach ($task in $tasks) { Start-ScheduledTask -TaskName $task.TaskName }
+        Write-Host 'Background startup requested. Use .\app.ps1 status to check HTTP responses.'
+        Write-Host "Logs: $Root\.scoutzo-runtime\logs"
+        return
+    }
     $safeRoot = $Root.Replace("'", "''")
     $apiCode = @"
 `$Host.UI.RawUI.WindowTitle = 'Scoutzo API - ScoutzoLocal database'
@@ -121,6 +147,10 @@ switch ($Action) {
     'appoffline' { Stop-App }
     'deploy' { Stop-App; Test-Ports; Build-App; Start-App }
     'status' {
+        foreach ($task in (Get-AppTasks)) {
+            $info = Get-ScheduledTaskInfo -TaskName $task.TaskName
+            Write-Host "$($task.TaskName): $($task.State), last result $($info.LastTaskResult)"
+        }
         foreach ($target in @(@{Name='API';Url='http://localhost:5080/health'},@{Name='Website';Url='http://localhost:3000'})) {
             try {
                 $r = Invoke-WebRequest $target.Url -UseBasicParsing -TimeoutSec 10
