@@ -23,6 +23,12 @@ public enum LiveDataCapability
 
     /// <summary>Forecasts, sunrise/sunset and official alerts for a location.</summary>
     Weather,
+
+    /// <summary>Flight fares between two airports for given dates, as the provider found them (never a guess).</summary>
+    FlightFares,
+
+    /// <summary>Nightly hotel prices in a place for given dates, as the provider found them (never a guess).</summary>
+    HotelPrices,
 }
 
 /// <summary>Whether one capability is available in a country, and from whom (shown as the source credit).</summary>

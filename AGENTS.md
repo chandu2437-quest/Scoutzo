@@ -466,7 +466,22 @@ Keep an eval set of about 50 real queries with expected filters, and re-run it o
     redirects to `/trips`; the header search offers Trips. The form is a draft: a change offers **Search again** (nothing
     searches by itself); Days and People are number boxes; Leaving/Returning dates set the days. A destination shows
     **Stay and getting there** (`TripBooking`): real hotels plus dated links out to booking sites for hotels, flights
-    and rental cars (`lib/trip-links.ts`). No prices are shown until a licensed price provider exists.
+    and rental cars (`lib/trip-links.ts`). Prices appear only from the price provider below, and only when asked for.
+  - **Trip prices** (2026-12-03; flag `LiveData.airscraper`, **off in production**, on in Development): flight fares and
+    hotel prices from **Air Scraper** on RapidAPI (`ExternalServices/AirScraper`, Ingestion's `ITravelPriceProvider`; key
+    `AirScraper:ApiKey` in user-secrets, not deployed). It reads Skyscanner's site unofficially: it is not a licence from
+    Skyscanner, so production stays off until the owner decides on the source and a paid plan.
+    - **Every request is billed** against a small monthly allowance (20 on the free plan), so: prices load only when the
+      traveller taps "Check fares for your dates" / "Show prices for your dates" (`POST /api/trips/fares`,
+      `POST /api/trips/stay-prices`); airports and places are looked up once and kept 90 days, a search's answer
+      `AirScraper:CacheHours` (6), in memory and the durable cache; no retries; once the allowance is used the adapter
+      answers nothing until it resets. The test host blanks the key (`ScoutzoApiFactory`): tests must never reach it.
+    - **Shown as found:** fares are for one adult in economy, the cheapest five, with airline, local times, stops, the
+      source and the time fetched; a hotel's nightly price is put on a Google hotel only when it is surely the same hotel
+      (`matchHotelPrice` in `lib/trip-prices.ts`: within 500 m and a similar name), the rest are listed separately.
+      `available: false` (no provider, allowance used, failure) shows the links out and no price. Prices are never
+      estimated, converted, totalled or added to the itinerary's costs.
+    - **Not from this provider:** rental car prices (its car search fails upstream), restaurants and sights (Google).
   - **Trip itinerary** (P1): `POST /api/trips/itinerary` (`ItineraryManager`, deterministic, nothing stored): the journey
     out and back (HERE route when available: `TripsManager` also routes the best `Travel:RouteTop` drives in discover),
     a stay, meals and sights with times, hops (labelled estimates), warnings and a cost breakdown. Four places searches

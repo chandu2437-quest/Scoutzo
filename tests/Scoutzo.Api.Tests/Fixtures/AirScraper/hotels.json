@@ -1,0 +1,169 @@
+{
+ "status": true,
+ "data": {
+  "searchStatus": {
+   "completionPercentage": 93,
+   "status": "PENDING",
+   "searchId": "7be4fc069c5a45e7d4fdde0680ac7b0a",
+   "firstPageStatus": "PENDING"
+  },
+  "hotels": [
+   {
+    "hotelId": "130756789",
+    "name": "ITC Grand Goa, a Luxury Collection Resort & Spa, Goa",
+    "stars": 5,
+    "distance": "Goa",
+    "relevantPoiDistance": null,
+    "coordinates": [
+     73.89640045166016,
+     15.329530715942383
+    ],
+    "price": "₹35,000",
+    "cheapestOfferPartnerId": "h_bc",
+    "cheapestOfferRateId": null,
+    "rawPrice": 35000,
+    "rating": {
+     "description": "Excellent",
+     "count": 13074,
+     "value": "9.4",
+     "color": "colorMonteverde"
+    },
+    "cheapestOffer": "none",
+    "offerTypes": "none",
+    "guestType": null,
+    "exclusiveDealLabel": null,
+    "pricesFrom": "5 prices from",
+    "priceDescription": "₹105,000 for 3 nights",
+    "taxPolicy": "Taxes and fees not included",
+    "cheapestOfferPartnerName": "Booking.com"
+   },
+   {
+    "hotelId": "115429447",
+    "name": "Taj Fort Aguada Resort & Spa, Goa",
+    "stars": 5,
+    "distance": "Candolim",
+    "relevantPoiDistance": null,
+    "coordinates": [
+     73.76710510253906,
+     15.497407913208008
+    ],
+    "price": "₹47,596",
+    "cheapestOfferPartnerId": "h_kl",
+    "cheapestOfferRateId": null,
+    "rawPrice": 47596,
+    "rating": {
+     "description": "Excellent",
+     "count": 8233,
+     "value": "9.2",
+     "color": "colorMonteverde"
+    },
+    "cheapestOffer": "none",
+    "offerTypes": "none",
+    "guestType": null,
+    "exclusiveDealLabel": null,
+    "pricesFrom": "8 prices from",
+    "priceDescription": "₹142,788 for 3 nights",
+    "taxPolicy": "Taxes and fees not included",
+    "cheapestOfferPartnerName": "Klook"
+   },
+   {
+    "hotelId": "140197923",
+    "name": "W Goa",
+    "stars": 5,
+    "distance": "Goa",
+    "relevantPoiDistance": null,
+    "coordinates": [
+     73.73360443115234,
+     15.604268074035645
+    ],
+    "price": "₹35,362",
+    "cheapestOfferPartnerId": "h_my",
+    "cheapestOfferRateId": null,
+    "rawPrice": 35362,
+    "rating": {
+     "description": "Very Good",
+     "count": 222,
+     "value": "8.6",
+     "color": "colorMonteverde"
+    },
+    "cheapestOffer": "none",
+    "offerTypes": "none",
+    "guestType": null,
+    "exclusiveDealLabel": null,
+    "pricesFrom": "5 prices from",
+    "priceDescription": "₹106,084 for 3 nights",
+    "taxPolicy": "Taxes and fees not included",
+    "cheapestOfferPartnerName": "MakeMyTrip"
+   },
+   {
+    "hotelId": "205320306",
+    "name": "Holiday Inn GOA Candolim by IHG",
+    "stars": 5,
+    "distance": "Candolim",
+    "relevantPoiDistance": null,
+    "coordinates": [
+     73.772106,
+     15.503505
+    ],
+    "price": "₹10,418",
+    "cheapestOfferPartnerId": "h_bc",
+    "cheapestOfferRateId": null,
+    "rawPrice": 10418,
+    "rating": {
+     "description": "Very Good",
+     "count": 960,
+     "value": "8.4",
+     "color": "colorMonteverde"
+    },
+    "cheapestOffer": "none",
+    "offerTypes": "none",
+    "guestType": null,
+    "exclusiveDealLabel": null,
+    "pricesFrom": "4 prices from",
+    "priceDescription": "₹31,254 for 3 nights",
+    "taxPolicy": "Taxes and fees not included",
+    "cheapestOfferPartnerName": "Booking.com"
+   },
+   {
+    "hotelId": "136425763",
+    "name": "Hyatt Centric Candolim Goa",
+    "stars": 5,
+    "distance": "Calangute",
+    "relevantPoiDistance": null,
+    "coordinates": [
+     73.76554870605469,
+     15.529191970825195
+    ],
+    "price": "₹10,515",
+    "cug": {
+     "cugWithoutLabel": null,
+     "rawType": "general",
+     "type": "general",
+     "icons": [],
+     "discount": "10% off",
+     "priceWithoutDiscount": "₹11,683",
+     "rawDiscountPercentage": 10
+    },
+    "cheapestOfferPartnerId": "h_gd",
+    "cheapestOfferRateId": null,
+    "rawPrice": 10515,
+    "rating": {
+     "description": "Very Good",
+     "count": 1674,
+     "value": "8.8",
+     "color": "colorMonteverde"
+    },
+    "cheapestOffer": "none",
+    "offerTypes": "none",
+    "guestType": null,
+    "exclusiveDealLabel": null,
+    "pricesFrom": "5 prices from",
+    "priceDescription": "₹31,544 for 3 nights",
+    "taxPolicy": "Taxes and fees not included",
+    "cheapestOfferPartnerName": "Goibibo"
+   }
+  ],
+  "pricePolicy": "Taxes and fees not included",
+  "nightsForPrice": "Per night"
+ }
+}

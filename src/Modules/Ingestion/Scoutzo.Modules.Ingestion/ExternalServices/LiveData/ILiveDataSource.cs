@@ -51,6 +51,16 @@ internal interface IWeatherSource : ILiveDataSource
     Task<WeatherForecast> ForecastAsync(double latitude, double longitude, int days, CancellationToken cancellationToken);
 }
 
+/// <summary>An adapter that supplies <see cref="LiveDataCapability.FlightFares"/> and <see cref="LiveDataCapability.HotelPrices"/>.</summary>
+internal interface ITravelPriceSource : ILiveDataSource
+{
+    /// <summary>Null when the provider can't answer (unknown airport, quota used up).</summary>
+    Task<FlightFares?> FlightFaresAsync(FlightFareQuery query, CancellationToken cancellationToken);
+
+    /// <summary>Null when the provider can't answer (place not found, quota used up).</summary>
+    Task<HotelPrices?> HotelPricesAsync(HotelPriceQuery query, CancellationToken cancellationToken);
+}
+
 /// <summary>
 /// <c>LiveData:Providers:{id}</c>: where each provider may be used (its licence's territories) and its priority. A provider
 /// with no entry, or no countries, is never used. Switching one on also needs <c>FeatureManagement:LiveData.{id}</c>.

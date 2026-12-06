@@ -228,3 +228,51 @@ public sealed record TripItineraryResponseDto(
     IReadOnlyList<string> Assumptions,
     string? PlacesSource,
     string DistanceUnit);
+
+/// <param name="From">The starting airport's IATA code, e.g. HYD.</param>
+/// <param name="To">The destination airport's IATA code.</param>
+/// <param name="Return">Omit for a one-way fare.</param>
+public sealed record TripFaresRequestDto(string? Country, string? From, string? To, DateOnly? Depart, DateOnly? Return);
+
+/// <summary>One direction of a fare. Times are local to each airport.</summary>
+public sealed record TripFareLegDto(string From, string To, DateTime Departs, DateTime Arrives, int Minutes, int Stops, IReadOnlyList<string> Airlines);
+
+/// <param name="Price">For one adult, every leg included, as the provider found it.</param>
+public sealed record TripFareDto(decimal Price, IReadOnlyList<TripFareLegDto> Legs);
+
+/// <param name="Available">False when no prices can be shown (no provider for the country, its allowance is used up, or it failed): show the links out and no price.</param>
+/// <param name="Complete">False when the provider was still collecting fares, so cheaper ones may exist.</param>
+/// <param name="Basis">Always "perAdult": one adult in economy.</param>
+public sealed record TripFaresResponseDto(
+    bool Available,
+    IReadOnlyList<TripFareDto> Fares,
+    string? Currency,
+    bool Complete,
+    string Basis,
+    string? Provider,
+    string? Attribution,
+    DateTimeOffset? RetrievedAt);
+
+/// <param name="Destination">A catalogue slug.</param>
+public sealed record TripStayPricesRequestDto(string? Country, string? Destination, DateOnly? CheckIn, DateOnly? CheckOut, int? People);
+
+/// <param name="PerNight">The lowest nightly price the provider found for the stay.</param>
+/// <param name="Rating">Guest rating out of 10.</param>
+/// <param name="Seller">The booking site offering that price.</param>
+public sealed record TripStayPriceDto(
+    string Name, int? Stars, decimal PerNight, double? Rating, int? Reviews, string? Seller, double? Latitude, double? Longitude);
+
+/// <param name="Available">False when no prices can be shown: show the links out and no price.</param>
+/// <param name="PriceNote">The provider's own note on what the price includes, e.g. "Taxes and fees not included".</param>
+public sealed record TripStayPricesResponseDto(
+    bool Available,
+    IReadOnlyList<TripStayPriceDto> Hotels,
+    string? Currency,
+    string? PriceNote,
+    bool Complete,
+    int Nights,
+    int Adults,
+    int Rooms,
+    string? Provider,
+    string? Attribution,
+    DateTimeOffset? RetrievedAt);

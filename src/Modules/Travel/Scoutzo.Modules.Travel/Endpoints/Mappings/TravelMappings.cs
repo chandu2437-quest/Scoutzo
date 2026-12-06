@@ -78,4 +78,22 @@ internal static class TravelMappings
         t.KnownLow, t.KnownHigh, t.Currency,
         t.Budget is null ? null : new TripBudgetDto(t.Budget.GroupTotal, t.Budget.PerPerson, t.Budget.Currency, (BudgetBasisDto)(int)t.Budget.Basis),
         t.Warnings, t.Assumptions, t.PlacesSource, t.DistanceUnit);
+
+    public static TripFaresQuery ToModel(this TripFaresRequestDto r) => new(
+        (r.Country ?? "").Trim().ToUpperInvariant(), (r.From ?? "").Trim().ToUpperInvariant(), (r.To ?? "").Trim().ToUpperInvariant(), r.Depart, r.Return);
+
+    public static TripFaresResponseDto ToDto(this TripFares f) => f.Answer is { } a
+        ? new(true,
+            [.. a.Fares.Select(x => new TripFareDto(x.Price, [.. x.Legs.Select(l => new TripFareLegDto(l.From, l.To, l.Departs, l.Arrives, l.Minutes, l.Stops, l.Airlines))]))],
+            a.Currency, a.Complete, "perAdult", a.ProviderName, a.Attribution, a.RetrievedAtUtc)
+        : new(false, [], null, false, "perAdult", null, null, null);
+
+    public static TripStayPricesQuery ToModel(this TripStayPricesRequestDto r) => new(
+        (r.Country ?? "").Trim().ToUpperInvariant(), (r.Destination ?? "").Trim().ToLowerInvariant(), r.CheckIn, r.CheckOut, r.People ?? 2);
+
+    public static TripStayPricesResponseDto ToDto(this TripStayPrices p) => p.Answer is { } a
+        ? new(true,
+            [.. a.Hotels.Select(h => new TripStayPriceDto(h.Name, h.Stars, h.PerNight, h.Rating, h.Reviews, h.Seller, h.Latitude, h.Longitude))],
+            a.Currency, a.PriceNote, a.Complete, p.Nights, p.Adults, p.Rooms, a.ProviderName, a.Attribution, a.RetrievedAtUtc)
+        : new(false, [], null, null, false, p.Nights, p.Adults, p.Rooms, null, null, null);
 }

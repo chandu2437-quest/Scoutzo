@@ -5,6 +5,7 @@ using Scoutzo.BuildingBlocks.Settings;
 using Scoutzo.Modules.Ingestion.Contracts;
 using Scoutzo.Modules.Ingestion.Endpoints;
 using Scoutzo.Modules.Ingestion.ExternalServices;
+using Scoutzo.Modules.Ingestion.ExternalServices.AirScraper;
 using Scoutzo.Modules.Ingestion.ExternalServices.GooglePlaces;
 using Scoutzo.Modules.Ingestion.ExternalServices.LiveData;
 using Scoutzo.Modules.Ingestion.ExternalServices.Here;
@@ -101,6 +102,30 @@ public sealed class IngestionModule : IModule
             .TrackProviderHealth("weatherapi", "WeatherAPI", sp => sp.GetRequiredService<IOptions<WeatherApiOptions>>().Value.IsConfigured)
             .AddStandardResilienceHandler(o => o.Retry.MaxRetryAttempts = 1);
         services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<WeatherApiClient>());
+
+        // Flight fares and hotel prices for trips (Air Scraper on RapidAPI; AirScraper:ApiKey). No retries: every request
+        // is billed against a small monthly allowance. Searches are slow and answers large, hence the longer timeouts.
+        services.AddScoped<ITravelPriceProvider, TravelPricesManager>();
+        services.AddSettings<AirScraperOptions>(configuration, AirScraperOptions.Section);
+        services.AddHttpClient<AirScraperClient>((sp, http) =>
+            {
+                var options = sp.GetRequiredService<IOptions<AirScraperOptions>>().Value;
+                http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+                http.DefaultRequestHeaders.Add("x-rapidapi-host", options.BaseUrl.Host);
+                if (options.IsConfigured)
+                {
+                    http.DefaultRequestHeaders.Add("x-rapidapi-key", options.ApiKey!.Trim());
+                }
+            })
+            .TrackProviderHealth(AirScraperClient.ProviderId, "Air Scraper", sp => sp.GetRequiredService<IOptions<AirScraperOptions>>().Value.IsConfigured)
+            .AddStandardResilienceHandler(o =>
+            {
+                o.Retry.ShouldHandle = _ => ValueTask.FromResult(false);
+                o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(40);
+                o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(45);
+                o.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(90);
+            });
+        services.AddScoped<ILiveDataSource>(sp => sp.GetRequiredService<AirScraperClient>());
     }
 
     public void MapEndpoints(IEndpointRouteBuilder endpoints)

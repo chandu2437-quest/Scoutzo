@@ -126,3 +126,21 @@ to be recorded here.
   be compared later behind the same `IShowtimeSource` (the registry picks by priority per country).
 - **Cinema time zone.** Showtimes are cinema-local `HH:mm` without a zone. They're treated as the viewer's zone, since
   cinemas are near them, when filtering today's past screenings and when adding to a plan (in the plan's zone).
+
+
+## Air Scraper (RapidAPI): flight fares and hotel prices for trips (2026-12-03)
+
+- **What it is:** an unofficial reader of Skyscanner's site (`sky-scrapper.p.rapidapi.com`), not a Skyscanner licence. Flag
+  `LiveData.airscraper` is off in production and on in Development; the key (`AirScraper:ApiKey`) is not deployed.
+- **Allowance:** the free plan gives 20 requests a month. An airport lookup, a place lookup, a search and a continued
+  search each cost one. A first fare search costs 3 to 4 requests, a repeat for other dates 1 to 2; hotel prices 2, then 1.
+- **Findings from the saved answers** (trimmed copies in `tests/Scoutzo.Api.Tests/Fixtures/AirScraper`):
+  - `v2/flights/searchFlights` often answers "incomplete" with no fares and a `sessionId`; `v2/flights/searchIncomplete`
+    then returns them, under `data.itineraries.results` instead of `data.itineraries` (both shapes are read). That answer
+    was 5 MB for one route.
+  - The price is for the whole party, so the adapter always asks for one adult and labels the fare "an adult".
+  - Hotel prices are per night, usually before taxes (`pricePolicy`), with the seller offering the price.
+  - `cars/searchCars` answered `Invalid channel 'web'` (a fault on their side), so rental cars keep their links out.
+  - Refusals arrive as HTTP 200 with `status: false`.
+- **Before production:** a paid plan, the owner's decision on showing scraped prices, the key in Key Vault and
+  `infra/main.bicep` (it is listed under `NotDeployed` in `SettingsTests` until then).

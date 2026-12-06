@@ -86,3 +86,39 @@ export async function planTrip(
     return null;
   }
 }
+
+export type TripFaresAnswer = Schemas["TripFaresResponse"];
+export type TripStayPricesAnswer = Schemas["TripStayPricesResponse"];
+
+const airport = /^[A-Z]{3}$/;
+const isoDate = /^\d{4}-\d\d-\d\d$/;
+
+/**
+ * Flight fares between two airports for the trip's dates, from the price provider. Runs only when the traveller asks:
+ * every new search is a billed provider request (the API keeps answers for hours). Not personal: airport codes and
+ * dates. Null on failure; `available: false` when no prices can be shown.
+ */
+export async function tripFares(from: string, to: string, start: string, end: string): Promise<TripFaresAnswer | null> {
+  if (!airport.test(from) || !airport.test(to) || from === to || !isoDate.test(start) || !isoDate.test(end) || end < start) return null;
+  try {
+    const location = await getViewerLocation();
+    return await apiPost<TripFaresAnswer>("/api/trips/fares", { country: location.country, from, to, depart: start, return: end });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Nightly hotel prices in a catalogue destination for the trip's nights, from the price provider. Runs only when the
+ * traveller asks (a billed provider request; answers kept for hours). Not personal. Null on failure.
+ */
+export async function tripStayPrices(destination: string, checkIn: string, checkOut: string, people: number): Promise<TripStayPricesAnswer | null> {
+  if (!slug.test(destination) || !isoDate.test(checkIn) || !isoDate.test(checkOut) || checkOut <= checkIn) return null;
+  if (!(Number.isInteger(people) && people >= 1 && people <= maxPeople)) return null;
+  try {
+    const location = await getViewerLocation();
+    return await apiPost<TripStayPricesAnswer>("/api/trips/stay-prices", { country: location.country, destination, checkIn, checkOut, people });
+  } catch {
+    return null;
+  }
+}
