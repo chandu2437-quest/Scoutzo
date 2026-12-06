@@ -1,11 +1,16 @@
 param(
-    [ValidateSet('start','restart','appoffline','deploy','status')]
-    [string]$Action = 'status'
+    [ValidateSet('start','restart','appoffline','deploy','status','secret-set','secret-list','secret-remove')]
+    [string]$Action = 'status',
+    # For the secret actions: the setting's name, e.g. GooglePlaces:ApiKey (or GooglePlaces__ApiKey).
+    [string]$Name
 )
 $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 $StateDir = Join-Path $env:LOCALAPPDATA 'ScoutzoLocalLauncher'
 $StateFile = Join-Path $StateDir 'processes.json'
+# Provider keys, kept outside the repo. Each value is encrypted by Windows (DPAPI) for this Windows user on this
+# machine: the file is useless to another user or on another computer. Decrypted only by the API's own process at start.
+$SecretFile = Join-Path $StateDir 'secrets.xml'
 $ApiProject = Join-Path $Root 'src\Host\Scoutzo.Api\Scoutzo.Api.csproj'
 $Web = Join-Path $Root 'web'
 $ApiOutput = Join-Path $Root '.scoutzo-runtime\api'
@@ -18,6 +23,34 @@ New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
 function Read-State {
     if (Test-Path $StateFile) { return @(Get-Content $StateFile -Raw | ConvertFrom-Json) }
     return @()
+}
+function Read-Secrets {
+    if (Test-Path $SecretFile) { return [hashtable](Import-Clixml $SecretFile) }
+    return @{}
+}
+function Get-SecretName {
+    if (!$Name) { throw 'Give the setting name: .\app.ps1 secret-set -Name GooglePlaces:ApiKey' }
+    $key = $Name.Trim().Replace(':', '__')
+    if ($key -notmatch '^[A-Za-z][A-Za-z0-9_.]*$') { throw "Not a setting name: $Name" }
+    return $key
+}
+function Set-Secret {
+    $key = Get-SecretName
+    # Typed hidden: the value never reaches the command history or the screen.
+    $value = Read-Host "Value for $key" -AsSecureString
+    if ($value.Length -eq 0) { throw 'Nothing entered; nothing saved.' }
+    $secrets = Read-Secrets
+    $secrets[$key] = $value
+    $secrets | Export-Clixml $SecretFile
+    Write-Host "Saved $key (encrypted). Run .\app.ps1 restart to use it."
+}
+function Remove-Secret {
+    $key = Get-SecretName
+    $secrets = Read-Secrets
+    if (!$secrets.ContainsKey($key)) { throw "No saved value for $key." }
+    $secrets.Remove($key)
+    $secrets | Export-Clixml $SecretFile
+    Write-Host "Removed $key. Run .\app.ps1 restart to apply."
 }
 function Get-OwnedProcess($Record) {
     $p = Get-CimInstance Win32_Process -Filter "ProcessId = $($Record.Pid)" -ErrorAction SilentlyContinue
@@ -84,6 +117,15 @@ Set-Location '$safeRoot\.scoutzo-runtime\api'
 `$env:App__PublicUrl = 'https://home.scoutzo.app'
 `$env:ConnectionStrings__Scoutzo = 'Server=.\SQLEXPRESS;Database=ScoutzoLocal;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 `$env:Database__MigrateOnStartup = 'false'
+# Saved keys are decrypted here, into this process only: never on a command line or in a file.
+`$secretFile = Join-Path `$env:LOCALAPPDATA 'ScoutzoLocalLauncher\secrets.xml'
+if (Test-Path `$secretFile) {
+    `$secrets = Import-Clixml `$secretFile
+    foreach (`$key in `$secrets.Keys) {
+        [Environment]::SetEnvironmentVariable(`$key, [Net.NetworkCredential]::new('', `$secrets[`$key]).Password, 'Process')
+    }
+    Write-Host "Loaded `$(`$secrets.Count) saved keys."
+}
 dotnet .\Scoutzo.Api.dll --urls http://127.0.0.1:5080
 Write-Host 'API stopped. Review output above.'
 Read-Host 'Press Enter to close'
@@ -146,6 +188,13 @@ switch ($Action) {
     'restart' { Stop-App; Start-App }
     'appoffline' { Stop-App }
     'deploy' { Stop-App; Test-Ports; Build-App; Start-App }
+    'secret-set' { Set-Secret }
+    'secret-remove' { Remove-Secret }
+    'secret-list' {
+        $secrets = Read-Secrets
+        if ($secrets.Count -eq 0) { Write-Host 'No saved keys.' }
+        foreach ($key in ($secrets.Keys | Sort-Object)) { Write-Host $key }
+    }
     'status' {
         foreach ($task in (Get-AppTasks)) {
             $info = Get-ScheduledTaskInfo -TaskName $task.TaskName
